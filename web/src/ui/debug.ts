@@ -1,0 +1,82 @@
+import { BALANCE } from '../data';
+import type { LocalTransport } from '../net/local';
+import type { Role } from '../shared/types';
+import { delegate, el, setHtml } from './dom';
+import { ROLE_NAME } from './format';
+
+/** ` 키로 여는 디버그 창(8.9절) */
+export class DebugPanel {
+  private box: HTMLElement;
+  private body: HTMLElement;
+  private showState = false;
+  open = false;
+
+  constructor(parent: HTMLElement, private t: LocalTransport, private api: { view: () => Role; setView: (r: Role) => void }) {
+    this.box = el('div', 'debug hidden', parent);
+    this.body = el('div', '', this.box);
+    delegate(this.box, (act) => this.act(act));
+  }
+
+  toggle(): void {
+    this.open = !this.open;
+    this.box.classList.toggle('hidden', !this.open);
+  }
+
+  private act(act: string): void {
+    const [k, v] = act.split(':');
+    const h = this.t.host;
+    switch (k) {
+      case 'speed':
+        this.t.speed = Number(v);
+        break;
+      case 'pause':
+        this.t.paused = !this.t.paused;
+        break;
+      case 'jump':
+        h.debugSetClock(Number(v));
+        break;
+      case 'spawn':
+        if (h.state.phase === 'open' || h.state.phase === 'closing') h.spawnArrival(v as 'dine' | 'take' | 'deliv');
+        break;
+      case 'money':
+        h.state.money += Number(v);
+        break;
+      case 'stub':
+        this.t.stubs.enabled[v as Role] = !this.t.stubs.enabled[v as Role];
+        break;
+      case 'view':
+        this.api.setView(v as Role);
+        break;
+      case 'day':
+        h.startDay(Number(v));
+        break;
+      case 'state':
+        this.showState = !this.showState;
+        break;
+      case 'close':
+        this.toggle();
+        break;
+    }
+  }
+
+  render(): void {
+    if (!this.open) return;
+    const t = this.t;
+    const s = t.host.state;
+    const btn = (act: string, label: string, on = false) => `<button class="${on ? 'on' : ''}" data-act="${act}">${label}</button>`;
+    const roles: Role[] = ['board', 'fry', 'counter'];
+    setHtml(
+      this.body,
+      `<div class="dbg-head"><b>디버그</b> ${btn('close', '✕')}</div>
+       <div class="row">배속 ${BALANCE.debug.speeds.map((x) => btn(`speed:${x}`, `×${x}`, t.speed === x)).join('')} ${btn('pause', t.paused ? '▶ 재개' : '⏸ 정지', t.paused)}</div>
+       <div class="row">시각 ${btn(`jump:${BALANCE.debug.rushJumps[0]}`, '점심 러시 직전')}${btn(`jump:${BALANCE.debug.rushJumps[1]}`, '저녁 러시 직전')}${btn(`jump:${BALANCE.phase.openSeconds - 5}`, '마감 직전')}</div>
+       <div class="row">주문 ${btn('spawn:dine', '+매장')}${btn('spawn:take', '+포장')}${btn('spawn:deliv', '+배달')}</div>
+       <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
+       <div class="row">날짜 ${[1, 2, 3].map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
+       <div class="row">화면 ${roles.map((r) => btn(`view:${r}`, ROLE_NAME[r], this.api.view() === r)).join('')}</div>
+       <div class="row">스텁 ${roles.map((r) => btn(`stub:${r}`, `${ROLE_NAME[r]} ${t.stubs.enabled[r] ? 'ON' : 'OFF'}`, t.stubs.enabled[r])).join('')}</div>
+       <div class="row">${btn('state', this.showState ? '공유 상태 숨기기' : '공유 상태 보기', this.showState)}</div>
+       ${this.showState ? `<pre>${JSON.stringify({ ...s, orders: Object.values(s.orders).filter((o) => o.state === 'open') }, null, 1).slice(0, 6000)}</pre>` : ''}`,
+    );
+  }
+}

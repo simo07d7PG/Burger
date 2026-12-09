@@ -1,0 +1,108 @@
+export type Role = 'board' | 'fry' | 'counter';
+export type Channel = 'dine' | 'take' | 'deliv';
+export type Phase = 'lobby' | 'prep' | 'open' | 'closing' | 'settlement' | 'shop' | 'gameover' | 'clear';
+
+/** 품목 종류 문자열: 'burger:cheese' | 'fries:M' | 'side:nugget' | 'drink:cola:M' | 'dessert:cone' | 'dessert:sundae:choco' */
+export type ItemKind = string;
+
+export interface OrderLine { kind: ItemKind; qty: number; unitPrice: number }
+
+/** POS 입력과 손님 말풍선에 쓰는 단위 */
+export interface RequestEntry { menuId: string; set: 'none' | 'set' | 'large'; flavor?: string; qty: number }
+
+export interface Customer { id: number; channel: 'dine' | 'take'; request: RequestEntry[]; arrivedAt: number }
+
+export interface OrderResult {
+  revenue: number;
+  refund: number;
+  tip: number;
+  freshBonus: number;
+  ratingDelta: number;
+  errors: ItemKind[];
+  zone: SosZone;
+}
+
+export interface Order {
+  id: number;
+  channel: Channel;
+  lines: OrderLine[];
+  price: number;
+  createdAt: number;
+  state: 'open' | 'done' | 'failed';
+  closedAt?: number;
+  result?: OrderResult;
+}
+
+export interface Item { id: number; kind: ItemKind; fresh: boolean; defect: boolean }
+
+export interface PhuSlot { type: string | null; patties: { enteredAt: number }[] }
+
+export type SosZone = 'green' | 'yellow' | 'red' | 'over';
+
+export interface DayStats {
+  ordersDone: number;
+  ordersFailed: number;
+  customersLeft: number;
+  sosTotal: number;
+  zones: { green: number; yellow: number; red: number };
+  itemErrors: number;
+  wasted: number;
+  revenue: number;
+  tips: number;
+  freshBonus: number;
+  ingredientCost: number;
+  ratingStart: number;
+}
+
+export interface Player { id: string; name: string; role: Role | null; bot: boolean; ready: boolean }
+
+export interface Ping { from: string; kind: string; at: number }
+
+export interface Driver { id: number; orderId: number; arrivedAt: number; announced?: boolean; penalized?: boolean }
+
+export interface Settlement {
+  day: number;
+  revenue: number;
+  tips: number;
+  freshBonus: number;
+  ingredientCost: number;
+  fixedCost: number;
+  net: number;
+  moneyBefore: number;
+  moneyAfter: number;
+  ratingBefore: number;
+  ratingAfter: number;
+  stats: DayStats;
+}
+
+export interface SharedState {
+  phase: Phase;
+  day: number;
+  /** 호스트 시각(초). 단계와 무관하게 계속 흐름 */
+  time: number;
+  /** 영업 경과 초 (0~900, 마감 중에는 900 이상) */
+  clock: number;
+  prepEndsAt: number;
+  mode: 'stub' | 'solo' | 'ai' | 'online';
+  line: Customer[];
+  nextCustomerId: number;
+  nextCustomerAt: number;
+  orders: Record<number, Order>;
+  nextOrderId: number;
+  phu: PhuSlot[];
+  pass: Item[];
+  nextItemId: number;
+  deliveryShelf: { orderId: number }[];
+  drivers: Driver[];
+  nextDriverId: number;
+  deliveryPaused: boolean;
+  money: number;
+  rating: number;
+  owned: { menus: string[]; upgrades: Record<string, number> };
+  dayStats: DayStats;
+  lastSettlement: Settlement | null;
+  players: Player[];
+  pings: Ping[];
+  ack: Record<string, number>;
+  rngState: number;
+}

@@ -1,0 +1,41 @@
+{
+  "burgers": [
+    { "id": "burger:classic", "name": "클래식 버거", "price": 5000, "weight": 3, "unlock": "base",
+      "recipe": ["bun_bottom", "patty_beef", "pickle", "ketchup", "bun_top"] },
+    { "id": "burger:cheese", "name": "치즈버거", "price": 5500, "weight": 3, "unlock": "base",
+      "recipe": ["bun_bottom", "patty_beef", "cheese", "pickle", "ketchup", "bun_top"] },
+    { "id": "burger:deluxe", "name": "디럭스 버거", "price": 7000, "weight": 2, "unlock": "base",
+      "recipe": ["bun_bottom", "patty_big", "tomato", "lettuce", "onion", "mayo", "bun_top"] },
+    { "id": "burger:chicken", "name": "치킨 버거", "price": 6000, "weight": 2, "unlock": "base",
+      "recipe": ["bun_bottom", "patty_chicken", "lettuce", "mayo", "bun_top"] },
+    { "id": "burger:shrimp", "name": "새우 버거", "price": 6500, "weight": 2, "unlock": "day2",
+      "recipe": ["bun_bottom", "patty_shrimp", "lettuce", "onion", "mayo", "bun_top"] },
+    { "id": "burger:doublecheese", "name": "더블 치즈", "price": 7500, "weight": 2, "unlock": "shop", "shopPrice": 40000,
+      "recipe": ["bun_bottom", "patty_beef", "cheese", "patty_beef", "cheese", "pickle", "ketchup", "bun_top"] },
+    { "id": "burger:bacondeluxe", "name": "베이컨 디럭스", "price": 8500, "weight": 2, "unlock": "shop", "shopPrice": 60000,
+      "recipe": ["bun_bottom", "patty_big", "cheese", "bacon", "tomato", "lettuce", "bbq", "bun_top"] }
+  ],
+  "sides": [
+    { "id": "fries", "name": "감자튀김", "sizes": { "S": 1800, "M": 2300, "L": 2800 }, "unlock": "base" },
+    { "id": "side:nugget", "name": "너겟", "price": 3000, "unlock": "base" },
+    { "id": "side:onionring", "name": "어니언링", "price": 3000, "unlock": "shop", "shopPrice": 30000 },
+    { "id": "side:cheesestick", "name": "치즈스틱", "price": 3000, "unlock": "shop", "shopPrice": 30000 }
+  ],
+  "drinks": {
+    "flavors": [
+      { "id": "cola", "name": "콜라", "weight": 50 },
+      { "id": "zero", "name": "제로콜라", "weight": 25 },
+      { "id": "cider", "name": "사이다", "weight": 25 }
+    ],
+    "sizes": { "M": 2000, "L": 2500 }
+  },
+  "desserts": [
+    { "id": "dessert:cone", "name": "소프트콘", "price": 1500, "unlock": "base" },
+    { "id": "dessert:sundae", "name": "선데", "price": 2500, "unlock": "shop", "shopPrice": 30000,
+      "flavors": [ { "id": "choco", "name": "초코" }, { "id": "straw", "name": "딸기" } ] }
+  ],
+  "sets": {
+    "set": { "name": "세트", "fries": "M", "drink": "M", "friesPrice": 1700, "drinkPrice": 1300 },
+    "large": { "name": "라지 세트", "fries": "L", "drink": "L", "friesPrice": 2100, "drinkPrice": 1600 }
+  }
+}

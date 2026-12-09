@@ -1,0 +1,385 @@
+import { BALANCE, INGREDIENTS, DAYS, type Balance } from '../data';
+import type { Customer, Order, SharedState, Role } from './types';
+import type { Op, Reply } from './ops';
+import { Rng } from './rng';
+import { expandEntries, generateRequest, meanInterval, pickChannel, sameRequest, sellingMenus } from './orders';
+import { clampRating, judgeOrder } from './judge';
+import { emptyStats, fixedCost, settle } from './economy';
+
+export type HostEvent =
+  | { type: 'order.created'; orderId: number }
+  | { type: 'order.done'; orderId: number }
+  | { type: 'order.failed'; orderId: number }
+  | { type: 'customer.left'; customerId: number }
+  | { type: 'driver.arrived'; driverId: number }
+  | { type: 'ping'; from: string; kind: string };
+
+export interface HostOptions { seed?: number; mode?: SharedState['mode']; balance?: Balance }
+
+export function createSharedState(opts: HostOptions = {}): SharedState {
+  const bal = opts.balance ?? BALANCE;
+  return {
+    phase: 'lobby',
+    day: 1,
+    time: 0,
+    clock: 0,
+    prepEndsAt: 0,
+    mode: opts.mode ?? 'stub',
+    line: [],
+    nextCustomerId: 1,
+    nextCustomerAt: 0,
+    orders: {},
+    nextOrderId: 101,
+    phu: Array.from({ length: bal.phu.slots }, () => ({ type: null, patties: [] })),
+    pass: [],
+    nextItemId: 1,
+    deliveryShelf: [],
+    drivers: [],
+    nextDriverId: 1,
+    deliveryPaused: false,
+    money: bal.economy.startMoney,
+    rating: bal.rating.start,
+    owned: { menus: [], upgrades: {} },
+    dayStats: emptyStats(bal.rating.start),
+    lastSettlement: null,
+    players: [],
+    pings: [],
+    ack: {},
+    rngState: opts.seed ?? 12345,
+  };
+}
+
+/**
+ * 공유 상태를 계산하는 쪽. 혼자 할 때는 브라우저 안에서, 온라인에서는 서버에서 돕니다.
+ * DOM을 쓰지 않고, 시간은 update(dt)의 인자로만 받습니다.
+ */
+export class Host {
+  state: SharedState;
+  readonly bal: Balance;
+  private listeners: ((e: HostEvent) => void)[] = [];
+
+  constructor(opts: HostOptions = {}) {
+    this.bal = opts.balance ?? BALANCE;
+    this.state = createSharedState(opts);
+  }
+
+  on(fn: (e: HostEvent) => void): void {
+    this.listeners.push(fn);
+  }
+  private emit(e: HostEvent): void {
+    for (const l of this.listeners) l(e);
+  }
+
+  private rng<T>(fn: (r: Rng) => T): T {
+    const r = new Rng(this.state.rngState);
+    const v = fn(r);
+    this.state.rngState = r.state;
+    return v;
+  }
+
+  get solo(): boolean {
+    return this.state.mode === 'solo';
+  }
+
+  addPlayer(id: string, name: string, role: Role | null, bot = false): void {
+    if (this.state.players.some((p) => p.id === id)) return;
+    this.state.players.push({ id, name, role, bot, ready: false });
+  }
+
+  // ---------- 단계 ----------
+
+  startDay(day = this.state.day): void {
+    const s = this.state;
+    s.day = day;
+    s.phase = 'prep';
+    s.prepEndsAt = s.time + this.bal.phase.prepSeconds;
+    s.clock = 0;
+    s.line = [];
+    s.orders = {};
+    s.nextOrderId = 101;
+    s.pass = [];
+    s.deliveryShelf = [];
+    s.drivers = [];
+    s.phu = Array.from({ length: this.bal.phu.slots + (s.owned.upgrades.phuSlot ?? 0) }, () => ({ type: null, patties: [] }));
+    s.dayStats = emptyStats(s.rating);
+    s.players.forEach((p) => (p.ready = false));
+  }
+
+  private openShop(): void {
+    const s = this.state;
+    s.phase = 'open';
+    s.clock = 0;
+    s.nextCustomerAt = this.rng((r) => r.exp(this.meanInterval()));
+    s.players.forEach((p) => (p.ready = false));
+  }
+
+  private meanInterval(): number {
+    const s = this.state;
+    return meanInterval(s.clock, { day: s.day, rating: s.rating, boughtMenus: s.owned.menus.length, solo: this.solo }, this.bal);
+  }
+
+  private finishDay(): void {
+    const s = this.state;
+    const fixed = fixedCost(s.day, this.solo, this.bal.multipliers.modeSolo);
+    const result = settle(s.day, s.money, s.rating, s.dayStats, fixed);
+    s.lastSettlement = result;
+    s.money = result.moneyAfter;
+    if (s.money < 0) s.phase = 'gameover';
+    else if (s.day >= DAYS.length) s.phase = 'clear';
+    else s.phase = 'settlement';
+    s.players.forEach((p) => (p.ready = false));
+  }
+
+  private allReady(): boolean {
+    const humans = this.state.players.filter((p) => !p.bot);
+    return humans.length > 0 && humans.every((p) => p.ready);
+  }
+
+  /** 게임 오버·클리어 뒤 1일 차부터 다시 */
+  restart(): void {
+    const keepPlayers = this.state.players;
+    const seed = this.state.rngState;
+    const mode = this.state.mode;
+    this.state = createSharedState({ seed, mode, balance: this.bal });
+    this.state.players = keepPlayers;
+    this.startDay(1);
+  }
+
+  // ---------- 틱 ----------
+
+  update(dt: number): void {
+    const s = this.state;
+    s.time += dt;
+    s.pings = s.pings.filter((p) => s.time - p.at < this.bal.ping.showSeconds);
+
+    if (s.phase === 'prep') {
+      if (s.time >= s.prepEndsAt || this.allReady()) this.openShop();
+      return;
+    }
+    if (s.phase !== 'open' && s.phase !== 'closing') return;
+
+    s.clock += dt;
+    if (s.phase === 'open') {
+      while (s.clock >= s.nextCustomerAt && s.clock < this.bal.phase.openSeconds) {
+        this.spawnArrival();
+        s.nextCustomerAt += this.rng((r) => r.exp(this.meanInterval()));
+      }
+      if (s.clock >= this.bal.phase.openSeconds) s.phase = 'closing';
+    }
+
+    // 줄 인내심
+    const patience = this.bal.line.patience;
+    for (const c of [...s.line]) {
+      if (s.time - c.arrivedAt > patience) {
+        s.line = s.line.filter((x) => x !== c);
+        s.dayStats.customersLeft++;
+        s.rating = clampRating(s.rating + this.bal.rating.leave, this.bal);
+        this.emit({ type: 'customer.left', customerId: c.id });
+      }
+    }
+
+    // SOS 초과
+    for (const o of Object.values(s.orders)) {
+      if (o.state === 'open' && s.time - o.createdAt > this.bal.sos.limit) this.failOrder(o);
+    }
+
+    // 기사
+    const d = this.bal.delivery;
+    for (const dr of s.drivers) {
+      if (s.time >= dr.arrivedAt && !dr.announced) {
+        dr.announced = true;
+        this.emit({ type: 'driver.arrived', driverId: dr.id });
+      }
+      if (!dr.penalized && s.time - dr.arrivedAt > d.driverWaitPenaltyAfter) {
+        dr.penalized = true;
+        s.rating = clampRating(s.rating + d.driverWaitPenalty, this.bal);
+      }
+    }
+
+    if (s.phase === 'closing' && s.line.length === 0 && !Object.values(s.orders).some((o) => o.state === 'open')) {
+      this.finishDay();
+    }
+  }
+
+  /** 손님 한 명(또는 배달 주문 하나) 생성. 디버그의 "주문 즉시 생성"도 이것을 씁니다. */
+  spawnArrival(forceChannel?: Customer['channel'] | 'deliv'): void {
+    const s = this.state;
+    const channel = forceChannel ?? this.rng((r) => pickChannel(s.day, r));
+    const selling = sellingMenus(s.day, s.owned.menus);
+    if (channel === 'deliv') {
+      if (s.deliveryPaused) return;
+      const entries = this.rng((r) => generateRequest('deliv', selling, r, this.bal));
+      const order = this.createOrder('deliv', entries);
+      const d = this.bal.delivery;
+      const wait = this.rng((r) => r.range(d.driverMin, d.driverMax));
+      s.drivers.push({ id: s.nextDriverId++, orderId: order.id, arrivedAt: s.time + wait });
+      return;
+    }
+    if (s.line.length >= this.bal.line.max) return;
+    const request = this.rng((r) => generateRequest(channel, selling, r, this.bal));
+    s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time });
+  }
+
+  private createOrder(channel: Order['channel'], entries: Customer['request']): Order {
+    const s = this.state;
+    const { lines, price } = expandEntries(entries);
+    const order: Order = { id: s.nextOrderId++, channel, lines, price, createdAt: s.time, state: 'open' };
+    s.orders[order.id] = order;
+    this.emit({ type: 'order.created', orderId: order.id });
+    return order;
+  }
+
+  private failOrder(o: Order): void {
+    const s = this.state;
+    o.state = 'failed';
+    o.closedAt = s.time;
+    s.dayStats.ordersFailed++;
+    s.rating = clampRating(s.rating + this.bal.rating.fail, this.bal);
+    s.drivers = s.drivers.filter((d) => d.orderId !== o.id);
+    this.emit({ type: 'order.failed', orderId: o.id });
+  }
+
+  // ---------- 공유 요청 ----------
+
+  apply(playerId: string, op: Op, seq?: number): Reply {
+    const r = this.handle(playerId, op);
+    if (seq !== undefined) this.state.ack[playerId] = seq;
+    return r;
+  }
+
+  private handle(playerId: string, op: Op): Reply {
+    const s = this.state;
+    const bal = this.bal;
+    switch (op.type) {
+      case 'order.submit': {
+        const c = s.line.find((x) => x.id === op.customerId);
+        if (!c) return { ok: false, error: 'no-customer' };
+        if (!sameRequest(c.request, op.entries) || c.channel !== op.channel) return { ok: false, error: 'mismatch' };
+        s.line = s.line.filter((x) => x !== c);
+        const order = this.createOrder(c.channel, c.request);
+        return { ok: true, data: order.id };
+      }
+      case 'pass.take': {
+        const i = s.pass.findIndex((x) => x.id === op.itemId);
+        if (i < 0) return { ok: false, error: 'no-item' };
+        const [item] = s.pass.splice(i, 1);
+        return { ok: true, data: item };
+      }
+      case 'pass.return':
+        s.pass.push(op.item);
+        return { ok: true };
+      case 'pass.put': {
+        const item = { id: s.nextItemId++, kind: op.kind, fresh: op.fresh, defect: op.defect };
+        s.pass.push(item);
+        return { ok: true, data: item };
+      }
+      case 'order.handover': {
+        const o = s.orders[op.orderId];
+        if (!o || o.state !== 'open') return { ok: false, error: 'no-order' };
+        const result = judgeOrder(o, op.items, s.time, bal);
+        o.state = 'done';
+        o.closedAt = s.time;
+        o.result = result;
+        const st = s.dayStats;
+        st.ordersDone++;
+        st.sosTotal += s.time - o.createdAt;
+        if (result.zone !== 'over') st.zones[result.zone]++;
+        st.itemErrors += result.errors.length;
+        st.revenue += result.revenue;
+        st.tips += result.tip;
+        st.freshBonus += result.freshBonus;
+        s.rating = clampRating(s.rating + result.ratingDelta, bal);
+        if (o.channel === 'deliv') s.deliveryShelf.push({ orderId: o.id });
+        this.emit({ type: 'order.done', orderId: o.id });
+        return { ok: true, data: result };
+      }
+      case 'driver.give': {
+        const dr = s.drivers.find((d) => d.id === op.driverId && s.time >= d.arrivedAt);
+        if (!dr) return { ok: false, error: 'no-driver' };
+        if (dr.orderId !== op.orderId || !s.deliveryShelf.some((b) => b.orderId === op.orderId)) return { ok: false, error: 'wrong-bag' };
+        s.drivers = s.drivers.filter((d) => d !== dr);
+        s.deliveryShelf = s.deliveryShelf.filter((b) => b.orderId !== op.orderId);
+        return { ok: true };
+      }
+      case 'delivery.pause':
+        s.deliveryPaused = op.on;
+        return { ok: true };
+      case 'phu.take': {
+        // 그 종류의 칸 중 가장 오래된 패티
+        let best: { slot: number; at: number } | null = null;
+        s.phu.forEach((slot, i) => {
+          if (slot.type === op.pattyType && slot.patties.length > 0) {
+            const at = slot.patties[0].enteredAt;
+            if (!best || at < best.at) best = { slot: i, at };
+          }
+        });
+        if (!best) return { ok: false, error: 'empty' };
+        const { slot } = best as { slot: number; at: number };
+        const p = s.phu[slot].patties.shift()!;
+        if (s.phu[slot].patties.length === 0) s.phu[slot].type = null;
+        return { ok: true, data: p.enteredAt };
+      }
+      case 'phu.put':
+      case 'phu.return': {
+        const count = op.type === 'phu.put' ? op.count : 1;
+        const enteredAt = op.type === 'phu.put' ? s.time : op.enteredAt;
+        const cap = bal.phu.capacity;
+        let put = 0;
+        while (put < count) {
+          const slot =
+            s.phu.find((x) => x.type === op.pattyType && x.patties.length < cap) ??
+            s.phu.find((x) => x.type === null);
+          if (!slot) break;
+          slot.type = op.pattyType;
+          slot.patties.push({ enteredAt });
+          slot.patties.sort((a, b) => a.enteredAt - b.enteredAt);
+          put++;
+        }
+        return { ok: put > 0, data: put, error: put > 0 ? undefined : 'full' };
+      }
+      case 'stock.use': {
+        const ing = INGREDIENTS[op.ingredientId];
+        if (!ing) return { ok: false, error: 'unknown-ingredient' };
+        s.dayStats.ingredientCost += ing.cost * op.qty;
+        return { ok: true };
+      }
+      case 'stat.waste':
+        s.dayStats.wasted += op.qty;
+        return { ok: true };
+      case 'ping':
+        s.pings.push({ from: playerId, kind: op.kind, at: s.time });
+        this.emit({ type: 'ping', from: playerId, kind: op.kind });
+        return { ok: true };
+      case 'ready': {
+        const p = s.players.find((x) => x.id === playerId);
+        if (p) p.ready = op.on;
+        if (op.on && this.allReady()) {
+          if (s.phase === 'prep') this.openShop();
+          else if (s.phase === 'settlement') this.startDay(s.day + 1);
+          else if (s.phase === 'gameover' || s.phase === 'clear') this.restart();
+          else if (s.phase === 'lobby') this.startDay(1);
+        }
+        return { ok: true };
+      }
+      case 'shop.buy':
+        return { ok: false, error: 'not-implemented' };
+      case 'role.select': {
+        if (s.players.some((p) => p.role === op.role && p.id !== playerId && !p.bot)) return { ok: false, error: 'taken' };
+        const p = s.players.find((x) => x.id === playerId);
+        if (p) p.role = op.role;
+        return { ok: true };
+      }
+    }
+  }
+
+  // ---------- 디버그 ----------
+
+  debugSetClock(clock: number): void {
+    const s = this.state;
+    if (s.phase === 'prep') this.openShop();
+    if (s.phase !== 'open') return;
+    s.clock = clock;
+    s.nextCustomerAt = clock;
+  }
+}
+

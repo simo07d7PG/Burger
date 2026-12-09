@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../src/data';
+import { Host } from '../src/shared/host';
+import { StubBots } from '../src/bots/stub';
+import { settle, emptyStats } from '../src/shared/economy';
+
+function openHost(seed = 1): Host {
+  const h = new Host({ seed });
+  h.addPlayer('p1', '나', 'board');
+  h.startDay(1);
+  h.apply('p1', { type: 'ready', on: true });
+  expect(h.state.phase).toBe('open');
+  return h;
+}
+const run = (h: Host, seconds: number, extra?: (dt: number) => void) => {
+  for (let i = 0; i < seconds * 10; i++) {
+    h.update(0.1);
+    extra?.(0.1);
+  }
+};
+
+describe('호스트', () => {
+  it('오픈 준비 30초 뒤 영업 시작', () => {
+    const h = new Host();
+    h.addPlayer('p1', '나', 'board');
+    h.startDay(1);
+    run(h, BALANCE.phase.prepSeconds - 1);
+    expect(h.state.phase).toBe('prep');
+    run(h, 1.5);
+    expect(h.state.phase).toBe('open');
+  });
+
+  it('손님이 오고, 75초 안에 결제 안 되면 떠나며 평점 −0.03', () => {
+    const h = openHost();
+    h.spawnArrival('dine');
+    expect(h.state.line.length).toBe(1);
+    const before = h.state.rating;
+    run(h, BALANCE.line.patience + 0.5);
+    expect(h.state.dayStats.customersLeft).toBeGreaterThanOrEqual(1);
+    expect(h.state.rating).toBeLessThan(before);
+  });
+
+  it('POS 입력이 맞으면 주문 생성, 틀리면 거절', () => {
+    const h = openHost();
+    h.spawnArrival('take');
+    const c = h.state.line[0];
+    expect(h.apply('p1', { type: 'order.submit', customerId: c.id, entries: [], channel: 'take' }).ok).toBe(false);
+    const r = h.apply('p1', { type: 'order.submit', customerId: c.id, entries: c.request, channel: 'take' });
+    expect(r.ok).toBe(true);
+    expect(r.data).toBe(101);
+    expect(h.state.orders[101].state).toBe('open');
+  });
+
+  it('SOS 150초 초과 시 실패, 평점 −0.10', () => {
+    const h = openHost();
+    h.spawnArrival('dine');
+    const c = h.state.line[0];
+    h.apply('p1', { type: 'order.submit', customerId: c.id, entries: c.request, channel: 'dine' });
+    const before = h.state.rating;
+    run(h, BALANCE.sos.limit + 0.5);
+    expect(h.state.orders[101].state).toBe('failed');
+    expect(h.state.dayStats.ordersFailed).toBe(1);
+    expect(h.state.rating).toBeLessThanOrEqual(before - 0.1 + 1e-9);
+  });
+
+  it('PHU: 칸 배정, 여러 칸, 오래된 것부터 꺼내기', () => {
+    const h = openHost();
+    expect(h.apply('fry', { type: 'phu.put', pattyType: 'patty_beef', count: 5 }).data).toBe(5);
+    expect(h.state.phu[0]).toMatchObject({ type: 'patty_beef' });
+    expect(h.state.phu[0].patties.length).toBe(4);
+    expect(h.state.phu[1].patties.length).toBe(1);
+    run(h, 10);
+    h.apply('fry', { type: 'phu.put', pattyType: 'patty_big', count: 4 });
+    // 칸이 다 차면 더 못 넣음
+    expect(h.apply('fry', { type: 'phu.put', pattyType: 'patty_chicken', count: 1 }).ok).toBe(false);
+    const first = h.apply('p1', { type: 'phu.take', pattyType: 'patty_beef' });
+    expect(first.data).toBeCloseTo(0, 0);
+    // 빈 칸은 풀림
+    for (let i = 0; i < 4; i++) h.apply('p1', { type: 'phu.take', pattyType: 'patty_beef' });
+    expect(h.state.phu.filter((p) => p.type === null).length).toBe(2);
+    expect(h.apply('p1', { type: 'phu.take', pattyType: 'patty_beef' }).ok).toBe(false);
+  });
+
+  it('스텁 세 개로 하루가 끝까지 돌아 정산에 도달', () => {
+    const h = openHost(99);
+    const stubs = new StubBots(h);
+    stubs.enabled = { board: true, fry: true, counter: true };
+    run(h, BALANCE.phase.openSeconds + 300, (dt) => stubs.tick(dt));
+    expect(['settlement', 'gameover']).toContain(h.state.phase);
+    const st = h.state.lastSettlement!;
+    expect(st.stats.ordersDone).toBeGreaterThan(10);
+    expect(st.stats.ordersFailed).toBe(0);
+    expect(st.net).toBe(st.revenue + st.tips + st.freshBonus - st.ingredientCost - st.fixedCost);
+  });
+});
+
+describe('정산', () => {
+  it('7.1절 식과 게임 오버', () => {
+    const stats = { ...emptyStats(3), revenue: 300000, tips: 10000, freshBonus: 5000, ingredientCost: 90000 };
+    const r = settle(1, 100000, 3.1, stats, 230000);
+    expect(r.net).toBe(-5000);
+    expect(r.moneyAfter).toBe(95000);
+    const bad = settle(2, 10000, 3, { ...stats, revenue: 100000 }, 300000);
+    expect(bad.moneyAfter).toBeLessThan(0);
+  });
+  it('자금이 0 미만이면 게임 오버 단계', () => {
+    const h = openHost();
+    h.state.money = -1_000_000;
+    h.state.clock = BALANCE.phase.openSeconds;
+    run(h, 0.2);
+    expect(h.state.phase).toBe('gameover');
+  });
+});

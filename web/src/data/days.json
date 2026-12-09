@@ -1,0 +1,11 @@
+[
+  { "day": 1, "rateMult": 0.7, "fixedCost": 230000,
+    "channels": { "dine": 0.6, "take": 0.4, "deliv": 0 },
+    "autoUnlock": [], "packingAssist": true },
+  { "day": 2, "rateMult": 0.85, "fixedCost": 300000,
+    "channels": { "dine": 0.45, "take": 0.30, "deliv": 0.25 },
+    "autoUnlock": ["burger:shrimp"], "packingAssist": false },
+  { "day": 3, "rateMult": 1.0, "fixedCost": 340000,
+    "channels": { "dine": 0.45, "take": 0.30, "deliv": 0.25 },
+    "autoUnlock": [], "packingAssist": false }
+]

@@ -1,0 +1,11 @@
+{
+  "upgrades": [
+    { "id": "fryerBasket", "name": "프라이어 바스켓 추가", "price": 80000, "max": 1 },
+    { "id": "broilerLane", "name": "브로일러 3레인", "price": 90000, "max": 1 },
+    { "id": "phuSlot", "name": "PHU 확장", "price": 60000, "max": 2 },
+    { "id": "toaster4", "name": "4구 토스터", "price": 50000, "max": 1 },
+    { "id": "dispenser", "name": "디스펜서 확장", "price": 70000, "max": 1 },
+    { "id": "kiosk", "name": "키오스크", "price": 120000, "max": 1 },
+    { "id": "packStation", "name": "포장대 확장", "price": 40000, "max": 1 }
+  ]
+}

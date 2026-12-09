@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { expandEntries, generateRequest, meanInterval, rateMultiplier, sameRequest, sellingMenus } from '../src/shared/orders';
+import { Rng } from '../src/shared/rng';
+
+describe('주문 생성', () => {
+  it('세트를 낱개로 풀고 가격을 계산', () => {
+    const { lines, price } = expandEntries([
+      { menuId: 'burger:cheese', set: 'set', flavor: 'zero', qty: 1 },
+      { menuId: 'burger:classic', set: 'none', qty: 2 },
+      { menuId: 'burger:deluxe', set: 'large', flavor: 'cola', qty: 1 },
+    ]);
+    expect(lines).toEqual([
+      { kind: 'burger:cheese', qty: 1, unitPrice: 5500 },
+      { kind: 'fries:M', qty: 1, unitPrice: 1700 },
+      { kind: 'drink:zero:M', qty: 1, unitPrice: 1300 },
+      { kind: 'burger:classic', qty: 2, unitPrice: 5000 },
+      { kind: 'burger:deluxe', qty: 1, unitPrice: 7000 },
+      { kind: 'fries:L', qty: 1, unitPrice: 2100 },
+      { kind: 'drink:cola:L', qty: 1, unitPrice: 1600 },
+    ]);
+    expect(price).toBe(5500 + 3000 + 10000 + 7000 + 3700);
+  });
+
+  it('배율 계산', () => {
+    // 1일 0.7 × 평점(0.7+0.3) × 메뉴 1 × 모드 1
+    expect(rateMultiplier({ day: 1, rating: 3, boughtMenus: 0, solo: false })).toBeCloseTo(0.7);
+    expect(rateMultiplier({ day: 3, rating: 5, boughtMenus: 2, solo: true })).toBeCloseTo(1 * 1.2 * 1.08 * 0.45);
+    // 점심 러시 기본 간격 19초
+    expect(meanInterval(100, { day: 3, rating: 3, boughtMenus: 0, solo: false })).toBeCloseTo(19);
+  });
+
+  it('같은 시드면 같은 결과', () => {
+    const sell = sellingMenus(2, []);
+    const a = generateRequest('dine', sell, new Rng(42));
+    const b = generateRequest('dine', sell, new Rng(42));
+    expect(a).toEqual(b);
+  });
+
+  it('배달에는 디저트가 없고 버거는 2개 이상', () => {
+    const sell = sellingMenus(2, []);
+    const rng = new Rng(7);
+    for (let i = 0; i < 200; i++) {
+      const req = generateRequest('deliv', sell, rng);
+      expect(req.some((e) => e.menuId.startsWith('dessert'))).toBe(false);
+      const burgers = req.filter((e) => e.menuId.startsWith('burger:')).reduce((s, e) => s + e.qty, 0);
+      expect(burgers).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('판매 메뉴: 새우 버거는 2일 차부터', () => {
+    expect(sellingMenus(1, []).has('burger:shrimp')).toBe(false);
+    expect(sellingMenus(2, []).has('burger:shrimp')).toBe(true);
+    expect(sellingMenus(1, []).has('burger:doublecheese')).toBe(false);
+    expect(sellingMenus(1, ['burger:doublecheese']).has('burger:doublecheese')).toBe(true);
+  });
+
+  it('POS 입력 비교는 순서·묶음과 무관', () => {
+    const a = [
+      { menuId: 'burger:cheese', set: 'none' as const, qty: 2 },
+      { menuId: 'dessert:cone', set: 'none' as const, qty: 1 },
+    ];
+    const b = [
+      { menuId: 'dessert:cone', set: 'none' as const, qty: 1 },
+      { menuId: 'burger:cheese', set: 'none' as const, qty: 1 },
+      { menuId: 'burger:cheese', set: 'none' as const, qty: 1 },
+    ];
+    expect(sameRequest(a, b)).toBe(true);
+    expect(sameRequest(a, b.slice(1))).toBe(false);
+  });
+});
