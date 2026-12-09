@@ -1,0 +1,56 @@
+import { BALANCE, KEYMAP } from '../data';
+import type { Role, SharedState } from '../shared/types';
+import { setHtml } from './dom';
+import { gameClock, ROLE_NAME } from './format';
+
+const PHASE_NAME: Record<SharedState['phase'], string> = {
+  lobby: '준비', prep: '오픈 준비', open: '영업 중', closing: '마감 중', settlement: '정산', shop: '상점', gameover: '게임 오버', clear: '완료',
+};
+
+/** 벽에 걸린 칠판: 날짜, 금고, 오늘 번 돈, 별점 */
+export function renderChalk(root: HTMLElement, s: SharedState): void {
+  const st = s.dayStats;
+  const net = st.revenue + st.tips + st.freshBonus - st.ingredientCost;
+  const stars = Array.from({ length: 5 }, (_, i) => `<span class="star"><i style="width:${Math.max(0, Math.min(1, s.rating - i)) * 100}%"></i></span>`).join('');
+  setHtml(
+    root,
+    `<div class=.chalk-day">${s.day}일 차</div>
+     <div class="chalk-row"><span>금고</span><b>${Math.round(s.money).toLocaleString('ko-KR')}원</b></div>
+     <div class="chalk-row"><span>오늘</span><b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : ''}${Math.round(net).toLocaleString('ko-KR')}</b></div>
+     <div class="chalk-stars">${stars}<small>${s.rating.toFixed(2)}</small></div>`,
+  );
+}
+
+/** 벽시계: 게임 시각 11:00~21:00 */
+export function renderClock(root: HTMLElement, s: SharedState): void {
+  const p = BALANCE.phase;
+  const hours = p.openHour + Math.min(s.clock, p.openSeconds) / p.gameHourSeconds;
+  const h = ((hours % 12) / 12) * 360;
+  const m = ((hours % 1) * 360);
+  const extra = s.phase === 'prep' ? ` ${Math.ceil(s.prepEndsAt - s.time)}초` : '';
+  setHtml(
+    root,
+    `<div class="face">${Array.from({ length: 12 }, (_, i) => `<i class="tick" style="--r:${i * 30}deg"></i>`).join('')}
+      <i class="hh" style="--r:${h}deg"></i><i class="mh" style="--r:${m}deg"></i><i class="pin"></i></div>
+     <div class="clock-label"><b>${gameClock(s.clock)}</b> ${PHASE_NAME[s.phase]}${extra}</div>`,
+  );
+}
+
+/** 조리대 옆 무전기: 빠른 요청 보내기·받기, 동료 상태 */
+export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs: Record<Role, boolean>): void {
+  const order = ['patty', 'side', 'burger', 'wait'];
+  const btns = order.map((kind) => `<button class="rbtn" data-act="ping:${kind}">${KEYMAP.pingLabels[kind]}</button>`).join('');
+  const mates = (['board', 'fry', 'counter'] as Role[])
+    .map((r) => `<span class="mate ${stubs[r] ? '' : 'me'}">${ROLE_NAME[r]}<small>${stubs[r] ? '동료' : '나'}</small></span>`)
+    .join('');
+  const last = [...s.pings].reverse().find((p) => p.from !== me);
+  const sent = [...s.pings].reverse().find((p) => p.from === me);
+  setHtml(
+    root,
+    `<div class="radio-body"><div class="antenna"></div><div class="speaker"></div>
+      <div class="lcd">${last ? `${KEYMAP.pingLabels[last.kind]}` : sent ? `보냄: ${KEYMAP.pingLabels[sent.kind]}` : '조용함'}</div>
+      <div class="rbtns">${btns}</div></div>
+     <div class="mates">${mates}</div>
+     <div class="queue">${Array.from({ length: BALANCE.line.max }, (_, i) => `<i class="${i < s.line.length ? 'on' : ''}"></i>`).join('')}<small>줄 ${s.line.length}</small></div>`,
+  );
+}

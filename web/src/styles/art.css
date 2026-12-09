@@ -1,7 +1,7 @@
 /* 재료 스프라이트: CSS 도형으로 그린 버거 층과 둥근 아이콘 */
 
 /* ---------- 버거 층 ---------- */
-.ly { position: relative; width: 190px; margin: 0 auto; flex: none; }
+.ly { position: relative; width: 190px; pointer-events: none; margin: 0 auto; flex: none; }
 .ly > i { position: absolute; inset: 0; }
 .ly:not(:first-child) { margin-bottom: -2px; }
 .ly-bun_top:not(:first-child), .ly-patty_beef:not(:first-child), .ly-patty_big:not(:first-child), .ly-patty_chicken:not(:first-child), .ly-patty_shrimp:not(:first-child) { margin-bottom: -5px; }

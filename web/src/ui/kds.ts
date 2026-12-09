@@ -33,14 +33,14 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
           return `<li class="${mine ? 'mine' : ''} ${done ? 'done' : ''}"><span>${esc(kindName(l.kind))} <b class="q">×${l.qty}</b></span><span class="chk">${done ? '✓' : c[i] > 0 ? `${c[i]}/${l.qty}` : ''}</span></li>`;
         })
         .join('');
-      return `<div class="ticket z-${zone}"><div class="pin"></div><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span><span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
+      return `<div class="ticket z-${zone}"><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span><span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
         <div class="sosbar"><i style="width:${100 - pct}%"></i></div><ul>${lines}</ul></div>`;
     })
     .join('');
   setHtml(
     root,
-    `<div class="kds-head"><span>주문</span><b>${orders.length}</b><span class="pass">전달대 ${s.pass.length}</span></div>${short}
+    `<div class="screen"><div class="kds-head"><span>KITCHEN</span><b>${orders.length}</b><span class="pass">전달대 ${s.pass.length}</span></div>${short}
      <div class="tickets">${tickets || '<div class="empty">아직 주문이 없어요</div>'}</div>
-     <div class="log">${log.slice(-4).map((l) => `<div>${l}</div>`).join('')}</div>`,
+     <div class="log">${log.slice(-2).map((l) => `<div>${l}</div>`).join('')}</div></div><div class="stand"></div>`,
   );
 }

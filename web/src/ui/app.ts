@@ -1,4 +1,3 @@
-import { KEYMAP } from '../data';
 import { LocalTransport } from '../net/local';
 import type { HostEvent } from '../shared/host';
 import type { Role, SharedState } from '../shared/types';
@@ -8,8 +7,7 @@ import { delegate, el, setHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
 import { renderKds } from './kds';
 import { renderOther } from './otherView';
-import { renderPingbar } from './pingbar';
-import { renderTopbar } from './topbar';
+import { renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { play } from './sfx';
 
@@ -26,17 +24,24 @@ export class App {
   constructor(root: HTMLElement) {
     this.t = new LocalTransport(ME, { role: 'board' });
     const stage = el('div', 'stage', root);
-    this.els.top = el('header', 'T', stage);
-    this.els.station = el('main', 'S', stage);
-    this.els.boardRoot = el('div', 'station-root', this.els.station);
-    this.els.otherRoot = el('div', 'station-root hidden', this.els.station);
-    this.els.kds = el('aside', 'K', stage);
-    this.els.ping = el('footer', 'P', stage);
+    this.els.scene = el('div', 'scene', stage);
+    el('div', 'wall', this.els.scene);
+    el('div', 'backsplash', this.els.scene);
+    el('div', 'counter-top', this.els.scene);
+    this.els.chalk = el('div', 'chalk', this.els.scene);
+    this.els.clock = el('div', 'wall-clock', this.els.scene);
+    this.els.kds = el('div', 'monitor', this.els.scene);
+    this.els.boardRoot = el('div', 'station-root', this.els.scene);
+    this.els.otherRoot = el('div', 'station-root other-root hidden', this.els.scene);
+    this.els.radio = el('div', 'radio', this.els.scene);
     this.els.overlay = el('div', 'overlay', stage);
-    this.board = new BoardView(this.els.boardRoot, this.t);
+    this.board = new BoardView(this.els.boardRoot, this.t, stage);
     this.debug = new DebugPanel(stage, this.t, { view: () => this.view, setView: (r) => this.setView(r) });
+    const dbg = el('button', 'dbg-open', stage);
+    dbg.textContent = '개발자 도구';
+    dbg.addEventListener('click', () => this.debug.toggle());
 
-    delegate(this.els.ping, (act) => {
+    delegate(this.els.radio, (act) => {
       const [k, v] = act.split(':');
       if (k === 'ping') void this.t.send({ type: 'ping', kind: v });
     });
@@ -90,20 +95,11 @@ export class App {
       e.preventDefault();
       return;
     }
-    if (e.repeat) return;
-    const ping = KEYMAP.ping[e.key];
-    if (ping) {
-      void this.t.send({ type: 'ping', kind: ping });
-      e.preventDefault();
-      return;
-    }
     const s = this.t.state();
     if ((s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') && e.key === 'Enter') {
       this.overlayAct('ready');
       e.preventDefault();
-      return;
     }
-    if (this.view === 'board' && this.board.handleKey(e.key)) e.preventDefault();
   }
 
   private overlayAct(act: string): void {
@@ -116,9 +112,10 @@ export class App {
 
   private render(): void {
     const s = this.t.state();
-    renderTopbar(this.els.top, s, this.view, this.t.stubs.enabled);
+    renderChalk(this.els.chalk, s);
+    renderClock(this.els.clock, s);
+    renderRadio(this.els.radio, s, ME, this.t.stubs.enabled);
     renderKds(this.els.kds, s, this.view, this.log);
-    renderPingbar(this.els.ping, s, ME);
     if (this.view === 'board') this.board.render(s);
     else renderOther(this.els.otherRoot, s, this.view, this.t.stubs.enabled[this.view]);
     this.renderOverlay(s);
@@ -134,12 +131,12 @@ export class App {
         <div class="title-text">
           <div class="logo">버거<br>타운</div>
           <div class="sub">보드 포지션 · 프로토타입</div>
-          <button class="arcade red huge" data-act="ready">영업 시작 <kbd>Enter</kbd></button>
+          <button class="arcade red huge" data-act="ready">영업 시작</button>
           <div class="howto">
-            <div><kbd>T</kbd> 번 굽기 → <kbd>1</kbd><kbd>2</kbd> 도마 고르기 → <kbd>B</kbd> 아래 번</div>
-            <div>레시피대로 쌓기: 패티 <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> · 치즈·채소 <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> · 피클 <kbd>A</kbd> · 소스 <kbd>D</kbd><kbd>F</kbd><kbd>G</kbd></div>
-            <div><kbd>Space</kbd> 뚜껑 → <kbd>Enter</kbd> 포장 · <kbd>⌫</kbd> 되돌리기 · 마우스로도 OK</div>
-            <div class="dim">프라이와 카운터는 자동 동료가 맡아요. 오른쪽 주문표를 보고 150초 안에!</div>
+            <div>1. 토스터를 눌러 번을 굽고, 도마를 눌러 번을 깔아요</div>
+            <div>2. 레시피대로 보온기의 패티와 앞쪽 재료통을 눌러 쌓아요</div>
+            <div>3. 뚜껑 바구니를 누르고, 포장지를 눌러 내보내요</div>
+            <div class="dim">맨 위 재료를 누르면 되돌려요. 벽 모니터의 주문을 150초 안에!</div>
           </div>
         </div></div>`;
     } else if (s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
@@ -172,14 +169,16 @@ export class App {
           </table>
         </div>
         ${s.phase === 'settlement' ? '<p class="small">상점(장비·메뉴 구매)은 M5에서 들어갑니다.</p>' : ''}
-        <button class="arcade red big" data-act="ready">${btn} <kbd>Enter</kbd></button></div>`;
+        <button class="arcade red big" data-act="ready">${btn}</button></div>`;
     } else if (s.phase === 'prep') {
-      html = `<div class="banner">오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · 번을 미리 구워 두세요 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
+      html = `<div class="banner">오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · 토스터에 번을 미리 구워 두세요 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
     } else if (s.phase === 'closing') {
       html = `<div class="banner small-banner">21:00 마감 · 남은 주문을 마무리하세요</div>`;
     }
     setHtml(this.els.overlay, html);
-    this.els.overlay.classList.toggle('active', s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear');
+    const menu = s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear';
+    this.els.overlay.classList.toggle('active', menu);
+    this.els.overlay.parentElement!.classList.toggle('menu', menu);
   }
 }
 
