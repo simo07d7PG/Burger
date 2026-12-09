@@ -1,7 +1,6 @@
 import { BALANCE, INGREDIENTS } from '../data';
 import type { Channel } from '../shared/types';
 
-export const CHANNEL_ICON: Record<Channel, string> = { dine: '🍽️', take: '🛍️', deliv: '🛵' };
 export const CHANNEL_NAME: Record<Channel, string> = { dine: '매장', take: '포장', deliv: '배달' };
 export const ROLE_NAME = { board: '보드', fry: '프라이', counter: '카운터' } as const;
 

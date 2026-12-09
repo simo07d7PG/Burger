@@ -2,7 +2,7 @@ import { BALANCE } from '../data';
 import { entryName } from '../shared/orders';
 import type { Role, SharedState } from '../shared/types';
 import { esc, setHtml } from './dom';
-import { CHANNEL_ICON, ROLE_NAME, ingName } from './format';
+import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { kindName } from '../shared/orders';
 
 /** 아직 만들지 않은 포지션(M2 프라이, M3 카운터)의 임시 화면: 공유 상태만 보여 줍니다. */
@@ -12,10 +12,10 @@ export function renderOther(root: HTMLElement, s: SharedState, role: Role, stubO
   for (const it of s.pass) pass[it.kind] = (pass[it.kind] ?? 0) + 1;
   const passHtml = Object.entries(pass).map(([k, n]) => `<li>${esc(kindName(k))} × ${n}</li>`).join('') || '<li>비어 있음</li>';
   const line = s.line
-    .map((c) => `<li>${CHANNEL_ICON[c.channel]} ${esc(c.request.map(entryName).join(', '))} <span class="small">(${Math.floor(BALANCE.line.patience - (s.time - c.arrivedAt))}초)</span></li>`)
+    .map((c) => `<li>[${CHANNEL_NAME[c.channel]}] ${esc(c.request.map(entryName).join(', '))} <span class="small">(${Math.floor(BALANCE.line.patience - (s.time - c.arrivedAt))}초)</span></li>`)
     .join('') || '<li>없음</li>';
   const shelf = s.deliveryShelf.map((b) => `#${b.orderId}`).join(', ') || '없음';
-  const drivers = s.drivers.filter((d) => s.time >= d.arrivedAt).map((d) => `🛵 #${d.orderId}`).join(', ') || '없음';
+  const drivers = s.drivers.filter((d) => s.time >= d.arrivedAt).map((d) => `#${d.orderId}`).join(', ') || '없음';
   setHtml(
     root,
     `<div class="other">

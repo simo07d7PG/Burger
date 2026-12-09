@@ -2,9 +2,10 @@ import { BALANCE, KEYMAP, MENU } from '../data';
 import type { Transport } from '../net/transport';
 import { sellingMenus } from '../shared/orders';
 import type { SharedState } from '../shared/types';
-import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, PATTY_TYPES, updateBoard, type BoardCommand, type BoardState, type Layer } from '../stations/board';
+import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, PATTY_TYPES, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
 import { delegate, el, esc, setHtml } from './dom';
-import { ingEmoji, ingName } from './format';
+import { ingName } from './format';
+import { chip, layer } from './art';
 import { play } from './sfx';
 
 const KEY_OF: Record<string, string> = Object.fromEntries(
@@ -27,12 +28,12 @@ export class BoardView {
       if (title) el('h3', '', box).textContent = title;
       this.els[name] = el('div', 'area-body', box);
     };
-    mk('phu', 'a-phu', 'A  PHU');
-    mk('toaster', 'b-toaster', 'B  토스터');
-    mk('spot0', 'c-spot c1', 'C1  작업대 1');
-    mk('spot1', 'c-spot c2', 'C2  작업대 2');
-    mk('pack', 'e-pack', 'E  포장 · 폐기');
-    mk('bins', 'd-bins', 'D  재료통');
+    mk('phu', 'a-phu', '패티 보온기');
+    mk('toaster', 'b-toaster', '토스터');
+    mk('spot0', 'c-spot c1');
+    mk('spot1', 'c-spot c2');
+    mk('pack', 'e-pack');
+    mk('bins', 'd-bins');
     this.els.msg = el('div', 'board-msg', root);
     delegate(root, (act) => this.act(act));
   }
@@ -157,40 +158,44 @@ export class BoardView {
     const locked = isLocked(s, now);
     this.root.classList.toggle('locked', locked);
 
-    // A PHU
+    // A PHU: 열선 램프 아래 패티 트레이
     setHtml(
       this.els.phu,
-      `<div class="phu-slots">${shared.phu
+      `<div class="phu-lamp"></div><div class="phu-trays">${shared.phu
         .map((slot) => {
           const cells = Array.from({ length: bal.phu.capacity }, (_, i) => {
             const p = slot.patties[i];
-            if (!p) return `<span class="cell empty"></span>`;
+            if (!p) return `<span class="pt empty"></span>`;
             const fresh = now - p.enteredAt <= bal.phu.freshSeconds;
-            return `<span class="cell ${fresh ? 'fresh' : ''}">${ingEmoji(slot.type!)}</span>`;
+            return `<span class="pt ${fresh ? 'fresh' : ''}">${chip(slot.type!, 'm')}</span>`;
           }).join('');
           const act = slot.type ? `data-act="patty:${slot.type}"` : '';
-          return `<div class="phu-slot ${slot.type ? '' : 'none'}" ${act}><div class="phu-name">${slot.type ? ingName(slot.type) : '빈 칸'}</div><div class="cells">${cells}</div></div>`;
+          const key = slot.type ? KEY_OF[`patty:${slot.type}`] : '';
+          return `<div class="tray ${slot.type ? '' : 'none'}" ${act}>
+            <div class="tray-tag">${slot.type ? `${esc(ingName(slot.type))}<kbd>${key}</kbd>` : '빈 트레이'}</div>
+            <div class="tray-row">${cells}</div></div>`;
         })
-        .join('')}</div><div class="hint">✨ = 갓 구움(${bal.phu.freshSeconds}초 이내)</div>`,
+        .join('')}</div>`,
     );
 
     // B 토스터
+    const slots = s.toaster
+      .map((doneAt) => {
+        if (doneAt === null) return `<div class="tslot"><div class="tbun hidden"></div></div>`;
+        const left = Math.max(0, doneAt - now);
+        const pct = Math.round((1 - left / bal.board.toastSeconds) * 100);
+        return `<div class="tslot on"><div class="tbun" style="--p:${pct}"></div><div class="tglow" style="opacity:${0.3 + pct / 140}"></div><div class="ttime">${left > 0 ? Math.ceil(left) : '✓'}</div></div>`;
+      })
+      .join('');
+    const rack = Array.from({ length: bal.board.rackMax }, (_, i) => `<div class="rbun ${i < s.rack ? '' : 'empty'}">${i < s.rack ? layer('bun_bottom') : ''}</div>`).join('');
     setHtml(
       this.els.toaster,
-      `<div class="toaster">${s.toaster
-        .map((doneAt) => {
-          if (doneAt === null) return `<div class="slot empty">빈 구멍</div>`;
-          const left = Math.max(0, doneAt - now);
-          const pct = Math.round((1 - left / bal.board.toastSeconds) * 100);
-          return `<div class="slot busy"><div class="bar"><i style="width:${pct}%"></i></div>${left > 0 ? `${left.toFixed(1)}초` : '받침 대기'}</div>`;
-        })
-        .join('')}</div>
-       <div class="rack">받침: ${'🍞'.repeat(s.rack)}${'·'.repeat(Math.max(0, bal.board.rackMax - s.rack))}</div>
-       <div class="btns"><button data-act="toaster">번 넣기 <kbd>T</kbd></button><span class="small">번 ${s.bins.bun}/${bal.board.bins.bun}</span>
-       <button class="restock" data-act="restock:bun">보충</button></div>`,
+      `<div class="toaster-box" data-act="toaster"><div class="tslots">${slots}</div><div class="tlabel">TOAST <kbd>T</kbd></div></div>
+       <div class="rack-row"><div class="rack">${rack}</div>
+       <div class="bunbag ${s.bins.bun <= 3 ? 'low' : ''}"><b>${s.bins.bun}</b><span>번</span><button class="mini" data-act="restock:bun">보충</button></div></div>`,
     );
 
-    // C 작업대
+    // C 도마
     for (let i = 0; i < s.spots.length; i++) {
       const stack = s.spots[i];
       const sel = s.selected === i;
@@ -198,64 +203,62 @@ export class BoardView {
       const fresh = stack.length > 0 && isFreshBurger(stack, now);
       setHtml(
         this.els[`spot${i}`],
-        `<div class="spot ${sel ? 'selected' : ''} ${defect ? 'defect' : ''}" data-act="spotsel:${i}">
-          <div class="spot-key">${i + 1}</div>
-          ${fresh ? '<div class="fresh-tag">✨갓 구움</div>' : ''}
-          <div class="stack">${stack.length === 0 ? '<div class="empty-spot">비어 있음</div>' : stack.map((l, j) => layerHtml(l, j === stack.length - 1)).join('')}</div>
+        `<div class="board-cut ${sel ? 'selected' : ''} ${defect ? 'defect' : ''}" data-act="spotsel:${i}">
+          <div class="cut-num">${i + 1}</div>
+          ${fresh ? '<div class="fresh-tag">갓 구움!</div>' : ''}
+          ${defect ? '<div class="defect-stamp">불량?</div>' : ''}
+          <div class="stack">${stack.length === 0 ? `<div class="empty-spot">${sel ? '<kbd>B</kbd> 아래 번 놓기' : ''}</div>` : stack.map((l, j) => layer(l.ing, j === stack.length - 1 ? 'new' : '')).join('')}</div>
+          <div class="stack-names">${stack.map((l) => esc(ingName(l.ing))).reverse().join('<br>')}</div>
         </div>`,
       );
     }
 
-    // E 포장
+    // E 포장 창구
     const ctx = this.ctx();
     if (s.defect) {
       const name = MENU.burgers.find((b) => b.id === s.defect!.kind)?.name ?? s.defect.kind;
       setHtml(
         this.els.pack,
-        `<div class="defect-box">⚠ 불량 버거<br><span class="small">어느 레시피와도 맞지 않습니다.<br>내보내면 <b>${esc(name)}</b>(으)로 나가고 전달 시 환불됩니다.</span>
-         <div class="btns"><button data-act="defect.send">내보내기</button><button class="danger" data-act="defect.trash">폐기</button></div></div>`,
+        `<div class="defect-box"><div class="warn">!</div><b>레시피와 안 맞아요</b>
+         <p>내보내면 <b>${esc(name)}</b>(으)로 나가고, 손님에게 전달될 때 환불됩니다.</p>
+         <div class="btn-row"><button class="arcade yellow" data-act="defect.send">내보내기</button><button class="arcade grey" data-act="defect.trash">버리기</button></div></div>`,
       );
     } else {
       setHtml(
         this.els.pack,
-        `<div class="btns col">
-          <button data-act="bun">아래 번 놓기 <kbd>B</kbd></button>
-          <button data-act="crown">위 번 덮기 <kbd>Space</kbd></button>
-          <button class="primary" data-act="wrap">포장 → 전달대 <kbd>Enter</kbd></button>
-          <button data-act="undo">되돌리기 <kbd>⌫</kbd></button>
-          <button class="danger" data-act="trash">작업대 폐기</button>
-        </div>
-        <div class="recipes">${ctx.selling
-          .map((b) => `<div class="recipe"><b>${esc(b.name)}</b> ${b.recipe.slice(1, -1).map((r) => ingEmoji(r)).join('')}</div>`)
-          .join('')}</div>`,
+        `<button class="arcade red big" data-act="wrap">포장<kbd>Enter</kbd></button>
+         <div class="btn-row">
+          <button class="arcade yellow" data-act="crown">뚜껑<kbd>Space</kbd></button>
+          <button class="arcade grey" data-act="undo">되돌리기<kbd>⌫</kbd></button>
+         </div>
+         <button class="link-btn" data-act="trash">도마 비우기</button>
+         <div class="recipe-card"><div class="rc-title">오늘의 레시피</div>${ctx.selling
+           .map((b) => `<div class="recipe"><span class="rn">${esc(b.name)}</span><span class="rc">${b.recipe.slice(1, -1).map((r) => chip(r, 's')).join('')}</span></div>`)
+           .join('')}</div>`,
       );
     }
 
-    // D 재료통
+    // D 재료 레일
     const pattyCount = (type: string) => shared.phu.filter((p) => p.type === type).reduce((n, p) => n + p.patties.length, 0);
     const selling = new Set(ctx.selling.flatMap((b) => b.recipe));
     const patties = PATTY_TYPES.filter((p) => selling.has(p))
-      .map(
-        (p) => `<button class="bin patty" data-act="patty:${p}"><span class="emoji">${ingEmoji(p)}</span><span class="nm">${ingName(p)}</span>
-        <span class="cnt">PHU ${pattyCount(p)}</span><kbd>${KEY_OF[`patty:${p}`]}</kbd></button>`,
-      )
+      .map((p) => {
+        const n = pattyCount(p);
+        return `<button class="pan patty ${n === 0 ? 'out' : ''}" data-act="patty:${p}">${chip(p, 'l')}<span class="nm">${ingName(p)}</span><span class="cnt">${n}</span><kbd>${KEY_OF[`patty:${p}`]}</kbd></button>`;
+      })
       .join('');
     const bins = BIN_ORDER.map((b) => {
       const cap = (bal.board.bins as Record<string, number>)[b];
       const n = s.bins[b];
       const low = n <= Math.ceil(cap / 4);
       const restocking = s.lockBin === b;
-      return `<div class="bin-wrap"><button class="bin ${low ? 'low' : ''} ${n === 0 ? 'out' : ''}" data-act="add:${b}"><span class="emoji">${ingEmoji(b)}</span><span class="nm">${ingName(b)}</span>
-        <span class="cnt">${n}/${cap}</span><kbd>${KEY_OF[`add:${b}`]}</kbd></button>
-        <button class="restock ${restocking ? 'on' : ''}" data-act="restock:${b}">${restocking ? '보충 중…' : '보충'}</button></div>`;
+      return `<div class="pan-wrap"><button class="pan ${low ? 'low' : ''} ${n === 0 ? 'out' : ''}" data-act="add:${b}">
+          <span class="fill" style="height:${Math.round((n / cap) * 100)}%"></span>${chip(b, 'l')}<span class="nm">${ingName(b)}</span><span class="cnt">${n}</span><kbd>${KEY_OF[`add:${b}`]}</kbd></button>
+        <button class="mini ${restocking ? 'on' : ''} ${low ? 'pulse' : ''}" data-act="restock:${b}">${restocking ? '채우는 중' : '보충'}</button></div>`;
     }).join('');
-    setHtml(this.els.bins, `<div class="bins">${patties}${bins}</div>`);
+    setHtml(this.els.bins, `<div class="rail"><div class="rail-group">${patties}</div><div class="rail-group">${bins}</div></div>`);
 
-    const m = this.msg && performance.now() < this.msg.until ? this.msg.text : locked ? `보충 중… (${(s.lockUntil - now).toFixed(1)}초)` : '';
+    const m = this.msg && performance.now() < this.msg.until ? this.msg.text : locked ? `재료 채우는 중… ${(s.lockUntil - now).toFixed(1)}초` : '';
     setHtml(this.els.msg, m ? `<span>${esc(m)}</span>` : '');
   }
-}
-
-function layerHtml(l: Layer, isTop: boolean): string {
-  return `<div class="layer ing-${l.ing} ${isTop ? 'new' : ''}"><span>${ingEmoji(l.ing)} ${esc(ingName(l.ing))}</span></div>`;
 }

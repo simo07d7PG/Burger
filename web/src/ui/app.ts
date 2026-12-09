@@ -10,6 +10,7 @@ import { renderKds } from './kds';
 import { renderOther } from './otherView';
 import { renderPingbar } from './pingbar';
 import { renderTopbar } from './topbar';
+import { burger } from './art';
 import { play } from './sfx';
 
 const ME = 'p1';
@@ -69,15 +70,14 @@ export class App {
     if (e.type === 'order.done') {
       const o = s.orders[e.orderId];
       const r = o.result!;
-      const zone = { green: '🟢', yellow: '🟡', red: '🔴', over: '⚫' }[r.zone];
       const err = r.errors.length ? ` <span class="bad">오류 ${r.errors.length}</span>` : '';
-      this.log.push(`${zone} #${o.id} ${CHANNEL_NAME[o.channel]} +${won(r.revenue + r.tip + r.freshBonus)}${err}`);
+      this.log.push(`<i class="dot z-${r.zone}"></i>${o.id} ${CHANNEL_NAME[o.channel]} <b>+${won(r.revenue + r.tip + r.freshBonus)}</b>${err}`);
       play('ding');
     } else if (e.type === 'order.failed') {
-      this.log.push(`<span class="bad">❌ #${e.orderId} 시간 초과</span>`);
+      this.log.push(`<i class="dot z-over"></i><span class="bad">${e.orderId} 시간 초과</span>`);
       play('error');
     } else if (e.type === 'customer.left') {
-      this.log.push(`<span class="bad">🚶 손님이 기다리다 떠남</span>`);
+      this.log.push(`<i class="dot z-over"></i><span class="bad">손님이 기다리다 떠났어요</span>`);
     } else if (e.type === 'ping' && e.from !== ME) {
       play('ding');
     }
@@ -128,31 +128,35 @@ export class App {
   private renderOverlay(s: SharedState): void {
     let html = '';
     if (s.phase === 'lobby') {
-      html = `<div class="card">
-        <h1>🍔 버거 타운 <small>웹 프로토타입 M0·M1</small></h1>
-        <p>보드 포지션을 맡아 버거를 만듭니다. 프라이와 카운터는 자동 처리 스텁이 맡습니다.</p>
-        <ul class="howto">
-          <li><kbd>T</kbd> 번을 토스터에 → <kbd>1</kbd>/<kbd>2</kbd> 작업대 선택 → <kbd>B</kbd> 아래 번</li>
-          <li>레시피 순서대로 재료: 패티 <kbd>Z X C V</kbd>, 채소·치즈 <kbd>Q W E R</kbd>, <kbd>A</kbd> 피클 <kbd>S</kbd> 베이컨, 소스 <kbd>D F G</kbd></li>
-          <li><kbd>Space</kbd> 위 번 덮기 → <kbd>Enter</kbd> 포장. <kbd>⌫</kbd> 되돌리기. 모두 마우스로도 됩니다.</li>
-          <li>KDS(오른쪽)의 부족 수량을 보고 만드세요. 주문마다 SOS 150초.</li>
-          <li><kbd>\`</kbd> 디버그 창: 배속, 러시로 이동, 포지션 화면 전환</li>
-        </ul>
-        <button class="primary big" data-act="ready">1일 차 시작 <kbd>Enter</kbd></button></div>`;
+      html = `<div class="title-screen">
+        <div class="sunburst"></div>
+        <div class="title-burger">${burger(['bun_bottom', 'patty_big', 'cheese', 'bacon', 'tomato', 'lettuce', 'bun_top'])}</div>
+        <div class="title-text">
+          <div class="logo">버거<br>타운</div>
+          <div class="sub">보드 포지션 · 프로토타입</div>
+          <button class="arcade red huge" data-act="ready">영업 시작 <kbd>Enter</kbd></button>
+          <div class="howto">
+            <div><kbd>T</kbd> 번 굽기 → <kbd>1</kbd><kbd>2</kbd> 도마 고르기 → <kbd>B</kbd> 아래 번</div>
+            <div>레시피대로 쌓기: 패티 <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> · 치즈·채소 <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> · 피클 <kbd>A</kbd> · 소스 <kbd>D</kbd><kbd>F</kbd><kbd>G</kbd></div>
+            <div><kbd>Space</kbd> 뚜껑 → <kbd>Enter</kbd> 포장 · <kbd>⌫</kbd> 되돌리기 · 마우스로도 OK</div>
+            <div class="dim">프라이와 카운터는 자동 동료가 맡아요. 오른쪽 주문표를 보고 150초 안에!</div>
+          </div>
+        </div></div>`;
     } else if (s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
       const r = s.lastSettlement!;
       const st = r.stats;
       const total = st.ordersDone;
       const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
-      const title = s.phase === 'gameover' ? '💸 게임 오버 — 자금이 바닥났습니다' : s.phase === 'clear' ? '🎉 3일 캠페인 통과!' : `${r.day}일 차 정산`;
+      const title = s.phase === 'gameover' ? '게임 오버 — 자금이 바닥났어요' : s.phase === 'clear' ? '3일 캠페인 통과!' : `${r.day}일 차 정산`;
       const btn = s.phase === 'settlement' ? `${r.day + 1}일 차 시작` : '1일 차부터 다시';
-      html = `<div class="card settle">
+      html = `<div class="card settle receipt">
+        <div class="rc-shop">BURGER TOWN</div>
         <h1>${title}</h1>
         <div class="cols">
           <table>
             <tr><th>주문</th><td>성공 ${st.ordersDone} / 실패 ${st.ordersFailed} / 줄 이탈 ${st.customersLeft}</td></tr>
             <tr><th>평균 SOS</th><td>${total ? Math.round(st.sosTotal / total) : 0}초</td></tr>
-            <tr><th>색깔별</th><td>🟢 ${pct(st.zones.green)}% 🟡 ${pct(st.zones.yellow)}% 🔴 ${pct(st.zones.red)}%</td></tr>
+            <tr><th>빠름 / 보통 / 늦음</th><td>${pct(st.zones.green)}% / ${pct(st.zones.yellow)}% / ${pct(st.zones.red)}%</td></tr>
             <tr><th>정확도 오류</th><td>${st.itemErrors}개</td></tr>
             <tr><th>폐기</th><td>${st.wasted}개</td></tr>
             <tr><th>평점</th><td>${r.ratingBefore.toFixed(2)} → ${r.ratingAfter.toFixed(2)}</td></tr>
@@ -168,11 +172,11 @@ export class App {
           </table>
         </div>
         ${s.phase === 'settlement' ? '<p class="small">상점(장비·메뉴 구매)은 M5에서 들어갑니다.</p>' : ''}
-        <button class="primary big" data-act="ready">${btn} <kbd>Enter</kbd></button></div>`;
+        <button class="arcade red big" data-act="ready">${btn} <kbd>Enter</kbd></button></div>`;
     } else if (s.phase === 'prep') {
-      html = `<div class="banner">오픈 준비 ${Math.ceil(s.prepEndsAt - s.time)}초 — 번을 미리 구워 두세요 <button data-act="ready">바로 영업 시작</button></div>`;
+      html = `<div class="banner">오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · 번을 미리 구워 두세요 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
     } else if (s.phase === 'closing') {
-      html = `<div class="banner small-banner">21:00 마감 — 남은 주문을 마무리하세요</div>`;
+      html = `<div class="banner small-banner">21:00 마감 · 남은 주문을 마무리하세요</div>`;
     }
     setHtml(this.els.overlay, html);
     this.els.overlay.classList.toggle('active', s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear');
