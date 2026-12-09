@@ -102,6 +102,28 @@ describe('보드', () => {
     expect(boardCommand(s, { type: 'add', ingredient: 'pickle' }, { now: 3, selling }).ok).toBe(true);
   });
 
+  it('아래층과 너무 어긋나게 놓으면 떨어지고 재료를 잃음', () => {
+    let s = withBun();
+    const r = boardCommand(s, { type: 'add', ingredient: 'cheese', dx: BALANCE.board.spillOffset + 1 }, { now: 0, selling });
+    expect(r).toMatchObject({ ok: true, spilled: true });
+    expect(r.state.spots[0]).toEqual([{ ing: 'bun_bottom' }]);
+    expect(r.state.bins.cheese).toBe(BALANCE.board.bins.cheese - 1);
+    expect(r.ops).toContainEqual({ type: 'stat.waste', ingredientId: 'cheese', qty: 1 });
+    // 조금씩 어긋나는 것은 아래층 기준이라 괜찮음
+    s = apply(s, [
+      { type: 'patty.add', pattyType: 'patty_beef', enteredAt: 0, dx: 40 },
+      { type: 'add', ingredient: 'cheese', dx: 80 },
+    ]).s;
+    expect(s.spots[0].length).toBe(3);
+  });
+
+  it('반듯하게 쌓고 뚜껑을 덮으면 완벽', () => {
+    let s = withBun();
+    s = apply(s, [{ type: 'patty.add', pattyType: 'patty_beef', enteredAt: 0, dx: 5 }, { type: 'add', ingredient: 'pickle', dx: 8 }]).s;
+    expect(boardCommand(s, { type: 'crown', dx: 10 }, { now: 0, selling }).perfect).toBe(true);
+    expect(boardCommand(s, { type: 'crown', dx: 40 }, { now: 0, selling }).perfect).toBe(false);
+  });
+
   it('작업대 폐기와 두 작업대', () => {
     let s = withBun();
     s = apply(s, [{ type: 'spot.select', spot: 1 }]).s;

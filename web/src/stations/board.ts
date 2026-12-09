@@ -3,7 +3,8 @@ import type { Op } from '../shared/ops';
 import { identifyBurger } from './identify';
 import type { StationResult } from './types';
 
-export interface Layer { ing: string; enteredAt?: number }
+/** dx: 도마 가운데에서 벗어난 거리(px). 놓는 위치가 아래층과 많이 어긋나면 떨어집니다. */
+export interface Layer { ing: string; enteredAt?: number; dx?: number }
 
 export interface BoardState {
   /** 토스터 구멍별 완료 시각(null = 빈 구멍) */
@@ -24,10 +25,10 @@ export type BoardCommand =
   | { type: 'toaster.load' }
   | { type: 'spot.select'; spot: number }
   | { type: 'bun.place' }
-  | { type: 'add'; ingredient: string }
-  | { type: 'patty.add'; pattyType: string; enteredAt: number }
+  | { type: 'add'; ingredient: string; dx?: number }
+  | { type: 'patty.add'; pattyType: string; enteredAt: number; dx?: number }
   | { type: 'undo' }
-  | { type: 'crown' }
+  | { type: 'crown'; dx?: number }
   | { type: 'wrap' }
   | { type: 'defect.send' }
   | { type: 'defect.trash' }
@@ -95,6 +96,17 @@ export function canAddLayer(s: BoardState, now: number): boolean {
   return !isLocked(s, now) && !s.defect && sp.length > 0 && sp[sp.length - 1].ing !== 'bun_top';
 }
 
+/** 아래층과 어긋난 거리가 한도를 넘으면 떨어집니다. */
+export function isSpill(stack: Layer[], dx: number, bal: Balance = BALANCE): boolean {
+  const below = stack[stack.length - 1];
+  return Math.abs(dx - (below?.dx ?? 0)) > bal.board.spillOffset;
+}
+
+/** 모든 층이 바로 아래층과 거의 어긋나지 않았는지 */
+export function isPerfect(stack: Layer[], bal: Balance = BALANCE): boolean {
+  return stack.every((l, i) => i === 0 || Math.abs((l.dx ?? 0) - (stack[i - 1].dx ?? 0)) <= bal.board.perfectOffset);
+}
+
 export function isFreshBurger(stack: Layer[], now: number, bal: Balance = BALANCE): boolean {
   const patties = stack.filter((l) => PATTY_TYPES.includes(l.ing));
   return patties.length > 0 && patties.every((p) => p.enteredAt !== undefined && now - p.enteredAt <= bal.phu.freshSeconds);
@@ -141,13 +153,23 @@ export function boardCommand(s0: BoardState, cmd: BoardCommand, ctx: BoardCtx): 
       if (!(bin in s.bins)) return fail('모르는 재료');
       if (s.bins[bin] <= 0) return fail('재료통이 비었음 — 보충하세요');
       s.bins[bin]--;
-      spot.push({ ing: bin });
       ops.push({ type: 'stock.use', ingredientId: bin, qty: 1 });
+      const dx = cmd.dx ?? 0;
+      if (isSpill(spot, dx, bal)) {
+        ops.push({ type: 'stat.waste', ingredientId: bin, qty: 1 });
+        return { state: s, ok: true, ops, sfx: 'trash', spilled: true };
+      }
+      spot.push({ ing: bin, dx });
       return { state: s, ok: true, ops, sfx: 'place' };
     }
     case 'patty.add': {
       if (!canAddLayer(s0, now)) return fail('패티를 올릴 수 없음');
-      spot.push({ ing: cmd.pattyType, enteredAt: cmd.enteredAt });
+      const dx = cmd.dx ?? 0;
+      if (isSpill(spot, dx, bal)) {
+        ops.push({ type: 'stat.waste', ingredientId: cmd.pattyType, qty: 1 });
+        return { state: s, ok: true, ops, sfx: 'trash', spilled: true };
+      }
+      spot.push({ ing: cmd.pattyType, enteredAt: cmd.enteredAt, dx });
       return { state: s, ok: true, ops, sfx: 'place' };
     }
     case 'undo': {
@@ -167,8 +189,10 @@ export function boardCommand(s0: BoardState, cmd: BoardCommand, ctx: BoardCtx): 
     case 'crown': {
       if (!top) return fail('번을 먼저 놓으세요');
       if (top.ing === 'bun_top') return fail('이미 덮었음');
-      spot.push({ ing: 'bun_top' });
-      return { state: s, ok: true, ops, sfx: 'place' };
+      const dx = cmd.dx ?? 0;
+      if (isSpill(spot, dx, bal)) return { state: s0, ok: false, ops: [], error: '뚜껑이 미끄러졌어요', sfx: 'error', spilled: true };
+      spot.push({ ing: 'bun_top', dx });
+      return { state: s, ok: true, ops, sfx: 'wrap', perfect: isPerfect(spot, bal) };
     }
     case 'wrap': {
       if (!top || top.ing !== 'bun_top') return fail('위 번을 먼저 덮으세요');

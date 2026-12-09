@@ -22,7 +22,7 @@
   },
   "sos": { "limit": 150, "green": 90, "yellow": 130 },
   "line": { "max": 5, "patience": 75 },
-  "board": { "toastSeconds": 8, "toasterSlots": 2, "rackMax": 2, "spots": 2, "restockSeconds": 3,
+  "board": { "toastSeconds": 8, "spillOffset": 60, "perfectOffset": 14, "toasterSlots": 2, "rackMax": 2, "spots": 2, "restockSeconds": 3,
              "bins": { "bun": 12, "cheese": 20, "lettuce": 15, "tomato": 12, "onion": 15, "pickle": 20,
                        "bacon": 10, "ketchup": 30, "mayo": 30, "bbq": 30 } },
   "broiler": { "seconds": 40, "lanes": 2, "laneGap": 4, "exitTray": 4 },

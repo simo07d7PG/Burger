@@ -1,8 +1,9 @@
 /** 재료와 버거 그림. 이모지 대신 CSS로 그린 스프라이트를 씁니다(styles/art.css). */
 
 /** 버거에 쌓인 한 층 */
-export function layer(ing: string, extra = ''): string {
-  return `<div class="ly ly-${ing} ${extra}"><i></i></div>`;
+export function layer(ing: string, extra = '', dx = 0): string {
+  const style = dx ? ` style="--dx:${dx}px"` : '';
+  return `<div class="ly ly-${ing} ${extra}"${style}><i></i></div>`;
 }
 
 /** 둥근 재료 아이콘 */

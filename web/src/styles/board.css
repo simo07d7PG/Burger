@@ -1,4 +1,6 @@
-.obj { position: absolute; }
+.obj { position: absolute; pointer-events: none; }
+.obj [data-src], .obj [data-drop], .obj [data-act], .obj button { pointer-events: auto; }
+.spot-content { pointer-events: none; }
 .board.locked .obj-bins { filter: saturate(.5); }
 .hint { font-size: 13px; color: rgba(43, 24, 16, .7); }
 
@@ -9,7 +11,7 @@
 .obj-phu .glow { position: absolute; left: 0; right: 0; top: 26px; height: 150px; background: linear-gradient(rgba(255, 130, 50, .35), transparent); pointer-events: none; }
 .shelf { position: absolute; left: 0; right: 0; top: 70px; height: 112px; display: flex; gap: 10px; padding: 0 10px; }
 .shelf-lip { position: absolute; left: -6px; right: -6px; top: 176px; height: 18px; border-radius: 4px; background: linear-gradient(#f3f6f8, #9da7af); box-shadow: 0 6px 8px rgba(0, 0, 0, .25); }
-.pan-hot { position: relative; flex: 1; cursor: pointer; border-radius: 6px;
+.pan-hot { position: relative; flex: 1; cursor: grab; border-radius: 6px;
   background: linear-gradient(#55595d, #2e3134); clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); }
 .pan-hot.has:hover { filter: brightness(1.25); }
 .pile { position: absolute; left: 0; right: 0; bottom: 22px; height: 80px; }
@@ -58,10 +60,17 @@
 .cut.selected .cut-top { background: repeating-linear-gradient(88deg, rgba(120, 70, 30, .1) 0 3px, transparent 3px 13px), linear-gradient(#e7b676, #f6cf98); }
 .cut.selected { filter: drop-shadow(0 0 0 var(--mustard)) drop-shadow(0 0 3px var(--mustard)) drop-shadow(0 0 3px var(--mustard)) drop-shadow(0 10px 6px rgba(0, 0, 0, .3)); }
 .cut.defect { filter: drop-shadow(0 0 4px var(--ketchup)) drop-shadow(0 0 4px var(--ketchup)); }
-.stack { position: absolute; left: 0; right: 0; bottom: 54px; display: flex; flex-direction: column-reverse; align-items: center; pointer-events: none; }
-.stack .top { pointer-events: auto; cursor: pointer; position: relative; }
-.stack .top:not(:first-child) { margin-bottom: -3px; }
-.stack .top:hover::after { content: '되돌리기'; position: absolute; right: -60px; top: 50%; transform: translateY(-50%); font-size: 12px; background: var(--brown); color: #fff; padding: 1px 6px; border-radius: 6px; }
+.stack { position: absolute; left: 0; right: 0; bottom: 54px; display: flex; flex-direction: column-reverse; align-items: center; pointer-events: none;
+  transform-origin: 50% 100%; transform: rotate(var(--lean, 0deg)); }
+.stack.has { pointer-events: auto; cursor: grab; left: 50px; right: 50px; }
+.stack.has:hover { filter: drop-shadow(0 0 6px rgba(255, 194, 26, .9)); }
+.stack.wobbly { animation: sway 1.4s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(var(--lean)); } 50% { transform: rotate(calc(var(--lean) * 1.6)); } }
+.trail { position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 3; transition: opacity .25s; }
+.trail polyline { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .2)); }
+.trail.fade { opacity: 0; }
+.spot-content { position: absolute; inset: 0; }
+.cut-hint.top-hint { bottom: auto; top: -6px; font-size: 14px; color: var(--brown); }
 .cut-hint { position: absolute; left: 0; right: 0; bottom: 70px; text-align: center; color: rgba(90, 45, 10, .7); font-size: 16px; pointer-events: none; }
 .fresh-tag { position: absolute; right: 20px; top: 40px; background: #fff; color: #d35400; padding: 3px 10px; border-radius: 12px; font-size: 14px; transform: rotate(4deg); box-shadow: 0 3px 0 rgba(0, 0, 0, .15); }
 .defect-stamp { position: absolute; right: 26px; top: 70px; border: 4px solid var(--ketchup); color: var(--ketchup); font-family: var(--display); font-size: 26px;
@@ -74,6 +83,8 @@
   filter: drop-shadow(0 6px 4px rgba(0, 0, 0, .25)); }
 .paper:hover { filter: drop-shadow(0 0 4px var(--mustard)) drop-shadow(0 6px 4px rgba(0, 0, 0, .25)); }
 .paper.ready { animation: ready 0.9s infinite alternate; }
+.paper.folding { animation: fold .35s ease-in; }
+@keyframes fold { 50% { transform: scale(.85, .6); } }
 @keyframes ready { to { filter: drop-shadow(0 0 10px var(--mustard)) drop-shadow(0 0 4px var(--mustard)); } }
 .logo-print { font-family: var(--display); color: rgba(229, 57, 43, .55); font-size: 26px; line-height: .95; text-align: center; transform: scaleY(.8); }
 .paper .hint { margin-top: 6px; font-size: 15px; color: var(--ketchup); }
@@ -98,7 +109,7 @@
 
 /* 앞쪽 재료통 */
 .obj-bins { left: 10px; right: 10px; top: 590px; height: 130px; display: flex; gap: 8px; }
-.bin { position: relative; flex: 1; cursor: pointer; }
+.bin { position: relative; flex: 1; cursor: grab; }
 .bin-in { position: absolute; left: 0; right: 0; top: 0; height: 96px; overflow: hidden; clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
   background: linear-gradient(#3e4449, #6c757c); box-shadow: inset 0 6px 10px rgba(0, 0, 0, .6); }
 .bin:hover .bin-in { filter: brightness(1.2); }

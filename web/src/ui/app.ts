@@ -133,10 +133,11 @@ export class App {
           <div class="sub">보드 포지션 · 프로토타입</div>
           <button class="arcade red huge" data-act="ready">영업 시작</button>
           <div class="howto">
-            <div>1. 토스터를 눌러 번을 굽고, 도마를 눌러 번을 깔아요</div>
-            <div>2. 레시피대로 보온기의 패티와 앞쪽 재료통을 눌러 쌓아요</div>
-            <div>3. 뚜껑 바구니를 누르고, 포장지를 눌러 내보내요</div>
-            <div class="dim">맨 위 재료를 누르면 되돌려요. 벽 모니터의 주문을 150초 안에!</div>
+            <div>1. 토스터를 눌러 번을 굽고, 구운 번을 도마로 끌어와요</div>
+            <div>2. 패티와 재료를 집어 버거 위에 떨어뜨려요. 삐뚤면 떨어져요!</div>
+            <div>3. 소스 병을 들고 버거 위를 쓱쓱 그어 짜요</div>
+            <div>4. 뚜껑을 덮고, 버거를 포장지로 끌어가면 완성</div>
+            <div class="dim">끌어도 되고, 한 번 눌러 집은 뒤 놓을 곳을 눌러도 돼요. 오른쪽 클릭은 내려놓기.</div>
           </div>
         </div></div>`;
     } else if (s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {

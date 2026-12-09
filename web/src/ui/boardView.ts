@@ -2,14 +2,32 @@ import { BALANCE, MENU } from '../data';
 import type { Transport } from '../net/transport';
 import { sellingMenus } from '../shared/orders';
 import type { SharedState } from '../shared/types';
-import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, PATTY_TYPES, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
+import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, PATTY_TYPES, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
 import { delegate, el, esc, setHtml } from './dom';
 import { ingName } from './format';
 import { chip, layer } from './art';
 import { play } from './sfx';
 
+interface Carry {
+  src: string;
+  /** 누른 채 끌고 있는지(false면 한 번 눌러 손에 든 상태) */
+  held: boolean;
+  startX: number;
+  startY: number;
+  moved: boolean;
+  squeeze: { spot: number; len: number; lastX: number; lastY: number; sumDx: number; n: number; pts: string[] } | null;
+}
+
+const SQUEEZE_LEN = 150;
 const BIN_ORDER = ['cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'bacon', 'ketchup', 'mayo', 'bbq'];
 const SAUCES = new Set(['ketchup', 'mayo', 'bbq']);
+const CRUMB: Record<string, string> = {
+  cheese: '#ffc928', lettuce: '#7fcf4a', tomato: '#e8392b', onion: '#efe3f5', pickle: '#6c9e2e', bacon: '#c2372a', ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10',
+};
+
+function canAddLayerOn(s: BoardState, spot: number, now: number): boolean {
+  return canAddLayer({ ...s, selected: spot }, now);
+}
 
 /**
  * 보드 작업대: 조리대 앞에 선 1인칭 장면. 모든 조작은 물건을 직접 클릭합니다.
@@ -22,10 +40,32 @@ export class BoardView {
   private busy = false;
   private hand: HTMLElement;
   private handTimer: ReturnType<typeof setTimeout> | null = null;
+  private trails: SVGSVGElement[] = [];
+  private ghost: HTMLElement;
+  private carry: Carry | null = null;
+  private combo = 0;
 
   constructor(private root: HTMLElement, private t: Transport, private stage: HTMLElement) {
     root.classList.add('board');
     for (const name of ['phu', 'toaster', 'spot0', 'spot1', 'wrap', 'recipe', 'bins']) this.els[name] = el('div', `obj obj-${name}`, root);
+    // 도마는 다시 그리는 내용과, 소스 자국을 그리는 고정 레이어를 따로 둡니다.
+    for (const i of [0, 1]) {
+      const box = this.els[`spot${i}`];
+      this.els[`spot${i}`] = el('div', 'spot-content', box);
+      this.trails[i] = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      this.trails[i].setAttribute('class', 'trail');
+      box.appendChild(this.trails[i]);
+    }
+    this.ghost = el('div', 'carry hidden', stage);
+    root.addEventListener('pointerdown', (ev) => this.onDown(ev), true);
+    window.addEventListener('pointermove', (ev) => this.onMove(ev));
+    window.addEventListener('pointerup', (ev) => this.onUp(ev));
+    window.addEventListener('contextmenu', (ev) => {
+      if (this.carry) {
+        ev.preventDefault();
+        this.dropCarry();
+      }
+    });
     this.els.msg = el('div', 'board-msg', root);
     this.hand = el('div', 'hand idle', stage);
     this.hand.innerHTML = '<div class="glove"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="thumb"></i><i class="cuff"></i></div>';
@@ -93,40 +133,12 @@ export class BoardView {
   act(action: string): void {
     if (!this.canWork()) return;
     const [name, arg] = action.split(':');
-    const s = this.state;
     switch (name) {
-      case 'spot': {
-        // 도마를 누르면 그 도마를 고르고, 비어 있으면 구운 번을 바로 깝니다.
-        const i = Number(arg);
-        if (s.selected !== i) this.dispatch({ type: 'spot.select', spot: i });
-        if (this.state.spots[i].length === 0) {
-          if (this.state.rack > 0) this.dispatch({ type: 'bun.place' });
-          else if (s.selected === i) this.say(this.state.toaster.some((t) => t !== null) ? '번이 아직 굽는 중이에요' : '먼저 토스터에 번을 넣으세요');
-        }
-        break;
-      }
-      case 'top': // 맨 위 재료를 누르면 되돌리기
-        if (s.selected !== Number(arg)) this.dispatch({ type: 'spot.select', spot: Number(arg) });
-        this.dispatch({ type: 'undo' });
-        break;
       case 'toaster':
         this.dispatch({ type: 'toaster.load' });
         break;
-      case 'rack':
-        this.dispatch({ type: 'bun.place' });
-        break;
-      case 'crown':
-        this.dispatch({ type: 'crown' });
-        break;
-      case 'wrap':
-        this.dispatch({ type: 'wrap' });
-        break;
       case 'trash':
-        this.dispatch({ type: 'spot.trash' });
-        break;
-      case 'add':
-        if (s.bins[arg] === 0) this.dispatch({ type: 'restock', bin: arg });
-        else this.dispatch({ type: 'add', ingredient: arg });
+        if (this.dispatch({ type: 'spot.trash' })) this.combo = 0;
         break;
       case 'restock':
         this.dispatch({ type: 'restock', bin: arg });
@@ -137,14 +149,311 @@ export class BoardView {
       case 'defect.trash':
         this.dispatch({ type: 'defect.trash' });
         break;
-      case 'patty':
-        void this.takePatty(arg);
-        break;
     }
   }
 
+  // ---------- 집어 들고 옮기기 ----------
+
+  private toStage(x: number, y: number): { x: number; y: number; scale: number } {
+    const r = this.stage.getBoundingClientRect();
+    const scale = r.width / 1280;
+    return { x: (x - r.left) / scale, y: (y - r.top) / scale, scale };
+  }
+
+  private onDown(ev: PointerEvent): void {
+    if (ev.button !== 0) return;
+    if (this.carry) {
+      // 손에 든 상태에서 누르면: 소스는 누른 채 짜기 시작, 나머지는 그 자리에 내려놓기
+      ev.stopPropagation();
+      ev.preventDefault();
+      this.carry.held = true;
+      if (this.carry.src.startsWith('sauce:')) {
+        this.carry.startX = ev.clientX;
+        this.carry.startY = ev.clientY;
+        this.onMove(ev);
+        return;
+      }
+      this.resolveDrop(ev.clientX, ev.clientY);
+      return;
+    }
+    const srcEl = (ev.target as HTMLElement).closest<HTMLElement>('[data-src]');
+    if (!srcEl || !this.canWork()) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    const src = srcEl.dataset.src!;
+    const [kind, arg] = src.split(':');
+    if ((kind === 'ing' || kind === 'sauce') && this.state.bins[arg] === 0) {
+      this.reach(srcEl);
+      this.dispatch({ type: 'restock', bin: arg });
+      return;
+    }
+    if (isLocked(this.state, this.now())) {
+      play('error');
+      this.say('재료 채우는 중이에요');
+      return;
+    }
+    if (this.state.defect) {
+      play('error');
+      this.say('불량 버거를 먼저 처리하세요');
+      return;
+    }
+    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, squeeze: null };
+    this.ghost.innerHTML = this.ghostHtml(src);
+    this.ghost.className = `carry carry-${kind}`;
+    play('place');
+    this.follow(ev.clientX, ev.clientY);
+  }
+
+  private ghostHtml(src: string): string {
+    const [kind, arg] = src.split(':');
+    if (kind === 'ing' || kind === 'patty') return layer(arg);
+    if (kind === 'bun') return layer('bun_bottom');
+    if (kind === 'crown') return layer('bun_top');
+    if (kind === 'sauce') return `<span class="bottle c-${arg}"></span>`;
+    if (kind === 'burger') return `<div class="burger-art">${this.state.spots[Number(arg)].map((l) => layer(l.ing)).join('')}</div>`;
+    return '';
+  }
+
+  private follow(cx: number, cy: number): void {
+    const p = this.toStage(cx, cy);
+    this.ghost.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    if (this.handTimer) clearTimeout(this.handTimer);
+    this.hand.classList.remove('idle');
+    this.hand.classList.add('holding');
+    this.hand.style.transform = `translate(${p.x - 52}px, ${p.y + 6}px) rotate(${(p.x - 640) / 60}deg)`;
+  }
+
+  private onMove(ev: PointerEvent): void {
+    const c = this.carry;
+    if (!c) return;
+    if (Math.hypot(ev.clientX - c.startX, ev.clientY - c.startY) > 8) c.moved = true;
+    this.follow(ev.clientX, ev.clientY);
+    if (!c.src.startsWith('sauce:') || !c.held) return;
+    // 소스: 누른 채 버거 위를 좌우로 그으면 짜집니다.
+    const spot = this.spotAt(ev.clientX, ev.clientY);
+    const p = this.toStage(ev.clientX, ev.clientY);
+    if (spot === null || !canAddLayerOn(this.state, spot, this.now())) {
+      if (c.squeeze) this.cancelSqueeze();
+      return;
+    }
+    const box = this.trails[spot].getBoundingClientRect();
+    const lx = (ev.clientX - box.left) / p.scale;
+    const ly = (ev.clientY - box.top) / p.scale;
+    if (!c.squeeze || c.squeeze.spot !== spot) {
+      this.cancelSqueeze();
+      c.squeeze = { spot, len: 0, lastX: lx, lastY: ly, sumDx: 0, n: 0, pts: [] };
+      play('place');
+    }
+    const q = c.squeeze;
+    q.len += Math.hypot(lx - q.lastX, ly - q.lastY);
+    q.lastX = lx;
+    q.lastY = ly;
+    q.sumDx += lx - box.width / p.scale / 2;
+    q.n++;
+    q.pts.push(`${lx.toFixed(0)},${ly.toFixed(0)}`);
+    const color = { ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10' }[c.src.slice(6)] ?? '#d8241a';
+    this.trails[spot].innerHTML = `<polyline points="${q.pts.join(' ')}" stroke="${color}" />`;
+    this.trails[spot].style.setProperty('--fill', `${Math.min(1, q.len / SQUEEZE_LEN)}`);
+    if (q.len >= SQUEEZE_LEN) {
+      const sauce = c.src.slice(6);
+      if (this.state.selected !== spot) this.dispatch({ type: 'spot.select', spot });
+      const dx = this.clampDx(q.sumDx / q.n, spot);
+      this.applyAdd({ type: 'add', ingredient: sauce, dx }, ev.clientX, ev.clientY);
+      this.fadeTrail(spot);
+      c.squeeze = null;
+      this.endCarry();
+    }
+  }
+
+  private cancelSqueeze(): void {
+    const q = this.carry?.squeeze;
+    if (q) this.fadeTrail(q.spot);
+    if (this.carry) this.carry.squeeze = null;
+  }
+
+  private fadeTrail(spot: number): void {
+    const t = this.trails[spot];
+    t.classList.add('fade');
+    setTimeout(() => {
+      t.innerHTML = '';
+      t.classList.remove('fade');
+    }, 250);
+  }
+
+  private onUp(ev: PointerEvent): void {
+    const c = this.carry;
+    if (!c || !c.held) return;
+    c.held = false;
+    if (c.src.startsWith('sauce:')) {
+      if (c.squeeze) {
+        this.say('조금 더 길게 짜 주세요');
+        this.cancelSqueeze();
+      }
+      if (c.moved && this.spotAt(ev.clientX, ev.clientY) === null) this.dropCarry();
+      return; // 계속 손에 든 채로
+    }
+    if (!c.moved) {
+      // 한 번 누르기: 버거의 맨 위를 누르면 되돌리기, 그 밖에는 손에 든 상태 유지
+      if (c.src.startsWith('burger:')) {
+        const i = Number(c.src.slice(7));
+        this.endCarry();
+        if (this.state.selected !== i) this.dispatch({ type: 'spot.select', spot: i });
+        if (this.dispatch({ type: 'undo' })) this.pop('되돌림', ev.clientX, ev.clientY, 'dim');
+      }
+      return;
+    }
+    this.resolveDrop(ev.clientX, ev.clientY);
+  }
+
+  private spotAt(cx: number, cy: number): number | null {
+    for (const e of document.elementsFromPoint(cx, cy)) {
+      const d = (e as HTMLElement).closest?.('[data-drop]') as HTMLElement | null;
+      if (d?.dataset.drop?.startsWith('spot:')) return Number(d.dataset.drop.slice(5));
+    }
+    return null;
+  }
+
+  private dropAt(cx: number, cy: number): string | null {
+    for (const e of document.elementsFromPoint(cx, cy)) {
+      const d = (e as HTMLElement).closest?.('[data-drop]') as HTMLElement | null;
+      if (d) return d.dataset.drop!;
+    }
+    return null;
+  }
+
+  private clampDx(dx: number, _spot: number): number {
+    return Math.max(-110, Math.min(110, Math.round(dx)));
+  }
+
+  /** 도마 가운데에서 떨어진 거리(무대 px) */
+  private dxOn(spot: number, cx: number): number {
+    const r = (this.els[`spot${spot}`].parentElement as HTMLElement).getBoundingClientRect();
+    const p = this.toStage(cx, 0);
+    return this.clampDx((cx - (r.left + r.width / 2)) / p.scale, spot);
+  }
+
+  private resolveDrop(cx: number, cy: number): void {
+    const c = this.carry!;
+    const target = this.dropAt(cx, cy);
+    const [kind, arg] = c.src.split(':');
+    this.endCarry();
+    if (!target) {
+      this.pop('제자리에', cx, cy, 'dim');
+      return;
+    }
+    const [tk, tv] = target.split(':');
+    if (tk === 'spot') {
+      const i = Number(tv);
+      if (this.state.selected !== i) this.dispatch({ type: 'spot.select', spot: i });
+      const dx = this.dxOn(i, cx);
+      if (kind === 'ing') this.applyAdd({ type: 'add', ingredient: arg, dx }, cx, cy);
+      else if (kind === 'patty') void this.takePatty(arg, dx, cx, cy);
+      else if (kind === 'bun') {
+        if (this.dispatch({ type: 'bun.place' })) this.land(cx, cy, '#e0a85a');
+      } else if (kind === 'crown') {
+        const r = boardCommand(this.state, { type: 'crown', dx }, this.ctx());
+        if (r.spilled) this.spill(cx, cy, '뚜껑이 미끄러졌어요');
+        else if (this.dispatch({ type: 'crown', dx })) {
+          this.land(cx, cy, '#e3a24d');
+          if (r.perfect) this.pop('PERFECT!', cx, cy - 40, 'gold');
+        }
+      } else if (kind === 'burger' && Number(arg) !== i) this.say('버거는 포장지로 옮겨 주세요');
+      return;
+    }
+    if (kind === 'burger') {
+      const i = Number(arg);
+      if (this.state.selected !== i) this.dispatch({ type: 'spot.select', spot: i });
+      if (tk === 'wrap') this.wrapBurger(cx, cy);
+      else if (tk === 'trash') {
+        if (this.dispatch({ type: 'spot.trash' })) {
+          this.combo = 0;
+          this.pop('버림', cx, cy, 'dim');
+        }
+      }
+      return;
+    }
+    this.pop('여기엔 못 놓아요', cx, cy, 'dim');
+  }
+
+  private wrapBurger(cx: number, cy: number): void {
+    const before = this.state.spots[this.state.selected];
+    const perfect = isPerfect(before);
+    const fresh = isFreshBurger(before, this.now());
+    const r = boardCommand(this.state, { type: 'wrap' }, this.ctx());
+    if (!this.dispatch({ type: 'wrap' })) return;
+    if (r.state.defect) {
+      this.combo = 0;
+      this.shake();
+      return;
+    }
+    this.combo++;
+    const put = r.ops.find((o) => o.type === 'pass.put');
+    const name = put && put.type === 'pass.put' ? MENU.burgers.find((b) => b.id === put.kind)?.name ?? '' : '';
+    this.els.wrap.querySelector('.paper')?.classList.add('folding');
+    this.pop(`${name} 완성!`, cx, cy - 20, 'big');
+    if (perfect) this.pop('깔끔하게!', cx, cy - 64, 'gold');
+    if (fresh) this.pop('갓 구움 +300', cx + 60, cy + 10, 'hot');
+    if (this.combo >= 2) this.pop(`콤보 ×${this.combo}`, 640, 300, 'combo');
+  }
+
+  private applyAdd(cmd: BoardCommand, cx: number, cy: number): void {
+    const r = boardCommand(this.state, cmd, this.ctx());
+    if (!this.dispatch(cmd)) return;
+    if (r.spilled) this.spill(cx, cy, '떨어졌어요!');
+    else if (cmd.type === 'add') this.land(cx, cy, CRUMB[cmd.ingredient] ?? '#c98d4f');
+  }
+
+  private spill(cx: number, cy: number, text: string): void {
+    this.combo = 0;
+    this.shake();
+    this.pop(text, cx, cy, 'bad');
+    play('trash');
+  }
+
+  private land(cx: number, cy: number, color: string): void {
+    const p = this.toStage(cx, cy);
+    for (let k = 0; k < 7; k++) {
+      const d = el('i', 'crumb', this.stage);
+      d.style.left = `${p.x}px`;
+      d.style.top = `${p.y}px`;
+      d.style.background = color;
+      d.style.setProperty('--vx', `${(Math.random() - 0.5) * 120}px`);
+      d.style.setProperty('--vy', `${-30 - Math.random() * 50}px`);
+      setTimeout(() => d.remove(), 600);
+    }
+  }
+
+  private pop(text: string, cx: number, cy: number, cls = ''): void {
+    const p = cx > 2000 ? { x: cx, y: cy } : cls === 'combo' ? { x: cx, y: cy } : this.toStage(cx, cy);
+    const d = el('div', `pop ${cls}`, this.stage);
+    d.textContent = text;
+    d.style.left = `${p.x}px`;
+    d.style.top = `${p.y}px`;
+    setTimeout(() => d.remove(), 1100);
+  }
+
+  private shake(): void {
+    this.stage.classList.remove('shake');
+    void this.stage.offsetWidth;
+    this.stage.classList.add('shake');
+  }
+
+  private endCarry(): void {
+    this.carry = null;
+    this.ghost.className = 'carry hidden';
+    this.hand.classList.remove('holding');
+    this.hand.classList.add('idle');
+    this.hand.style.transform = '';
+  }
+
+  /** 손에 든 것을 제자리에 돌려놓기 */
+  private dropCarry(): void {
+    this.cancelSqueeze();
+    this.endCarry();
+  }
+
   /** 패티는 공유물(PHU)이라 호스트에 꺼내기를 요청한 뒤 올립니다. */
-  private async takePatty(type: string): Promise<void> {
+  private async takePatty(type: string, dx: number, cx: number, cy: number): Promise<void> {
     if (this.busy) return;
     if (!canAddLayer(this.state, this.now())) {
       this.dispatch({ type: 'patty.add', pattyType: type, enteredAt: 0 });
@@ -158,9 +467,12 @@ export class BoardView {
         this.say(`${ingName(type)}가 없어요`);
         return;
       }
-      if (!this.dispatch({ type: 'patty.add', pattyType: type, enteredAt: r.data as number })) {
+      const cmd: BoardCommand = { type: 'patty.add', pattyType: type, enteredAt: r.data as number, dx };
+      const res = boardCommand(this.state, cmd, this.ctx());
+      if (!this.dispatch(cmd)) {
         void this.t.send({ type: 'phu.return', pattyType: type, enteredAt: r.data as number });
-      }
+      } else if (res.spilled) this.spill(cx, cy, '패티가 떨어졌어요!');
+      else this.land(cx, cy, '#5d3418');
     } finally {
       this.busy = false;
     }
@@ -184,7 +496,7 @@ export class BoardView {
            const patties = slot.patties
              .map((p, i) => `<span class="pp ${now - p.enteredAt <= bal.phu.freshSeconds ? 'fresh' : ''}" style="--i:${i}">${chip(slot.type!, 'l')}</span>`)
              .join('');
-           const act = slot.type ? `data-act="patty:${slot.type}"` : '';
+           const act = slot.type ? `data-src="patty:${slot.type}"` : '';
            return `<div class="pan-hot ${slot.type ? 'has' : ''}" ${act}><div class="pile">${patties}</div><div class="label">${slot.type ? esc(ingName(slot.type)) : ''}</div></div>`;
          })
          .join('')}</div>
@@ -205,8 +517,8 @@ export class BoardView {
     setHtml(
       this.els.toaster,
       `<div class="toaster-body" data-act="toaster"><div class="tslots">${slots}</div><div class="lever"></div><div class="tag">번 ${s.bins.bun}</div></div>
-       <div class="tray-rack" data-act="rack">${rack || '<span class="hint">구운 번</span>'}</div>
-       <div class="crown-basket" data-act="crown">${layer('bun_top')}<span class="hint">뚜껑</span></div>
+       <div class="tray-rack" ${s.rack > 0 ? 'data-src="bun"' : ''}>${rack || '<span class="hint">구운 번</span>'}</div>
+       <div class="crown-basket" data-src="crown">${layer('bun_top')}<span class="hint">뚜껑</span></div>
        ${s.bins.bun <= 3 ? `<button class="tab ${s.lockBin === 'bun' ? 'on' : 'warn'}" data-act="restock:bun">${s.lockBin === 'bun' ? '채우는 중' : '번 채우기'}</button>` : ''}`,
     );
 
@@ -216,14 +528,14 @@ export class BoardView {
       const sel = s.selected === i;
       const defect = s.defect?.spot === i;
       const fresh = stack.length > 0 && isFreshBurger(stack, now);
-      const layers = stack
-        .map((l, j) => (j === stack.length - 1 ? `<div class="top" data-act="top:${i}">${layer(l.ing, 'new')}</div>` : layer(l.ing)))
-        .join('');
+      const layers = stack.map((l, j) => layer(l.ing, j === stack.length - 1 ? 'new' : '', l.dx ?? 0)).join('');
+      const lean = (stack.at(-1)?.dx ?? 0) / 14;
       setHtml(
         this.els[`spot${i}`],
-        `<div class="cut ${sel ? 'selected' : ''} ${defect ? 'defect' : ''}" data-act="spot:${i}"><div class="cut-top"></div></div>
-         <div class="stack">${layers}</div>
-         ${stack.length === 0 && sel ? `<div class="cut-hint">${s.rack > 0 ? '눌러서 번 깔기' : '토스터에 번을 넣으세요'}</div>` : ''}
+        `<div class="cut ${sel ? 'selected' : ''} ${defect ? 'defect' : ''}" data-drop="spot:${i}"><div class="cut-top"></div></div>
+         <div class="stack ${stack.length ? 'has' : ''} ${Math.abs(lean) > 2 ? 'wobbly' : ''}" style="--lean:${lean.toFixed(1)}deg" ${stack.length ? `data-src="burger:${i}" data-drop="spot:${i}"` : ''}>${layers}</div>
+         ${stack.length === 0 ? `<div class="cut-hint">${s.rack > 0 ? '구운 번을 여기로 끌어오세요' : sel ? '토스터를 눌러 번을 구우세요' : ''}</div>` : ''}
+         ${stack.at(-1)?.ing === 'bun_top' && !defect ? '<div class="cut-hint top-hint">버거를 포장지로 끌어가세요</div>' : ''}
          ${fresh ? '<div class="fresh-tag">갓 구움!</div>' : ''}
          ${defect ? '<div class="defect-stamp">불량?</div>' : ''}`,
       );
@@ -241,8 +553,8 @@ export class BoardView {
       const ready = s.spots[s.selected].at(-1)?.ing === 'bun_top';
       setHtml(
         this.els.wrap,
-        `<div class="paper ${ready ? 'ready' : ''}" data-act="wrap"><div class="logo-print">BURGER<br>TOWN</div><div class="hint">${ready ? '눌러서 포장!' : '포장지'}</div></div>
-         <div class="trash" data-act="trash"><div class="lid"></div><div class="can"></div><span class="hint">버리기</span></div>`,
+        `<div class="paper ${ready ? 'ready' : ''}" data-drop="wrap"><div class="logo-print">BURGER<br>TOWN</div><div class="hint">${ready ? '여기로 끌어와 포장!' : '포장지'}</div></div>
+         <div class="trash" data-drop="trash"><div class="lid"></div><div class="can"></div><span class="hint">버리기</span></div>`,
       );
     }
 
@@ -262,7 +574,7 @@ export class BoardView {
       const restocking = s.lockBin === b;
       const show = Math.min(n, SAUCES.has(b) ? 1 : 7);
       const pieces = Array.from({ length: show }, (_, k) => `<span class="pc" style="--k:${k}">${chip(b, 'l')}</span>`).join('');
-      return `<div class="bin ${n === 0 ? 'out' : ''} ${SAUCES.has(b) ? 'sauce' : ''}" data-act="add:${b}">
+      return `<div class="bin ${n === 0 ? 'out' : ''} ${SAUCES.has(b) ? 'sauce' : ''}" data-src="${SAUCES.has(b) ? 'sauce' : 'ing'}:${b}">
           <div class="bin-in">${SAUCES.has(b) ? `<span class="bottle c-${b}"></span>` : pieces}</div>
           <div class="bin-lip">${esc(ingName(b))}<b>${n}</b></div>
           ${restocking ? '<div class="tab on">채우는 중</div>' : low ? `<button class="tab warn" data-act="restock:${b}">${n === 0 ? '눌러서 채우기' : '채우기'}</button>` : ''}
