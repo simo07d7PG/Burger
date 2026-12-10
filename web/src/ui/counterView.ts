@@ -451,7 +451,14 @@ export class CounterView {
     if (kind === 'bag') {
       if (tk !== 'driver') return void this.kit.pop('기사님께 건네요', cx, cy, 'dim');
       void this.t.send({ type: 'driver.give', driverId: Number(tv), orderId: Number(arg) }).then((r) => {
-        if (r.ok) this.kit.pop('배달 출발!', cx, cy, 'big');
+        if (r.ok) {
+          this.kit.pop('배달 출발!', cx, cy, 'big');
+          try {
+            localStorage.setItem('bt.deliv', '1');
+          } catch {
+            /* 저장 못 해도 괜찮음 */
+          }
+        }
         else {
           play('error');
           this.say('다른 주문의 기사님이에요');

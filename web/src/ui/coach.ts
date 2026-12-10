@@ -98,6 +98,23 @@ export function packMissing(items: { kind: string }[], o: { lines: { kind: strin
   return missing;
 }
 
+/** 2일 차부터 처음 만나는 배달: 첫 배달을 마칠 때까지 배달 흐름만 짚어 줍니다. */
+export function deliveryHint(c: CounterState, s: SharedState): Hint | null {
+  const d = s.drivers.find((x) => s.time >= x.arrivedAt && s.deliveryShelf.some((b) => b.orderId === x.orderId));
+  if (d) return { sel: `[data-src="bag:${d.orderId}"]`, text: '기사님이 왔어요! 봉투를 기사님께 끌어 건네요' };
+  for (let i = 0; i < c.packs.length; i++) {
+    const p = c.packs[i];
+    const o = p && s.orders[p.orderId];
+    if (!p || !o || o.channel !== 'deliv') continue;
+    if (!packMissing(p.items, o).length) return { sel: `[data-src="pack:${i}"]`, text: '배달 봉투 완성! 아래 배달 선반으로 끌어요' };
+    return null;
+  }
+  if (s.deliveryShelf.length) return { sel: '.bag-on-shelf', text: '선반에서 기사님을 기다려요. 오시면 봉투를 건네요' };
+  const o = Object.values(s.orders).find((x) => x.state === 'open' && x.channel === 'deliv');
+  if (o && c.packs.some((p) => !p)) return { sel: `[data-act="open:${o.id}"]`, text: '배달 주문이에요! 주문표를 눌러 봉투를 놓아요' };
+  return null;
+}
+
 export function counterHint(c: CounterState, s: SharedState): Hint | null {
   // 완성된 용기부터 건네기
   for (let i = 0; i < c.packs.length; i++) {

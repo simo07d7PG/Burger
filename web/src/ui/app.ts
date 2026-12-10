@@ -13,7 +13,7 @@ import { shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
-import { boardHint, counterHint, fryHint } from './coach';
+import { boardHint, counterHint, deliveryHint, fryHint } from './coach';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { renderChalk, renderClock, renderRadio } from './hud';
@@ -761,9 +761,19 @@ export class App {
     if (now > this.rush.showUntil) box.classList.add('hidden');
   }
 
+  /** 첫 배달을 마쳤는지(배달 안내는 그 전까지만) */
+  private delivDone(): boolean {
+    try {
+      return localStorage.getItem('bt.deliv') === '1';
+    } catch {
+      return true;
+    }
+  }
+
   private renderCoach(s: SharedState): void {
     const live = s.phase === 'prep' || s.phase === 'open' || s.phase === 'closing';
-    const allowed = live && s.day === 1;
+    const delivLearn = live && s.day > 1 && this.view === 'counter' && !this.delivDone() && (s.deliveryShelf.length > 0 || Object.values(s.orders).some((o) => o.state === 'open' && o.channel === 'deliv'));
+    const allowed = (live && s.day === 1) || delivLearn;
     this.els.coachBtn.classList.toggle('hidden', !allowed);
     // 위쪽 작은 아이콘 버튼(재료 이름을 가리지 않게). 뜻은 툴팁으로.
     setHtml(this.els.coachBtn, this.coachOn ? '💡' : '<s>💡</s>');
@@ -774,7 +784,7 @@ export class App {
     let hint = null;
     const talking = this.view === 'board' ? this.board.talking : this.view === 'fry' ? this.fry.talking : this.counter.talking;
     if (allowed && this.coachOn && !talking) {
-      hint = this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
+      hint = delivLearn ? deliveryHint(this.counter.state, s) : this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
     }
     const root = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;
     const target = hint ? root.querySelector<HTMLElement>(hint.sel) : null;
