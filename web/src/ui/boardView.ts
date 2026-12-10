@@ -24,6 +24,8 @@ interface Carry {
 }
 
 const SQUEEZE_LEN = 150;
+/** 레일에서 옆 통을 집으려면 그 위에 머무를 시간 */
+const DWELL_MS = 90;
 const BIN_ORDER = ['cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'bacon', 'egg', 'ice', 'ketchup', 'mayo', 'bbq'];
 /** 이색 메뉴 전용 재료: 그 메뉴를 팔 때만 레일에 놓습니다. */
 const EXTRA_BINS = new Set(['egg', 'ice']);
@@ -57,6 +59,7 @@ export class BoardView {
   private handTimer: ReturnType<typeof setTimeout> | null = null;
   private trails: SVGSVGElement[] = [];
   private ghost: HTMLElement;
+  private dwell: { bin: string; timer: ReturnType<typeof setTimeout> } | null = null;
   private carry: Carry | null = null;
   private combo = 0;
   /** 솔로 간소: 번이 늘 구워져 있음 */
@@ -287,9 +290,23 @@ export class BoardView {
     this.follow(ev.clientX, ev.clientY);
     if (c.src === 'handful' && c.held) {
       // 누른 채 레일 위를 쓸면 지나가는 재료를 하나씩 집습니다.
+      // 스치기만 한 옆 통은 집지 않도록, 통 위에 잠깐(90ms) 머물러야 집습니다.
       const bin = this.binAt(ev.clientX, ev.clientY);
-      if (bin && bin !== c.lastBin) this.grab(bin);
-      else if (!bin) c.lastBin = null;
+      if (bin !== this.dwell?.bin) {
+        if (this.dwell) clearTimeout(this.dwell.timer);
+        this.root.querySelectorAll('.bin.dwell').forEach((e) => e.classList.remove('dwell'));
+        this.dwell = null;
+        if (!bin) c.lastBin = null;
+        else if (bin !== c.lastBin) {
+          this.root.querySelector(`[data-src="ing:${bin}"]`)?.classList.add('dwell');
+          this.dwell = {
+            bin,
+            timer: setTimeout(() => {
+              if (this.carry === c && c.held && this.dwell?.bin === bin) this.grab(bin);
+            }, DWELL_MS),
+          };
+        }
+      }
       return;
     }
     if (!c.src.startsWith('sauce:') || !c.held) return;
@@ -537,6 +554,9 @@ export class BoardView {
 
   private endCarry(): void {
     this.carry = null;
+    if (this.dwell) clearTimeout(this.dwell.timer);
+    this.dwell = null;
+    this.root.querySelectorAll('.bin.dwell').forEach((e) => e.classList.remove('dwell'));
     this.ghost.className = 'carry hidden';
     this.hand.classList.remove('holding');
     this.hand.classList.add('idle');

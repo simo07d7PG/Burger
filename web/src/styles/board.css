@@ -139,3 +139,4 @@
 
 .board-msg { position: absolute; left: 527px; top: 300px; transform: translateX(-50%); pointer-events: none; z-index: 20; }
 .board-msg span { background: var(--brown); color: #fff; padding: 8px 18px; border-radius: 20px; font-size: 17px; box-shadow: 0 5px 0 rgba(0, 0, 0, .3); white-space: nowrap; }
+.bin.dwell .bin-in { filter: brightness(1.35); box-shadow: inset 0 0 0 3px var(--mustard), inset 0 6px 10px rgba(0, 0, 0, .6); }
