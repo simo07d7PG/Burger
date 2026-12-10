@@ -1,7 +1,7 @@
 import { LocalTransport } from '../net/local';
 import { SwitchTransport } from '../net/switch';
 import { WsTransport } from '../net/ws';
-import type { HostEvent } from '../shared/host';
+import type { CampaignSave, HostEvent } from '../shared/host';
 import type { Role, SharedState } from '../shared/types';
 import { BoardView } from './boardView';
 import { FryView } from './fryView';
@@ -100,7 +100,7 @@ const HOWTO: Record<Role, string[]> = {
 };
 
 /** 타이틀 화면 '새로 생긴 것' 카드. 내용을 바꾸면 NEWS_VER도 올려 다시 펼쳐지게 합니다. */
-const NEWS_VER = '2026-12-11c';
+const NEWS_VER = '2026-12-11d';
 const NEWS: [string, string][] = [
   ['특별 손님·날씨 이벤트', '2일 차부터 급한 손님·평론가·단체 손님과 비·축제·특가 날이 와요'],
   ['5일 캠페인 + 무한 영업', '5일을 버티면 손님이 날마다 늘어나는 무한 영업으로 이어져요'],
@@ -112,6 +112,7 @@ const NEWS: [string, string][] = [
   ['태블릿·휴대폰', '가로 화면에서 손가락으로 끌어서 할 수 있어요'],
   ['새 메뉴 불고기 버거', '상점에서 사면 레일에 불고기 소스 병이 생겨요'],
   ['어린이 손님', '3일 차부터 풍선 든 꼬마 손님이 버거·감자 S·소프트콘을 시켜요'],
+  ['저장·이어하기', '정산 화면마다 저장돼요 · 창을 닫아도 타이틀에서 이어하기'],
 ];
 const CHATTER = {
   patty: { rookie: ['패, 패티 올렸어요…!', '보관함 채웠어요! 맞죠?'], pro: ['패티 채웠어. 걱정 마!', '보관함 꽉 찼다~'] },
@@ -298,6 +299,15 @@ export class App {
       } catch {
         /* 무시 */
       }
+    } else if (act === 'continue') {
+      const sv = this.readSave();
+      if (!sv) return;
+      this.overlayAct(`mode:${sv.mode}`);
+      this.local.bots.setSkill(sv.skill);
+      this.setView(sv.role);
+      this.local.host.loadSave(sv.save);
+      this.shopMsg = '';
+      play('fanfare');
     } else if (act === 'endless') {
       this.shopMsg = '';
       void this.t.send({ type: 'endless' }).then((r) => play(r.ok ? 'fanfare' : 'error'));
@@ -305,6 +315,7 @@ export class App {
       void this.t.send({ type: 'shop.buy', id: act.slice(4) }).then((r) => {
         play(r.ok ? 'wrap' : 'error');
         this.shopMsg = r.ok ? `${shopItem(act.slice(4))?.name} 구매! 내일부터 적용돼요` : r.error === 'money' ? '자금이 모자라요' : '살 수 없어요';
+        if (r.ok) this.writeSave();
       });
     } else if (act.startsWith('pick:')) {
       const r = act.slice(5) as Role;
@@ -446,6 +457,33 @@ export class App {
     }
   })();
   private newBest = '';
+
+  private readSave(): { save: CampaignSave; mode: 'ai' | 'solo'; role: Role; skill: Skill } | null {
+    try {
+      const d = JSON.parse(localStorage.getItem('bt.save') ?? 'null');
+      return d && d.save?.v === 1 ? d : null;
+    } catch {
+      return null;
+    }
+  }
+  private writeSave(): void {
+    if (this.mode === 'online') return;
+    const save = this.local.host.saveData();
+    if (!save) return;
+    try {
+      localStorage.setItem('bt.save', JSON.stringify({ save, mode: this.mode, role: this.view, skill: this.local.bots.workers.board.skill }));
+    } catch {
+      /* 저장 못 해도 괜찮음 */
+    }
+  }
+  private clearSave(): void {
+    if (this.mode === 'online') return;
+    try {
+      localStorage.removeItem('bt.save');
+    } catch {
+      /* 무시 */
+    }
+  }
   private newsOpen = (() => {
     try {
       return localStorage.getItem('bt.news') !== NEWS_VER;
@@ -541,6 +579,9 @@ export class App {
     this.netTick(s);
     // 새 하루(준비)마다 작업대를 새로 차립니다. 다시 접속했다면 맡겨 둔 상태로 되돌립니다.
     if (s.phase !== this.lastPhase) {
+      // 캠페인 저장: 정산 화면에 오면 저장, 게임 오버·통과면 지웁니다(로컬 모드만).
+      if (s.phase === 'settlement') this.writeSave();
+      else if (s.phase === 'gameover' || s.phase === 'clear') this.clearSave();
       if ((s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') && this.lastPhase && this.lastPhase !== 'lobby') {
         this.hl.combo = Math.max(this.board.bestCombo, this.counter.bestCombo);
         this.recordDay(s);
@@ -853,7 +894,10 @@ export class App {
           <div class="picks">${(['board', 'fry', 'counter'] as Role[])
             .map((r) => `<button class="pick ${this.view === r ? 'on' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span></button>`)
             .join('')}</div>
-          <button class="arcade red huge" data-act="ready">영업 시작</button>`}
+          <div class="start-row"><button class="arcade red huge" data-act="ready">${this.readSave() ? '새로 시작' : '영업 시작'}</button>${(() => {
+            const sv = this.readSave();
+            return sv ? `<button class="arcade yellow big continue" data-act="continue">이어하기 · ${sv.save.day + 1}일 차부터<small>${sv.mode === 'solo' ? '혼자' : 'AI 동료와'} · ${ROLE_NAME[sv.role]} · 자금 ${won(sv.save.money)}</small></button>` : '';
+          })()}</div>`}
           ${this.best.day > 0 ? `<div class="best-line">최고 기록 · ${this.best.day}일 차까지${this.best.net > 0 ? ` · 하루 최고 순이익 ${won(this.best.net)}` : ''}</div>` : ''}
           <div class="howto">${HOWTO[this.view].map((h, i) => `<div>${i + 1}. ${h}</div>`).join('')}</div>
         </div></div>`;

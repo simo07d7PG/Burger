@@ -76,6 +76,25 @@ describe('5일 캠페인', () => {
     expect(['clear', 'gameover']).toContain(h.state.phase);
   });
 
+  it('정산 화면 저장 → 새 호스트에서 불러와 다음 날 시작', () => {
+    const h = runDay(2, 31);
+    expect(h.state.phase).toBe('settlement');
+    h.state.owned.upgrades.phuSlot = 1;
+    const save = JSON.parse(JSON.stringify(h.saveData()));
+    expect(save.day).toBe(2);
+    const h2 = new Host({ seed: 99, mode: 'ai' });
+    h2.addPlayer('p', 'AI', 'board');
+    h2.loadSave(save);
+    expect(h2.state.phase).toBe('settlement');
+    expect(h2.state.money).toBe(h.state.money);
+    expect(h2.state.lastSettlement?.day).toBe(2);
+    h2.apply('p', { type: 'ready', on: true });
+    expect(h2.state.day).toBe(3);
+    expect(h2.state.phase).toBe('prep');
+    expect(h2.state.owned.upgrades.phuSlot).toBe(1);
+    expect(h2.state.phu.length).toBe(4);
+  });
+
   it('통과 뒤 무한 영업: 상점을 거쳐 6일 차, 손님 +5%, 6일 차 뒤에도 정산', () => {
     const h = runDay(5, 22);
     expect(h.state.phase).toBe('clear');

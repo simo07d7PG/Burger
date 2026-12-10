@@ -14,6 +14,8 @@ export type HostEvent =
   | { type: 'driver.arrived'; driverId: number }
   | { type: 'ping'; from: string; kind: string };
 
+export interface CampaignSave { v: 1; day: number; money: number; rating: number; owned: SharedState['owned']; endless: boolean; lastSettlement: NonNullable<SharedState['lastSettlement']> }
+
 export interface HostOptions { seed?: number; mode?: SharedState['mode']; balance?: Balance }
 
 export function createSharedState(opts: HostOptions = {}): SharedState {
@@ -80,6 +82,21 @@ export class Host {
   }
 
   /** 로비에서 모드 바꾸기(AI 동료 / 솔로 간소) */
+  /** 캠페인 저장 데이터(정산 화면 시점). 로컬 모드에서만 씁니다. */
+  saveData(): CampaignSave | null {
+    const s = this.state;
+    if (s.phase !== 'settlement' || !s.lastSettlement) return null;
+    return { v: 1, day: s.day, money: s.money, rating: s.rating, owned: structuredClone(s.owned), endless: !!s.endless, lastSettlement: structuredClone(s.lastSettlement) };
+  }
+
+  /** 저장한 정산 화면으로 돌아갑니다. 준비를 누르면 다음 날이 시작됩니다. */
+  loadSave(d: CampaignSave): void {
+    const keepPlayers = this.state.players;
+    this.state = createSharedState({ seed: this.state.rngState, mode: this.state.mode, balance: this.bal });
+    this.state.players = keepPlayers.map((p) => ({ ...p, ready: false }));
+    Object.assign(this.state, { day: d.day, money: d.money, rating: d.rating, owned: structuredClone(d.owned), endless: d.endless, lastSettlement: structuredClone(d.lastSettlement), phase: 'settlement' });
+  }
+
   setMode(mode: SharedState['mode']): void {
     this.state.mode = mode;
   }
