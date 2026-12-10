@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { Host } from '../src/shared/host';
+import { AiTeam } from '../src/bots/ai';
+import type { Role } from '../src/shared/types';
+
+function runDay(day: number, seed: number) {
+  const h = new Host({ seed, mode: 'ai' });
+  h.addPlayer('p', 'AI', 'board');
+  const team = new AiTeam(h, 'pro');
+  for (const r of ['board', 'fry', 'counter'] as Role[]) team.enabled[r] = true;
+  h.state.money = 1e9;
+  h.startDay(day);
+  h.apply('p', { type: 'ready', on: true });
+  for (let i = 0; i < 20000 && h.state.phase !== 'settlement'; i++) {
+    h.update(0.1);
+    team.tick(0.1);
+  }
+  return h;
+}
+
+describe('AI 팀원', () => {
+  it('AI 세 명만으로 1일 차가 끝까지 돌아감', () => {
+    const h = runDay(1, 7);
+    expect(h.state.phase).toBe('settlement');
+    const st = h.state.lastSettlement!.stats;
+    expect(st.ordersDone).toBeGreaterThan(15);
+    expect(st.ordersFailed).toBeLessThanOrEqual(3);
+    expect(st.itemErrors).toBe(0);
+  });
+
+  it('2일 차(배달 포함)도 끝까지 돌아감', () => {
+    const h = runDay(2, 8);
+    expect(h.state.phase).toBe('settlement');
+    expect(h.state.lastSettlement!.stats.ordersDone).toBeGreaterThan(15);
+  });
+});
+
+describe('솔로 간소 모드', () => {
+  it('매장·포장 손님은 3초 뒤 자동 접수', () => {
+    const h = new Host({ seed: 3, mode: 'solo' });
+    h.addPlayer('p', '나', 'board');
+    h.startDay(1);
+    h.apply('p', { type: 'ready', on: true });
+    h.spawnArrival('dine');
+    expect(h.state.line.length).toBe(1);
+    for (let i = 0; i < 31; i++) h.update(0.1);
+    expect(h.state.line.length).toBe(0);
+    expect(Object.values(h.state.orders).length).toBeGreaterThan(0);
+  });
+});

@@ -49,6 +49,8 @@ export class BoardView {
   private ghost: HTMLElement;
   private carry: Carry | null = null;
   private combo = 0;
+  /** 솔로 간소: 번이 늘 구워져 있음 */
+  solo = false;
 
   constructor(private root: HTMLElement, private t: Transport, private stage: HTMLElement, kit: Kit) {
     root.classList.add('board');
@@ -562,6 +564,13 @@ export class BoardView {
 
   render(shared: SharedState): void {
     const now = shared.time;
+    const bal0 = BALANCE;
+    if (this.solo && this.canWork()) {
+      const st = this.state;
+      const loading = st.toaster.filter((t) => t !== null).length;
+      if (st.rack + loading < bal0.board.rackMax && st.bins.bun > 0) this.dispatch({ type: 'toaster.load' }, true);
+      this.state = { ...this.state, toaster: this.state.toaster.map((t) => (t === null ? null : Math.min(t, now))) };
+    }
     this.state = updateBoard(this.state, now);
     const s = this.state;
     const bal = BALANCE;

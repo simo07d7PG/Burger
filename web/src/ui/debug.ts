@@ -42,7 +42,10 @@ export class DebugPanel {
         h.state.money += Number(v);
         break;
       case 'stub':
-        this.t.stubs.enabled[v as Role] = !this.t.stubs.enabled[v as Role];
+        this.t.bots.enabled[v as Role] = !this.t.bots.enabled[v as Role];
+        break;
+      case 'skill':
+        this.t.bots.setSkill(v as 'rookie' | 'pro');
         break;
       case 'view':
         this.api.setView(v as Role);
@@ -74,7 +77,8 @@ export class DebugPanel {
        <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
        <div class="row">날짜 ${[1, 2, 3].map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
        <div class="row">화면 ${roles.map((r) => btn(`view:${r}`, ROLE_NAME[r], this.api.view() === r)).join('')}</div>
-       <div class="row">스텁 ${roles.map((r) => btn(`stub:${r}`, `${ROLE_NAME[r]} ${t.stubs.enabled[r] ? 'ON' : 'OFF'}`, t.stubs.enabled[r])).join('')}</div>
+       <div class="row">AI ${roles.map((r) => btn(`stub:${r}`, `${ROLE_NAME[r]} ${t.bots.enabled[r] ? 'ON' : 'OFF'}`, t.bots.enabled[r])).join('')}</div>
+       <div class="row">실력 ${btn('skill:rookie', '신입', t.bots.workers.board.skill === 'rookie')}${btn('skill:pro', '숙련', t.bots.workers.board.skill === 'pro')}</div>
        <div class="row">${btn('state', this.showState ? '공유 상태 숨기기' : '공유 상태 보기', this.showState)}</div>
        ${this.showState ? `<pre>${JSON.stringify({ ...s, orders: Object.values(s.orders).filter((o) => o.state === 'open') }, null, 1).slice(0, 6000)}</pre>` : ''}`,
     );

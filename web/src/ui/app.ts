@@ -10,6 +10,8 @@ import { delegate, el, esc, setHtml, won } from './dom';
 import { shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
+import { computeShortage, sharedBags } from '../shared/coverage';
+import type { Skill } from '../bots/ai';
 import { renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { play } from './sfx';
@@ -93,6 +95,7 @@ export class App {
     delegate(this.els.radio, (act) => {
       const [k, v] = act.split(':');
       if (k === 'ping') void this.t.send({ type: 'ping', kind: v });
+      if (k === 'tab' && this.solo) this.setView(v as Role);
     });
     delegate(this.els.overlay, (act) => this.overlayAct(act));
     this.t.onEvent((e) => this.onEvent(e));
@@ -122,8 +125,8 @@ export class App {
     this.els.scene.className = `scene view-${r}`;
     this.fry.active = r === 'fry';
     this.counter.active = r === 'counter';
-    for (const x of ['board', 'fry', 'counter'] as Role[]) this.t.stubs.enabled[x] = x !== r;
-    void this.t.send({ type: 'role.select', role: r });
+    for (const x of ['board', 'fry', 'counter'] as Role[]) this.t.bots.enabled[x] = !this.solo && x !== r;
+    if (!this.solo) void this.t.send({ type: 'role.select', role: r });
   }
 
   private onEvent(e: HostEvent): void {
@@ -175,6 +178,13 @@ export class App {
       });
     } else if (act.startsWith('pick:')) {
       this.setView(act.slice(5) as Role);
+    } else if (act.startsWith('mode:')) {
+      this.solo = act === 'mode:solo';
+      this.t.host.setMode(this.solo ? 'solo' : 'ai');
+      this.board.solo = this.fry.solo = this.counter.solo = this.solo;
+      this.setView(this.view);
+    } else if (act.startsWith('skill:')) {
+      this.t.bots.setSkill(act.slice(6) as Skill);
     }
   }
 
@@ -182,16 +192,30 @@ export class App {
     const s = this.t.state();
     renderChalk(this.els.chalk, s);
     renderClock(this.els.clock, s);
-    renderRadio(this.els.radio, s, ME, this.t.stubs.enabled);
-    renderKds(this.els.kds, s, this.view, this.log, this.view === 'counter' ? this.counter.bags() : []);
-    if (this.view === 'board') this.board.render(s);
-    else if (this.view === 'fry') this.fry.render(s);
-    else this.counter.render(s);
+    renderRadio(this.els.radio, s, ME, this.t.bots.enabled, this.solo ? this.badges(s) : null, this.view);
+    renderKds(this.els.kds, s, this.view, this.log, sharedBags(s));
+    // 솔로에서는 안 보이는 작업대도 시간이 흐르도록 함께 갱신합니다.
+    if (this.view === 'board' || this.solo) this.board.render(s);
+    if (this.view === 'fry' || this.solo) this.fry.render(s);
+    if (this.view === 'counter' || this.solo) this.counter.render(s);
     this.renderOverlay(s);
     this.debug.render();
   }
 
   private shopMsg = '';
+  private solo = false;
+
+  /** 솔로 모드: 다른 포지션에서 손이 필요한 일을 탭에 배지로 */
+  private badges(s: SharedState): Record<Role, number> {
+    const open = Object.values(s.orders).filter((o) => o.state === 'open');
+    const bags = sharedBags(s);
+    const n = (role: Role) => Object.values(computeShortage(open, s.pass, bags, role)).reduce((a, b) => a + b, 0);
+    return {
+      board: n('board'),
+      fry: n('fry') + this.fry.alerts(s.time),
+      counter: open.filter((o) => !s.bags[o.id]).length + this.counter.alerts(),
+    };
+  }
 
   /** 정산 뒤 상점: 장비와 메뉴. 산 것은 다음 날부터 적용됩니다. */
   private shopHtml(s: SharedState): string {
@@ -216,7 +240,9 @@ export class App {
         <div class="title-burger">${burger(['bun_bottom', 'patty_big', 'cheese', 'bacon', 'tomato', 'lettuce', 'bun_top'])}</div>
         <div class="title-text">
           <div class="logo">버거<br>타운</div>
-          <div class="sub">포지션을 고르세요 · 나머지는 동료가 맡아요</div>
+          <div class="modes"><button class="mode ${this.solo ? '' : 'on'}" data-act="mode:ai">AI 동료와 셋이서</button><button class="mode ${this.solo ? 'on' : ''}" data-act="mode:solo">혼자 세 포지션 (간소)</button>
+            ${this.solo ? '' : `<span class="skill">동료 <button class="${this.t.bots.workers.board.skill === 'rookie' ? 'on' : ''}" data-act="skill:rookie">신입</button><button class="${this.t.bots.workers.board.skill === 'pro' ? 'on' : ''}" data-act="skill:pro">숙련</button></span>`}</div>
+          <div class="sub">${this.solo ? '시작할 포지션을 고르세요 · 무전기 탭으로 오가요' : '내 포지션을 고르세요 · 나머지는 AI 동료가 맡아요'}</div>
           <div class="picks">${(['board', 'fry', 'counter'] as Role[])
             .map((r) => `<button class="pick ${this.view === r ? 'on' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span></button>`)
             .join('')}</div>

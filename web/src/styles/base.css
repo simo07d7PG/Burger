@@ -111,3 +111,11 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .shop-item .arcade.small { padding: 4px 10px; font-size: 13px; }
 .si-owned { font-size: 12px; color: #7dff9a; }
 .sb-msg { min-height: 20px; margin-top: 8px; color: var(--mustard); font-size: 14px; text-align: center; }
+.modes { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.mode { padding: 6px 12px; border-radius: 12px; background: #fff7e6; color: var(--brown); border: 2px solid var(--brown); font-size: 14px; cursor: pointer; }
+.mode.on { background: var(--brown); color: var(--cream); }
+.skill { font-size: 13px; color: var(--brown); display: inline-flex; gap: 4px; align-items: center; }
+.skill button { padding: 3px 8px; border-radius: 8px; background: #fff7e6; border: 2px solid var(--brown); color: var(--brown); cursor: pointer; }
+.skill button.on { background: var(--mustard); }
+.tab-pos { cursor: pointer; position: relative; }
+.tab-pos .badge { position: absolute; right: -6px; top: -6px; background: var(--ketchup); color: #fff; border-radius: 8px; padding: 0 5px; font-size: 11px; }

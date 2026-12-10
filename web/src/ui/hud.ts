@@ -37,11 +37,15 @@ export function renderClock(root: HTMLElement, s: SharedState): void {
 }
 
 /** 조리대 옆 무전기: 빠른 요청 보내기·받기, 동료 상태 */
-export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs: Record<Role, boolean>): void {
+export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs: Record<Role, boolean>, solo: Record<Role, number> | null = null, view?: Role): void {
   const order = ['patty', 'side', 'burger', 'wait'];
   const btns = order.map((kind) => `<button class="rbtn" data-act="ping:${kind}">${KEYMAP.pingLabels[kind]}</button>`).join('');
   const mates = (['board', 'fry', 'counter'] as Role[])
-    .map((r) => `<span class="mate ${stubs[r] ? '' : 'me'}">${ROLE_NAME[r]}<small>${stubs[r] ? '동료' : '나'}</small></span>`)
+    .map((r) =>
+      solo
+        ? `<button class="mate tab-pos ${view === r ? 'me' : ''}" data-act="tab:${r}">${ROLE_NAME[r]}${solo[r] ? `<b class="badge">${solo[r]}</b>` : ''}</button>`
+        : `<span class="mate ${stubs[r] ? '' : 'me'}">${ROLE_NAME[r]}<small>${stubs[r] ? '동료' : '나'}</small></span>`,
+    )
     .join('');
   const last = [...s.pings].reverse().find((p) => p.from !== me);
   const sent = [...s.pings].reverse().find((p) => p.from === me);

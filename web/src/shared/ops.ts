@@ -12,6 +12,7 @@ export type Op =
   | { type: 'phu.return'; pattyType: string; enteredAt: number }
   | { type: 'phu.put'; pattyType: string; count: number }
   | { type: 'pass.put'; kind: ItemKind; fresh: boolean; defect: boolean }
+  | { type: 'bag.set'; orderId: number; kinds: ItemKind[] }
   | { type: 'stock.use'; ingredientId: string; qty: number }
   | { type: 'stat.waste'; ingredientId: string; qty: number }
   | { type: 'ping'; kind: string }

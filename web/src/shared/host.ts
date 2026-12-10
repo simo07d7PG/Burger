@@ -32,6 +32,7 @@ export function createSharedState(opts: HostOptions = {}): SharedState {
     nextOrderId: 101,
     phu: Array.from({ length: bal.phu.slots }, () => ({ type: null, patties: [] })),
     pass: [],
+    bags: {},
     nextItemId: 1,
     deliveryShelf: [],
     drivers: [],
@@ -75,6 +76,11 @@ export class Host {
     const v = fn(r);
     this.state.rngState = r.state;
     return v;
+  }
+
+  /** 로비에서 모드 바꾸기(AI 동료 / 솔로 간소) */
+  setMode(mode: SharedState['mode']): void {
+    this.state.mode = mode;
   }
 
   get solo(): boolean {
@@ -167,6 +173,16 @@ export class Host {
       if (s.clock >= this.bal.phase.openSeconds) s.phase = 'closing';
     }
 
+    // 솔로 간소 모드: 매장·포장 손님은 3초 뒤 자동 접수(POS 입력 없음)
+    if (this.solo) {
+      for (const c of [...s.line]) {
+        if (s.time - c.arrivedAt >= 3) {
+          s.line = s.line.filter((x) => x !== c);
+          this.createOrder(c.channel, c.request);
+        }
+      }
+    }
+
     // 패티 보관 시간 초과 → 폐기
     const hold = this.bal.phu.holdSeconds;
     if (hold > 0) {
@@ -251,6 +267,7 @@ export class Host {
     const s = this.state;
     o.state = 'failed';
     o.closedAt = s.time;
+    delete s.bags[o.id];
     s.dayStats.ordersFailed++;
     s.rating = clampRating(s.rating + this.bal.rating.fail, this.bal);
     s.drivers = s.drivers.filter((d) => d.orderId !== o.id);
@@ -291,7 +308,12 @@ export class Host {
         s.pass.push(item);
         return { ok: true, data: item };
       }
+      case 'bag.set':
+        if (op.kinds.length) s.bags[op.orderId] = [...op.kinds];
+        else delete s.bags[op.orderId];
+        return { ok: true };
       case 'order.handover': {
+        delete s.bags[op.orderId];
         const o = s.orders[op.orderId];
         if (!o || o.state !== 'open') return { ok: false, error: 'no-order' };
         const result = judgeOrder(o, op.items, s.time, bal);

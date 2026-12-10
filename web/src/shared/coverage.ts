@@ -1,4 +1,4 @@
-import type { Item, ItemKind, Order } from './types';
+import type { Item, ItemKind, Order, SharedState } from './types';
 import { kindRole } from './orders';
 
 export interface Bag { orderId: number; items: Item[] }
@@ -47,4 +47,9 @@ export function computeShortage(orders: Order[], pass: Item[], bags: Bag[], role
   const out: Record<ItemKind, number> = {};
   for (const [k, v] of Object.entries(need)) if (v > 0) out[k] = v;
   return out;
+}
+
+/** 공유 상태의 카운터 용기(담긴 품목 종류) */
+export function sharedBags(s: Pick<SharedState, 'bags'>): Bag[] {
+  return Object.entries(s.bags ?? {}).map(([id, kinds]) => ({ orderId: Number(id), items: kinds.map((kind) => ({ id: -1, kind, fresh: false, defect: false })) }));
 }

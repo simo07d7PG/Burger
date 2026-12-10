@@ -54,6 +54,12 @@ export class CounterView {
   private lastFrame = performance.now();
   private combo = 0;
   active = false;
+  /** 솔로 간소: 포장 도움 표시 켬(접수는 호스트가 자동) */
+  solo = false;
+
+  alerts(): number {
+    return this.state.cups.filter((c) => c && !c.lid && c.fill >= GOOD_FILL).length + this.state.packs.filter(Boolean).length;
+  }
 
   constructor(private root: HTMLElement, private t: Transport, private kit: Kit) {
     root.classList.add('counter');
@@ -416,11 +422,6 @@ export class CounterView {
 
   // ---------- 그리기 ----------
 
-  /** KDS 충족 표시에 쓰는 지금 담긴 용기들 */
-  bags(): { orderId: number; items: Item[] }[] {
-    return this.state.packs.filter((p): p is NonNullable<typeof p> => p !== null);
-  }
-
   render(shared: SharedState): void {
     const frame = performance.now();
     const dt = Math.min(0.1, (frame - this.lastFrame) / 1000);
@@ -433,6 +434,14 @@ export class CounterView {
       this.kit.ghost.innerHTML = this.ghostHtml(c.src);
       this.kit.ghost.classList.add('pouring');
     } else this.kit.ghost.classList.remove('pouring');
+    // 시간이 지나 실패한 주문의 용기는 치우고 주방 물건은 전달대로 돌려놓습니다.
+    this.state.packs.forEach((p, i) => {
+      if (p && shared.orders[p.orderId]?.state !== 'open') {
+        for (const it of p.items) if (it.id >= 0) void this.t.send({ type: 'pass.return', item: it });
+        this.state.packs[i] = null;
+        this.say(`${p.orderId}번 주문이 취소됐어요`);
+      }
+    });
     const s = this.state;
 
     // 손님 창: 맨 앞 손님 얼굴(기다림 표정)과 말풍선. 말풍선의 줄을 POS로 끌어 입력합니다.
@@ -519,7 +528,7 @@ export class CounterView {
     );
 
     // 포장 자리 2개
-    const assist = dayDef(shared.day).packingAssist;
+    const assist = this.solo || dayDef(shared.day).packingAssist;
     setHtml(
       this.els.packs,
       s.packs

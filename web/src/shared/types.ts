@@ -92,6 +92,8 @@ export interface SharedState {
   nextOrderId: number;
   phu: PhuSlot[];
   pass: Item[];
+  /** 카운터가 쟁반·봉투에 이미 담은 품목(주문별). 주방의 부족 수량 계산에 씁니다. */
+  bags: Record<number, ItemKind[]>;
   nextItemId: number;
   deliveryShelf: { orderId: number }[];
   drivers: Driver[];

@@ -90,6 +90,16 @@ export interface CounterResult extends StationResult<CounterState> {
 }
 
 export function counterCommand(s: CounterState, cmd: CounterCommand, now: number, bal: Balance = BALANCE): CounterResult {
+  const r = counterCommandInner(s, cmd, now, bal);
+  // 용기 내용이 바뀌면 주방이 볼 수 있게 공유 상태에 알립니다.
+  if (r.ok && cmd.type.startsWith('pack.') && cmd.type !== 'pack.close' && 'spot' in cmd) {
+    const p = r.state.packs[cmd.spot];
+    if (p) r.ops.push({ type: 'bag.set', orderId: p.orderId, kinds: p.items.map((i) => i.kind) });
+  }
+  return r;
+}
+
+function counterCommandInner(s: CounterState, cmd: CounterCommand, now: number, bal: Balance): CounterResult {
   const next = clone(s);
   const ok = (ops: Op[] = [], extra: Partial<CounterResult> = {}): CounterResult => ({ state: next, ok: true, ops, sfx: 'place', ...extra });
   switch (cmd.type) {

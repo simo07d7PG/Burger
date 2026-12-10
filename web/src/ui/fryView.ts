@@ -1,6 +1,6 @@
 import { BALANCE } from '../data';
 import type { Transport } from '../net/transport';
-import { computeShortage } from '../shared/coverage';
+import { computeShortage, sharedBags } from '../shared/coverage';
 import { burgerDef, sellingMenus } from '../shared/orders';
 import type { SharedState } from '../shared/types';
 import { PATTY_TYPES } from '../stations/board';
@@ -51,6 +51,13 @@ export class FryView {
   private combo = 0;
   private lastFrame = performance.now();
   active = false;
+  /** 솔로 간소: 출구 팬 → 보관함 자동, 흔들기·소금 없음 */
+  solo = false;
+
+  /** 손이 필요한 일 수(솔로 탭 배지) */
+  alerts(now: number): number {
+    return this.state.baskets.filter((b) => b.state === 'cooking' && (now >= b.doneAt || shakeDue(b, now))).length;
+  }
 
   constructor(private root: HTMLElement, private t: Transport, private kit: Kit) {
     root.classList.add('fry');
@@ -379,6 +386,11 @@ export class FryView {
       this.say('바스켓이 타 버렸어요! 완료 후 10초 안에 건져요');
       this.kit.shake();
     }
+    if (this.solo && this.canWork()) {
+      for (const t of BROIL_TYPES) if (this.state.pan.some((p) => p.type === t) && this.phuRoom(t) > 0) this.dispatch({ type: 'pan.move', patty: t, room: this.phuRoom(t) }, true);
+      this.state.baskets.forEach((b, i) => shakeDue(b, now) && this.dispatch({ type: 'basket.shake', basket: i }, true));
+      if (!this.state.salted && this.state.bin.length) this.dispatch({ type: 'salt' }, true);
+    }
     const c = this.carry;
     // 누른 채 대고 있으면 계속 붓기
     if (c?.pour && c.held && frame - c.pour.last >= BALANCE.fryer.pourEvery * 1000) {
@@ -411,7 +423,7 @@ export class FryView {
     const st = shared;
     const selling = sellingMenus(st.day, st.owned.menus);
     const open = Object.values(st.orders).filter((o) => o.state === 'open');
-    const burgerShort = computeShortage(open, st.pass, [], 'board');
+    const burgerShort = computeShortage(open, st.pass, sharedBags(st), 'board');
     const pattyNeed: Record<string, number> = {};
     for (const [k, n] of Object.entries(burgerShort)) {
       const b = burgerDef(k);

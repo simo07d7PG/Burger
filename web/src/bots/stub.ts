@@ -2,7 +2,7 @@ import { BALANCE, INGREDIENTS } from '../data';
 import type { Host } from '../shared/host';
 import type { Op } from '../shared/ops';
 import type { Item, Order, Role } from '../shared/types';
-import { computeShortage } from '../shared/coverage';
+import { computeShortage, sharedBags } from '../shared/coverage';
 import { burgerDef, kindRole, sellingMenus } from '../shared/orders';
 import { PATTY_TYPES } from '../stations/board';
 
@@ -46,7 +46,7 @@ export class StubBots {
       this.timers.patty = 0;
       // 판매 중인 버거에 쓰는 패티 종류별로, 부족 버거가 필요로 하는 수 + 여유분보다 적으면 1장 투입
       const selling = sellingMenus(st.day, st.owned.menus);
-      const shortage = computeShortage(this.openOrders(), st.pass, [], 'board');
+      const shortage = computeShortage(this.openOrders(), st.pass, sharedBags(this.host.state), 'board');
       const need: Record<string, number> = {};
       for (const id of selling) {
         const b = burgerDef(id);
@@ -73,7 +73,7 @@ export class StubBots {
     }
     if (this.timers.side >= this.s.frySideEvery) {
       this.timers.side = 0;
-      const shortage = computeShortage(this.openOrders(), st.pass, [], 'fry');
+      const shortage = computeShortage(this.openOrders(), st.pass, sharedBags(this.host.state), 'fry');
       const kind = this.oldestNeeded(shortage);
       if (kind) {
         this.op('fry', { type: 'pass.put', kind, fresh: true, defect: false });
@@ -94,7 +94,7 @@ export class StubBots {
     const st = this.host.state;
     this.timers.burger += dt;
     if (this.timers.burger < this.s.boardBurgerEvery) return;
-    const shortage = computeShortage(this.openOrders(), st.pass, [], 'board');
+    const shortage = computeShortage(this.openOrders(), st.pass, sharedBags(this.host.state), 'board');
     const kind = this.oldestNeeded(shortage);
     if (!kind) return;
     const b = burgerDef(kind)!;
