@@ -166,3 +166,13 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
   .rotate-hint i { width: 56px; height: 96px; border: 5px solid var(--mustard); border-radius: 12px; animation: rotHint 1.6s ease-in-out infinite; }
 }
 @keyframes rotHint { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* 타이틀 화면 '새로 생긴 것' */
+.news-card { position: absolute; left: 22px; bottom: 22px; z-index: 3; width: 400px; background: rgba(255, 251, 230, .97); color: var(--brown); border: 4px solid var(--brown); border-radius: 16px; padding: 10px 14px; box-shadow: 0 6px 0 rgba(0, 0, 0, .25); }
+.news-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.news-head b { font-size: 18px; color: var(--ketchup); }
+.news-head button { font: inherit; font-size: 13px; background: var(--brown); color: var(--cream); border: 0; border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+.news-row { display: flex; flex-direction: column; padding: 3px 0; border-top: 1px dashed rgba(43, 24, 16, .2); }
+.news-row b { font-size: 14px; }
+.news-row span { font-size: 12px; opacity: .8; }
+.news-pill { position: absolute; left: 22px; bottom: 22px; z-index: 3; font: inherit; font-size: 15px; background: var(--mustard); color: var(--brown); border: 3px solid var(--brown); border-radius: 12px; padding: 5px 14px; cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }

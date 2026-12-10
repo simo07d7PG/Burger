@@ -98,6 +98,18 @@ const HOWTO: Record<Role, string[]> = {
   ],
 };
 
+/** 타이틀 화면 '새로 생긴 것' 카드. 내용을 바꾸면 NEWS_VER도 올려 다시 펼쳐지게 합니다. */
+const NEWS_VER = '2026-12-11';
+const NEWS: [string, string][] = [
+  ['특별 손님·날씨 이벤트', '2일 차부터 급한 손님·평론가·단체 손님과 비·축제·특가 날이 와요'],
+  ['5일 캠페인 + 무한 영업', '5일을 버티면 손님이 날마다 늘어나는 무한 영업으로 이어져요'],
+  ['쓸어 담기', '카운터 말풍선·프라이 레인·보드 재료를 한 번에 쓸어 보세요'],
+  ['자리마다 손맛', '감자는 삐삐 울릴 때 건지면 PERFECT, 음료는 금색 눈금에서 뚜껑'],
+  ['러시 배너', '점심·저녁 러시가 끝나면 그 시간대 성적과 등급이 떠요'],
+  ['솔로 알림', '혼자 할 때 다른 자리가 급하면 무전기 탭이 깜빡여요'],
+  ['AI 동료 무전', '신입·숙련 동료가 무전기로 한마디씩 건네요'],
+  ['태블릿·휴대폰', '가로 화면에서 손가락으로 끌어서 할 수 있어요'],
+];
 const CHATTER = {
   patty: { rookie: ['패, 패티 올렸어요…!', '보관함 채웠어요! 맞죠?'], pro: ['패티 채웠어. 걱정 마!', '보관함 꽉 찼다~'] },
   fries: { rookie: ['감자튀김 나가요! 아, 뜨거!', '사이드 보냈어요…!'], pro: ['감자 바삭하게 나간다!', '사이드 슈트로!'] },
@@ -276,6 +288,13 @@ export class App {
       void this.t.send({ type: 'ready', on: this.mode === 'online' && s.phase !== 'prep' ? !me?.ready : true });
     } else if (act === 'log') {
       this.downloadLog();
+    } else if (act === 'news') {
+      this.newsOpen = !this.newsOpen;
+      try {
+        localStorage.setItem('bt.news', this.newsOpen ? '' : NEWS_VER);
+      } catch {
+        /* 무시 */
+      }
     } else if (act === 'endless') {
       this.shopMsg = '';
       void this.t.send({ type: 'endless' }).then((r) => play(r.ok ? 'fanfare' : 'error'));
@@ -424,6 +443,18 @@ export class App {
     }
   })();
   private newBest = '';
+  private newsOpen = (() => {
+    try {
+      return localStorage.getItem('bt.news') !== NEWS_VER;
+    } catch {
+      return true;
+    }
+  })();
+  private newsHtml(): string {
+    if (!this.newsOpen) return '<button class="news-pill" data-act="news">★ 새로 생긴 것 보기</button>';
+    return `<div class="news-card"><div class="news-head"><b>★ 새로 생긴 것</b><button data-act="news">접기</button></div>
+      ${NEWS.map(([t, d]) => `<div class="news-row"><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join('')}</div>`;
+  }
 
   private recordDay(s: SharedState): void {
     const r = s.lastSettlement;
@@ -803,7 +834,7 @@ export class App {
       const modeBtn = (m: Mode, label: string, off = false) => `<button class="mode ${this.mode === m ? 'on' : ''} ${off ? 'off' : ''}" data-act="mode:${m}">${label}</button>`;
       const onlineLabel = this.server ? '친구와 온라인' : this.serverChecked ? '온라인 (서버 배포 후)' : '온라인 확인 중…';
       html = `<div class="title-screen">
-        <div class="sunburst"></div>
+        <div class="sunburst"></div>${online ? '' : this.newsHtml()}
         <div class="title-burger">${burger(['bun_bottom', 'patty_big', 'cheese', 'bacon', 'tomato', 'lettuce', 'bun_top'])}</div>
         <div class="title-text">
           <div class="logo">버거<br>타운</div>
