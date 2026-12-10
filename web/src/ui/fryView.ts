@@ -51,6 +51,8 @@ export class FryView {
   private carry: Carry | null = null;
   private msg: { text: string; until: number } | null = null;
   private combo = 0;
+  /** 바스켓별로 완료 알림을 낸 doneAt */
+  private beeped: number[] = [];
   private lastFrame = performance.now();
   active = false;
   /** 솔로 간소: 출구 팬 → 보관함 자동, 흔들기·소금 없음 */
@@ -365,10 +367,20 @@ export class FryView {
       }
       if (tk === 'bin' || tk === 'tray' || tk === 'phu') {
         const item = b.item!;
-        const fresh = b.state === 'cooking' && this.now() - b.doneAt < 3;
+        const late = b.state === 'cooking' ? this.now() - b.doneAt : 99;
         if (this.dispatch({ type: 'basket.lift', basket: i, to: tk, room: tk === 'phu' ? this.phuRoom(item) : undefined })) {
           this.kit.land(cx, cy, '#f6d36b', 10);
-          if (fresh) this.kit.pop('황금빛 PERFECT!', cx, cy - 40, 'gold');
+          // 다 익은 뒤 2초 안 = PERFECT(콤보), 5초 안 = 좋아요, 그 뒤 = 아슬아슬
+          if (late < 2) {
+            this.combo++;
+            this.kit.pop('황금빛 PERFECT!', cx, cy - 40, 'gold');
+            play('ding');
+            if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
+          } else if (late < 5) this.kit.pop('바삭하게 좋아요', cx, cy - 40, 'big');
+          else {
+            this.combo = 0;
+            this.kit.pop('아슬아슬… 조금 진해요', cx, cy - 40, 'dim');
+          }
         }
       } else this.kit.pop(`${TO_NAME[itemDef(b.item!)!.to]}에 부어요`, cx, cy, 'dim');
       return;
@@ -419,6 +431,13 @@ export class FryView {
       this.say('바스켓이 타 버렸어요! 완료 후 10초 안에 건져요');
       this.kit.shake();
     }
+    // 다 익은 순간 프라이어 "삐삐"(지금 건지면 PERFECT)
+    this.state.baskets.forEach((b, i) => {
+      if (b.state === 'cooking' && now >= b.doneAt && this.beeped[i] !== b.doneAt) {
+        this.beeped[i] = b.doneAt;
+        if (this.active) play('beep');
+      }
+    });
     if (this.solo && this.canWork()) {
       for (const t of BROIL_TYPES) if (this.state.pan.some((p) => p.type === t) && this.phuRoom(t) > 0) this.dispatch({ type: 'pan.move', patty: t, room: this.phuRoom(t) }, true);
       this.state.baskets.forEach((b, i) => shakeDue(b, now) && this.dispatch({ type: 'basket.shake', basket: i }, true));
@@ -542,7 +561,14 @@ export class FryView {
             src = `data-src="basket:${i}"`;
           } else status = `<span class="bs">${Math.ceil(left)}초</span><div class="ring" style="--p:${pct.toFixed(0)}"></div>`;
         }
-        return `<div class="bcol ${cls}" data-drop="basket:${i}"><div class="basket" ${src}>${this.basketArt(b.item, b.qty, this.cookLevel(b))}</div><div class="ctrl">${status}</div></div>`;
+        // 기름 거품: 익을수록 거세지고, 다 익으면 끓어오르고, 탈 때는 연기
+        let froth = '';
+        if (b.state === 'cooking') {
+          const heat = Math.max(0.15, Math.min(1, 1 - (b.doneAt - now) / (b.doneAt - b.start)));
+          const smoke = now - b.doneAt > bal.fryer.grace - 4 ? '<i class="smoke"></i><i class="smoke s2"></i>' : '';
+          froth = `<div class="froth ${now >= b.doneAt ? 'boil' : ''}" style="--heat:${heat.toFixed(2)}"><i></i><i></i><i></i><i></i><i></i></div>${smoke}`;
+        }
+        return `<div class="bcol ${cls}" data-drop="basket:${i}"><div class="basket" ${src}>${this.basketArt(b.item, b.qty, this.cookLevel(b))}</div>${froth}<div class="ctrl">${status}</div></div>`;
       })
       .join('');
     setHtml(this.els.fryer, `<div class="fryer"><div class="fr-top">FRYER</div><div class="bcols">${baskets}</div><div class="oil" data-drop="oil"><div class="bubbles"></div></div></div>`);

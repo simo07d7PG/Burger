@@ -27,6 +27,8 @@ const SOUNDS: Record<Sfx, Note[]> = {
   // 쓸어 담기 한 개(음높이는 playSweep이 올림)
   sweep: [[600, 0.05, 'triangle']],
   // 솔로: 다른 자리가 급함 "띠-딩"
+  // 프라이어 완료 "삐삐"
+  beep: [[1760, 0.07, 'square'], [1760, 0.07, 'square', 0.13]],
   alert: [[880, 0.07, 'square'], [1320, 0.12, 'square', 0.09]],
 };
 

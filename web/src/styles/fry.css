@@ -154,3 +154,19 @@
 .broiler.lanes-3 .bp-belt .chip { scale: .8 .55; }
 .salt-meter { position: absolute; left: 30px; top: -20px; width: 60px; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); translate: none !important; }
 .salt-meter i { display: block; width: 0; height: 100%; border-radius: 4px; background: #fff; transition: width .1s; }
+
+/* 바스켓별 기름 거품(익을수록 거세짐) */
+.froth { position: absolute; left: 0; right: 0; top: 98px; height: 84px; pointer-events: none; z-index: 3; overflow: hidden; }
+.froth i { position: absolute; bottom: -8px; width: calc(5px + var(--heat) * 8px); aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, calc(.35 + var(--heat) * .5));
+  animation: froth calc(1.6s - var(--heat) * 1.1s) ease-in infinite; }
+.froth i:nth-child(1) { left: 8%; animation-delay: 0s; }
+.froth i:nth-child(2) { left: 28%; animation-delay: -.3s; }
+.froth i:nth-child(3) { left: 50%; animation-delay: -.6s; }
+.froth i:nth-child(4) { left: 70%; animation-delay: -.15s; }
+.froth i:nth-child(5) { left: 88%; animation-delay: -.45s; }
+.froth.boil i { background: #fff; width: 14px; box-shadow: 0 0 6px #fff; }
+@keyframes froth { 0% { transform: translateY(0) scale(.5); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-80px) scale(1.2); opacity: 0; } }
+.smoke { position: absolute; left: 30%; top: 70px; width: 26px; height: 26px; border-radius: 50%; background: rgba(90, 90, 90, .55); filter: blur(4px); pointer-events: none; z-index: 4;
+  animation: smoke 1.4s ease-out infinite; }
+.smoke.s2 { left: 55%; animation-delay: -.7s; }
+@keyframes smoke { from { transform: translateY(0) scale(.6); opacity: .9; } to { transform: translateY(-70px) scale(1.6); opacity: 0; } }
