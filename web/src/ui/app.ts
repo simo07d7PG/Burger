@@ -3,12 +3,12 @@ import type { HostEvent } from '../shared/host';
 import type { Role, SharedState } from '../shared/types';
 import { BoardView } from './boardView';
 import { FryView } from './fryView';
+import { CounterView } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, setHtml, won } from './dom';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
-import { renderOther } from './otherView';
 import { renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { play } from './sfx';
@@ -18,7 +18,7 @@ const ME = 'p1';
 const PICK_DESC: Record<Role, string> = {
   board: '버거 조립',
   fry: '패티·감자튀김·사이드',
-  counter: '주문·포장 (자동)',
+  counter: '주문·음료·포장',
 };
 
 const HOWTO: Record<Role, string[]> = {
@@ -36,7 +36,13 @@ const HOWTO: Record<Role, string[]> = {
     '"흔들어!"가 뜨면 바스켓을 잡고 좌우로 흔들고, 황금빛이 되면 통·받침대로 건져요',
     '소금통을 통 위에서 흔들고, 상자를 통에 대어 채운 뒤 슈트로 보내요',
   ],
-  counter: ['카운터 화면은 다음 단계(M3)에서 만들어요. 지금은 동료가 자동으로 처리해요'],
+  counter: [
+    '손님 말풍선의 주문 줄과 "여기서 먹을게요/포장"을 POS로 끌어다 놓고 결제해요. 틀리면 결제가 안 돼요',
+    '컵 더미에서 컵을 집어 음료 노즐 아래 대고 있으면 차올라요. 선까지 채우고 뚜껑을 눌러요',
+    '콘을 집어 소프트 기계 아래에 대고 80~100%에서 떼요. 넘치면 버려져요',
+    '주문표를 누르면 쟁반·봉투가 놓여요. 전달대 물건, 음료, 콘을 끌어 담아요',
+    '다 담았으면 쟁반·봉투를 손님 창으로 끌거나 전달을 눌러요. 배달 봉투는 기사님께',
+  ],
 };
 
 export class App {
@@ -44,6 +50,7 @@ export class App {
   private view: Role = 'board';
   private board: BoardView;
   private fry: FryView;
+  private counter: CounterView;
   private debug: DebugPanel;
   private log: string[] = [];
   private els: Record<string, HTMLElement> = {};
@@ -51,7 +58,7 @@ export class App {
   constructor(root: HTMLElement) {
     this.t = new LocalTransport(ME, { role: 'board' });
     const stage = el('div', 'stage', root);
-    this.els.scene = el('div', 'scene', stage);
+    this.els.scene = el('div', 'scene view-board', stage);
     el('div', 'wall', this.els.scene);
     el('div', 'backsplash', this.els.scene);
     el('div', 'counter-top', this.els.scene);
@@ -60,12 +67,13 @@ export class App {
     this.els.kds = el('div', 'monitor', this.els.scene);
     this.els.boardRoot = el('div', 'station-root', this.els.scene);
     this.els.fryRoot = el('div', 'station-root hidden', this.els.scene);
-    this.els.otherRoot = el('div', 'station-root other-root hidden', this.els.scene);
+    this.els.counterRoot = el('div', 'station-root hidden', this.els.scene);
     this.els.radio = el('div', 'radio', this.els.scene);
     this.els.overlay = el('div', 'overlay', stage);
     const kit = new Kit(stage);
     this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
     this.fry = new FryView(this.els.fryRoot, this.t, kit);
+    this.counter = new CounterView(this.els.counterRoot, this.t, kit);
     this.debug = new DebugPanel(stage, this.t, { view: () => this.view, setView: (r) => this.setView(r) });
     const dbg = el('button', 'dbg-open', stage);
     dbg.textContent = '개발자 도구';
@@ -99,8 +107,10 @@ export class App {
     this.view = r;
     this.els.boardRoot.classList.toggle('hidden', r !== 'board');
     this.els.fryRoot.classList.toggle('hidden', r !== 'fry');
-    this.els.otherRoot.classList.toggle('hidden', r !== 'counter');
+    this.els.counterRoot.classList.toggle('hidden', r !== 'counter');
+    this.els.scene.className = `scene view-${r}`;
     this.fry.active = r === 'fry';
+    this.counter.active = r === 'counter';
     for (const x of ['board', 'fry', 'counter'] as Role[]) this.t.stubs.enabled[x] = x !== r;
     void this.t.send({ type: 'role.select', role: r });
   }
@@ -143,6 +153,7 @@ export class App {
       if (s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
         this.board.reset();
         this.fry.reset();
+        this.counter.reset();
       }
       void this.t.send({ type: 'ready', on: true });
     } else if (act.startsWith('pick:')) {
@@ -155,10 +166,10 @@ export class App {
     renderChalk(this.els.chalk, s);
     renderClock(this.els.clock, s);
     renderRadio(this.els.radio, s, ME, this.t.stubs.enabled);
-    renderKds(this.els.kds, s, this.view, this.log);
+    renderKds(this.els.kds, s, this.view, this.log, this.view === 'counter' ? this.counter.bags() : []);
     if (this.view === 'board') this.board.render(s);
     else if (this.view === 'fry') this.fry.render(s);
-    else renderOther(this.els.otherRoot, s, this.view, this.t.stubs.enabled[this.view]);
+    else this.counter.render(s);
     this.renderOverlay(s);
     this.debug.render();
   }

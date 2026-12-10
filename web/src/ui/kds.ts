@@ -1,5 +1,5 @@
 import { BALANCE } from '../data';
-import { computeCoverage, computeShortage } from '../shared/coverage';
+import { computeCoverage, computeShortage, type Bag } from '../shared/coverage';
 import { sosZone } from '../shared/judge';
 import { baseInterval, kindMod, kindName, kindRole, modName } from '../shared/orders';
 import type { Role, SharedState } from '../shared/types';
@@ -8,14 +8,14 @@ import { CHANNEL_NAME } from './format';
 
 const RUSH = Math.min(...BALANCE.arrival.map((a) => a.interval));
 
-export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: string[]): void {
+export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: string[], bags: Bag[] = []): void {
   const orders = Object.values(s.orders)
     .filter((o) => o.state === 'open')
     .sort((a, b) => a.createdAt - b.createdAt);
-  const cov = computeCoverage(orders, s.pass, []);
+  const cov = computeCoverage(orders, s.pass, bags);
   let short = '';
   if (role !== 'counter') {
-    const sh = computeShortage(orders, s.pass, [], role);
+    const sh = computeShortage(orders, s.pass, bags, role);
     const entries = Object.entries(sh);
     short = `<div class="shortage"><div class="lbl">지금 더 만들 것</div>${
       entries.length === 0 ? '<span class="ok">충분해요</span>' : entries.map(([k, n]) => `<span class="need">${esc(kindName(k))}<b>×${n}</b></span>`).join('')

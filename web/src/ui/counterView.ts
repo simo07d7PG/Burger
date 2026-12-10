@@ -1,0 +1,552 @@
+import { BALANCE, MENU, dayDef } from '../data';
+import type { Transport } from '../net/transport';
+import { entryName, kindName, kindRole } from '../shared/orders';
+import type { Item, Order, SharedState } from '../shared/types';
+import { counterCommand, createCounter, GOOD_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
+import { delegate, el, esc, setHtml, won } from './dom';
+import { CHANNEL_NAME } from './format';
+import { chip } from './art';
+import type { Kit } from './kit';
+import { play } from './sfx';
+
+interface Carry {
+  src: string;
+  held: boolean;
+  startX: number;
+  startY: number;
+  moved: boolean;
+  /** 컵·콘을 노즐 아래 대고 채우는 중 */
+  pourAt: string | null;
+  /** 끌지 않고 떼면 실행할 버튼 동작 */
+  tapAct: string | null;
+}
+
+const FLAVORS = MENU.drinks.flavors.map((f) => f.id);
+const FLAVOR_NAME: Record<string, string> = Object.fromEntries(MENU.drinks.flavors.map((f) => [f.id, f.name]));
+const FLAVOR_COLOR: Record<string, string> = { cola: '#4a1f10', zero: '#1d1d1d', cider: '#e9f5d0' };
+const HAIR = ['#2b1810', '#6b3a1e', '#d9a441', '#1d1d1d', '#a23a2a', '#7a7a7a'];
+const SKIN = ['#f6d2b0', '#e8b48a', '#c98d5f', '#a86b43'];
+
+/** 품목 하나의 작은 그림 */
+export function itemIcon(kind: string): string {
+  if (kind.startsWith('burger:')) return '<span class="wrapped mini"></span>';
+  if (kind.startsWith('fries:')) return `<span class="fbox mini s-${kind.slice(6)}"></span>`;
+  if (kind.startsWith('side:')) return `<span class="sbox mini">${chip('patty_chicken', 's')}</span>`;
+  if (kind.startsWith('drink:')) {
+    const [, f, size] = kind.split(':');
+    return `<span class="cup mini s-${size}" style="--drink:${FLAVOR_COLOR[f] ?? '#4a1f10'}"><i style="--f:1"></i><b class="lid"></b></span>`;
+  }
+  if (kind.startsWith('dessert:')) return '<span class="cone mini"><i style="--f:1"></i></span>';
+  return '';
+}
+
+/**
+ * 카운터 작업대: 1인칭으로 손님을 마주 보는 계산대.
+ * 말풍선의 주문을 POS로 끌어 입력하고, 음료·콘을 노즐 아래 대고 채우고, 전달대 물건을 쟁반·봉투에 담아 손님에게 건넵니다.
+ */
+export class CounterView {
+  state: CounterState = createCounter();
+  private els: Record<string, HTMLElement> = {};
+  private carry: Carry | null = null;
+  private msg: { text: string; until: number } | null = null;
+  private lastFrame = performance.now();
+  private combo = 0;
+  active = false;
+
+  constructor(private root: HTMLElement, private t: Transport, private kit: Kit) {
+    root.classList.add('counter');
+    for (const name of ['window', 'pos', 'drinks', 'cone', 'pass', 'rail', 'packs', 'delivery']) this.els[name] = el('div', `obj obj-${name}`, root);
+    this.els.msg = el('div', 'board-msg counter-msg', root);
+    root.addEventListener('pointerdown', (ev) => this.onDown(ev), true);
+    window.addEventListener('pointermove', (ev) => this.onMove(ev));
+    window.addEventListener('pointerup', (ev) => this.onUp(ev));
+    window.addEventListener('contextmenu', (ev) => {
+      if (this.active && this.carry) {
+        ev.preventDefault();
+        this.endCarry();
+      }
+    });
+    delegate(root, (act, target) => {
+      kit.reach(target);
+      this.act(act, target);
+    });
+  }
+
+  reset(): void {
+    this.state = createCounter();
+    this.endCarry();
+  }
+
+  private now(): number {
+    return this.t.state().time;
+  }
+
+  private canWork(): boolean {
+    const p = this.t.state().phase;
+    return p === 'prep' || p === 'open' || p === 'closing';
+  }
+
+  private say(text: string): void {
+    this.msg = { text, until: performance.now() + 1600 };
+  }
+
+  private run(cmd: CounterCommand, quiet = false): CounterResult | null {
+    const r = counterCommand(this.state, cmd, this.now());
+    if (!r.ok) {
+      if (!quiet) {
+        play(r.sfx);
+        if (r.error) this.say(r.error);
+      }
+      return null;
+    }
+    play(r.sfx);
+    this.state = r.state;
+    for (const op of r.ops) void this.t.send(op);
+    return r;
+  }
+
+  private act(action: string, target: HTMLElement): void {
+    if (!this.canWork()) return;
+    const [name, arg] = action.split(':');
+    const r = target.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top;
+    switch (name) {
+      case 'pay':
+        void this.pay(cx, cy);
+        break;
+      case 'posclear':
+        this.run({ type: 'pos.clear' });
+        break;
+      case 'posrm':
+        this.run({ type: 'pos.remove', index: Number(arg) });
+        break;
+      case 'ch':
+        this.run({ type: 'pos.channel', channel: arg as 'dine' | 'take' });
+        break;
+      case 'open': {
+        const spot = this.state.packs.findIndex((p) => p === null);
+        if (spot < 0) return void this.say('포장 자리가 다 찼어요');
+        this.run({ type: 'pack.open', spot, orderId: Number(arg) });
+        break;
+      }
+      case 'lid': {
+        if (this.run({ type: 'cup.lid', slot: Number(arg) })) this.kit.pop('꾹!', cx, cy, 'hot');
+        break;
+      }
+      case 'unpack': {
+        const [spot, idx] = arg.split('.').map(Number);
+        const item = this.state.packs[spot]?.items[idx];
+        if (!item) return;
+        if (this.run({ type: 'pack.remove', spot, index: idx })) {
+          if (item.id >= 0) void this.t.send({ type: 'pass.return', item });
+          else this.say('음료·디저트는 버렸어요');
+        }
+        break;
+      }
+      case 'hand':
+        this.handover(Number(arg), cx, cy);
+        break;
+      case 'pause':
+        void this.t.send({ type: 'delivery.pause', on: !this.t.state().deliveryPaused });
+        break;
+    }
+  }
+
+  private async pay(cx: number, cy: number): Promise<void> {
+    const s = this.t.state();
+    const c = s.line[0];
+    if (!c) return void this.say('기다리는 손님이 없어요');
+    if (this.state.pos.length === 0) return void this.say('말풍선의 주문을 POS로 끌어 오세요');
+    const r = await this.t.send({ type: 'order.submit', customerId: c.id, entries: this.state.pos, channel: this.state.posChannel });
+    if (!r.ok) {
+      this.run({ type: 'pos.reject' });
+      this.kit.shake();
+      this.say(r.error === 'mismatch' ? '주문과 달라요! 말풍선을 다시 보세요' : '결제 실패');
+      return;
+    }
+    this.run({ type: 'pos.clear' });
+    this.kit.pop(`주문 ${r.data} 접수!`, cx, cy - 20, 'big');
+  }
+
+  private handover(spot: number, cx: number, cy: number): void {
+    const p = this.state.packs[spot];
+    if (!p) return;
+    const r = this.run({ type: 'pack.close', spot });
+    if (!r) return;
+    const o = this.t.state().orders[p.orderId];
+    const res = o?.result;
+    if (!res) return;
+    if (res.errors.length) {
+      this.combo = 0;
+      this.kit.shake();
+      this.kit.pop(`빠진 것 ${res.errors.length}개 — 환불`, cx, cy, 'bad');
+    } else {
+      this.combo++;
+      this.kit.pop(`+${won(res.revenue + res.tip + res.freshBonus)}`, cx, cy - 20, 'big');
+      if (res.tip) this.kit.pop('빠르다! 팁', cx + 60, cy + 10, 'gold');
+      if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
+    }
+    if (o.channel === 'deliv') this.say('배달 봉투는 선반으로 — 기사님께 건네세요');
+  }
+
+  // ---------- 집어 들고 옮기기 ----------
+
+  private onDown(ev: PointerEvent): void {
+    if (ev.button !== 0) return;
+    if (this.carry) {
+      ev.stopPropagation();
+      ev.preventDefault();
+      this.carry.held = true;
+      this.carry.moved = false;
+      this.carry.startX = ev.clientX;
+      this.carry.startY = ev.clientY;
+      if (this.isPourable()) return void this.onMove(ev);
+      this.resolveDrop(ev.clientX, ev.clientY);
+      return;
+    }
+    const srcEl = (ev.target as HTMLElement).closest<HTMLElement>('[data-src]');
+    if (!srcEl || !this.root.contains(srcEl) || !this.canWork()) return;
+    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    // 물건 위의 버튼(뚜껑 등)은 버튼으로. 쟁반·봉투 안의 물건은 끌면 용기째, 누르면 꺼내기.
+    const tapAct = btn && srcEl.contains(btn) ? btn.dataset.act! : null;
+    if (tapAct && !srcEl.dataset.src!.startsWith('pack:')) return;
+    ev.stopImmediatePropagation();
+    ev.stopPropagation();
+    ev.preventDefault();
+    let src = srcEl.dataset.src!;
+    const [kind, arg] = src.split(':');
+    // 컵 더미에서 컵을 집으면 바로 빈 컵 자리에 놓인 컵이 손에 들립니다.
+    if (kind === 'cupstack') {
+      const slot = this.state.cups.findIndex((x) => x === null);
+      if (!this.run({ type: 'cup.place', size: arg as CupSize })) return;
+      src = `cup:${slot}`;
+    }
+    if (kind === 'conestack') {
+      if (!this.run({ type: 'cone.take' })) return;
+      src = 'cone';
+    }
+    if (kind === 'cup' && this.state.cups[Number(arg)]?.lid) src = `drink:${arg}`;
+    if (kind === 'cone' && this.state.cone?.done) src = 'dessert';
+    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct };
+    this.kit.hold(this.ghostHtml(src), `carry-fry carry-ct`);
+    play('place');
+    this.kit.follow(ev.clientX, ev.clientY);
+  }
+
+  private isPourable(): boolean {
+    const c = this.carry;
+    if (!c) return false;
+    return (c.src.startsWith('cup:') && !this.state.cups[Number(c.src.slice(4))]?.lid) || (c.src === 'cone' && !!this.state.cone && !this.state.cone.done);
+  }
+
+  private ghostHtml(src: string): string {
+    const kind = src.split(':')[0];
+    const arg = src.slice(kind.length + 1);
+    if (kind === 'req') return `<div class="g-req">${this.reqLabel(src)}</div>`;
+    if (kind === 'pass') return `<div class="g-item">${itemIcon(arg)}</div>`;
+    if (kind === 'cup' || kind === 'drink') return `<div class="g-item">${this.cupArt(Number(arg))}</div>`;
+    if (kind === 'cone' || kind === 'dessert') return `<div class="g-item">${this.coneArt()}</div>`;
+    if (kind === 'pack') return `<div class="g-pack">${this.packArt(Number(arg))}</div>`;
+    if (kind === 'bag') return `<div class="g-item"><span class="bag-paper">${arg}</span></div>`;
+    return '';
+  }
+
+  private reqLabel(src: string): string {
+    const c = this.t.state().line[0];
+    if (!c) return '';
+    const arg = src.split(':')[1];
+    if (arg === 'ch') return c.channel === 'dine' ? '매장' : '포장';
+    const e = c.request[Number(arg)];
+    return e ? esc(entryName(e)) : '';
+  }
+
+  private cupArt(slot: number): string {
+    const c = this.state.cups[slot];
+    if (!c) return '';
+    return `<span class="cup s-${c.size} ${c.lid ? 'lidded' : ''}" style="--drink:${FLAVOR_COLOR[c.flavor ?? 'cola']}"><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i>${c.lid ? '<b class="lid"></b>' : ''}<em class="line"></em></span>`;
+  }
+
+  private coneArt(): string {
+    const c = this.state.cone;
+    if (!c) return '';
+    return `<span class="cone ${c.done ? 'done' : ''}"><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i></span>`;
+  }
+
+  private packArt(spot: number): string {
+    const p = this.state.packs[spot];
+    if (!p) return '';
+    const o = this.t.state().orders[p.orderId];
+    const bag = o && o.channel !== 'dine';
+    return `<span class="${bag ? 'bag-paper' : 'tray-red'}">${p.items.map((it) => itemIcon(it.kind)).join('')}</span>`;
+  }
+
+  private onMove(ev: PointerEvent): void {
+    const c = this.carry;
+    if (!c || !this.active) return;
+    if (Math.hypot(ev.clientX - c.startX, ev.clientY - c.startY) > 8) c.moved = true;
+    this.kit.follow(ev.clientX, ev.clientY);
+    if (c.held && this.isPourable()) {
+      const at = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root);
+      c.pourAt = at && (at.startsWith('nozzle:') || at === 'softserve') ? at : null;
+    } else c.pourAt = null;
+  }
+
+  private onUp(ev: PointerEvent): void {
+    const c = this.carry;
+    if (!c || !c.held || !this.active) return;
+    c.held = false;
+    if (this.isPourable()) {
+      // 노즐에서 손을 떼면 판정, 컵·콘은 제자리에
+      const wasPouring = c.pourAt !== null;
+      c.pourAt = null;
+      if (c.src === 'cone') {
+        const r = this.run({ type: 'cone.release' }, true);
+        if (r?.spilled) this.spill(ev.clientX, ev.clientY, '넘쳤어요!');
+        else if (r?.perfect) this.kit.pop('PERFECT!', ev.clientX, ev.clientY - 40, 'gold');
+        else if (wasPouring && this.state.cone && !this.state.cone.done) this.say('조금 더 채워요');
+      } else {
+        const slot = Number(c.src.slice(4));
+        const r = this.run({ type: 'cup.release', slot }, true);
+        if (r?.spilled) this.spill(ev.clientX, ev.clientY, '넘쳤어요!');
+        else if (r?.perfect) this.kit.pop('찰랑 PERFECT!', ev.clientX, ev.clientY - 40, 'gold');
+        else if (wasPouring && (this.state.cups[slot]?.fill ?? 1) < GOOD_FILL) this.say('조금 더 채워요');
+        if (c.moved) {
+          const target = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root);
+          if (target === 'trash') this.run({ type: 'cup.trash', slot });
+        }
+      }
+      if (c.moved || wasPouring) this.endCarry();
+      return;
+    }
+    if (!c.moved) {
+      if (c.tapAct) {
+        const act = c.tapAct;
+        this.endCarry();
+        this.act(act, ev.target as HTMLElement);
+      }
+      return;
+    }
+    this.resolveDrop(ev.clientX, ev.clientY);
+  }
+
+  private resolveDrop(cx: number, cy: number): void {
+    const c = this.carry!;
+    const target = this.kit.attrAt(cx, cy, 'drop', this.root);
+    const kind = c.src.split(':')[0];
+    const arg = c.src.slice(kind.length + 1);
+    this.endCarry();
+    if (!target) return void this.kit.pop('제자리에', cx, cy, 'dim');
+    const [tk, tv] = target.split(':');
+    if (kind === 'req') {
+      if (tk !== 'pos') return void this.kit.pop('POS에 놓아요', cx, cy, 'dim');
+      const cust = this.t.state().line[0];
+      if (!cust) return;
+      if (arg === 'ch') {
+        this.run({ type: 'pos.channel', channel: cust.channel });
+        this.kit.pop(cust.channel === 'dine' ? '매장' : '포장', cx, cy, 'hot');
+        return;
+      }
+      const e = cust.request[Number(arg)];
+      if (e && this.run({ type: 'pos.add', entry: e })) this.kit.pop('삑!', cx, cy, 'hot');
+      return;
+    }
+    if (kind === 'pass') {
+      if (tk !== 'pack') return void this.kit.pop('쟁반·봉투에 담아요', cx, cy, 'dim');
+      void this.packFromPass(Number(tv), arg, cx, cy);
+      return;
+    }
+    if (kind === 'drink') {
+      if (tk === 'pack' && this.run({ type: 'pack.take.cup', spot: Number(tv), slot: Number(arg) })) this.kit.land(cx, cy, '#d8241a', 4);
+      else if (tk === 'trash') this.run({ type: 'cup.trash', slot: Number(arg) });
+      else if (tk !== 'pack') this.kit.pop('쟁반·봉투에 담아요', cx, cy, 'dim');
+      return;
+    }
+    if (kind === 'dessert') {
+      if (tk === 'pack' && this.run({ type: 'pack.take.cone', spot: Number(tv) })) this.kit.land(cx, cy, '#fff6d8', 4);
+      return;
+    }
+    if (kind === 'pack') {
+      if (tk === 'handoff' || tk === 'driverzone') return this.handover(Number(arg), cx, cy);
+      return void this.kit.pop('손님에게 건네요', cx, cy, 'dim');
+    }
+    if (kind === 'bag') {
+      if (tk !== 'driver') return void this.kit.pop('기사님께 건네요', cx, cy, 'dim');
+      void this.t.send({ type: 'driver.give', driverId: Number(tv), orderId: Number(arg) }).then((r) => {
+        if (r.ok) this.kit.pop('배달 출발!', cx, cy, 'big');
+        else {
+          play('error');
+          this.say('다른 주문의 기사님이에요');
+        }
+      });
+    }
+  }
+
+  private async packFromPass(spot: number, kind: string, cx: number, cy: number): Promise<void> {
+    if (!this.state.packs[spot]) return void this.say('먼저 주문표를 눌러 용기를 놓으세요');
+    const s = this.t.state();
+    const cand = s.pass.filter((p) => p.kind === kind).sort((a, b) => Number(a.defect) - Number(b.defect) || Number(b.fresh) - Number(a.fresh));
+    if (!cand.length) return;
+    const r = await this.t.send({ type: 'pass.take', itemId: cand[0].id });
+    if (!r.ok) return;
+    if (!this.run({ type: 'pack.add', spot, item: r.data as Item })) void this.t.send({ type: 'pass.return', item: r.data as Item });
+    else this.kit.land(cx, cy, '#e3a24d', 4);
+  }
+
+  private spill(cx: number, cy: number, text: string): void {
+    this.combo = 0;
+    this.kit.shake();
+    this.kit.pop(text, cx, cy, 'bad');
+  }
+
+  private endCarry(): void {
+    this.carry = null;
+    this.kit.release();
+  }
+
+  // ---------- 그리기 ----------
+
+  /** KDS 충족 표시에 쓰는 지금 담긴 용기들 */
+  bags(): { orderId: number; items: Item[] }[] {
+    return this.state.packs.filter((p): p is NonNullable<typeof p> => p !== null);
+  }
+
+  render(shared: SharedState): void {
+    const frame = performance.now();
+    const dt = Math.min(0.1, (frame - this.lastFrame) / 1000);
+    this.lastFrame = frame;
+    const now = shared.time;
+    const c = this.carry;
+    if (c?.pourAt && c.held) {
+      if (c.src === 'cone') this.run({ type: 'cone.pour', dt }, true);
+      else this.run({ type: 'cup.pour', slot: Number(c.src.slice(4)), flavor: c.pourAt.slice(7), dt }, true);
+      this.kit.ghost.innerHTML = this.ghostHtml(c.src);
+      this.kit.ghost.classList.add('pouring');
+    } else this.kit.ghost.classList.remove('pouring');
+    const s = this.state;
+
+    // 손님 창: 맨 앞 손님 얼굴(기다림 표정)과 말풍선. 말풍선의 줄을 POS로 끌어 입력합니다.
+    const cust = shared.line[0];
+    const patience = BALANCE.line.patience;
+    const queue = shared.line
+      .slice(1)
+      .map((q, i) => `<span class="head small" style="--hair:${HAIR[q.id % HAIR.length]};--skin:${SKIN[q.id % SKIN.length]};--i:${i}"><i class="eyes"></i><i class="mouth"></i></span>`)
+      .join('');
+    let front = '<div class="nobody">손님을 기다리는 중…</div>';
+    if (cust) {
+      const wait = now - cust.arrivedAt;
+      const mood = wait < patience * 0.4 ? 'happy' : wait < patience * 0.75 ? 'meh' : 'angry';
+      const inPos = (e: (typeof cust.request)[number]) => s.pos.some((x) => x.menuId === e.menuId && x.set === e.set && x.flavor === e.flavor && x.mod === e.mod && x.qty >= e.qty);
+      const bubble = cust.request
+        .map((e, i) => `<div class="req ${inPos(e) ? 'in' : ''}" data-src="req:${i}">${esc(entryName(e))}</div>`)
+        .join('');
+      front = `<div class="cust ${mood}"><span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i></span><i class="body"></i>
+        <div class="patience"><i style="width:${Math.max(0, 100 - (wait / patience) * 100)}%"></i></div></div>
+        <div class="bubble"><div class="reqs">${bubble}</div><div class="req ch ${s.pos.length && s.posChannel === cust.channel ? 'in' : ''}" data-src="req:ch">${cust.channel === 'dine' ? '여기서 먹을게요' : '포장해 주세요'}</div></div>`;
+    }
+    setHtml(this.els.window, `<div class="front-window" data-drop="handoff"><div class="queue">${queue}</div>${front}<div class="hand-zone">여기로 건네요</div></div>`);
+
+    // POS
+    const err = now < s.posErrorUntil;
+    setHtml(
+      this.els.pos,
+      `<div class="pos ${err ? 'err' : ''}" data-drop="pos"><div class="pos-head">POS <span>${cust ? `손님 ${shared.line.length}명` : ''}</span></div>
+        <div class="pos-lines">${s.pos.map((e, i) => `<div class="pl" data-act="posrm:${i}">${esc(entryName(e))}<span>✕</span></div>`).join('') || '<div class="pos-empty">말풍선의 주문을<br>여기로 끌어 오세요</div>'}</div>
+        <div class="pos-btns"><button class="pch ${s.posChannel === 'dine' ? 'on' : ''}" data-act="ch:dine">매장</button><button class="pch ${s.posChannel === 'take' ? 'on' : ''}" data-act="ch:take">포장</button>
+        <button class="pbtn grey" data-act="posclear">지우기</button><button class="pbtn pay" data-act="pay">결제</button></div></div>`,
+    );
+
+    // 음료 디스펜서: 컵을 노즐 아래에 대고 있으면 채워집니다.
+    const nozzles = FLAVORS.map((f) => `<div class="nozzle n-${f}" data-drop="nozzle:${f}"><b>${esc(FLAVOR_NAME[f])}</b><i></i>${c?.pourAt === `nozzle:${f}` ? '<em class="stream"></em>' : ''}</div>`).join('');
+    const cups = s.cups
+      .map((cup, i) => {
+        if (!cup) return '<div class="cup-slot"></div>';
+        const lifted = c && (c.src === `cup:${i}` || c.src === `drink:${i}`);
+        return `<div class="cup-slot ${lifted ? 'lifted' : ''}" data-src="cup:${i}">${this.cupArt(i)}${cup.flavor ? `<span class="cl">${esc(FLAVOR_NAME[cup.flavor])}</span>` : ''}
+          ${!cup.lid && cup.fill >= GOOD_FILL && cup.fill <= 1 ? `<button class="tab on lid-btn" data-act="lid:${i}">뚜껑</button>` : ''}</div>`;
+      })
+      .join('');
+    setHtml(
+      this.els.drinks,
+      `<div class="dispenser"><div class="disp-top">DRINKS</div><div class="nozzles">${nozzles}</div><div class="drip"></div></div>
+       <div class="cup-stacks"><div class="cupstack" data-src="cupstack:M"><span class="cup s-M empty"></span><b>M</b></div><div class="cupstack" data-src="cupstack:L"><span class="cup s-L empty"></span><b>L</b></div></div>
+       <div class="cup-slots">${cups}</div>`,
+    );
+
+    // 소프트콘
+    const cone = s.cone;
+    setHtml(
+      this.els.cone,
+      `<div class="softserve" data-drop="softserve"><div class="ss-top">SOFT</div><i class="ss-nozzle"></i>${c?.pourAt === 'softserve' ? '<em class="stream ice"></em>' : ''}</div>
+       <div class="cone-holder">${cone ? `<div data-src="cone">${this.coneArt()}</div>` : '<div class="conestack" data-src="conestack"><span class="cone empty"></span><span class="cone empty"></span></div>'}</div>`,
+    );
+
+    // 전달대: 주방에서 넘어온 물건(종류별)
+    const groups = new Map<string, Item[]>();
+    for (const it of shared.pass) groups.set(it.kind, [...(groups.get(it.kind) ?? []), it]);
+    setHtml(
+      this.els.pass,
+      `<div class="pass-shelf"><div class="ps-label">전달대</div>${[...groups.entries()]
+        .map(([k, list]) => `<div class="pass-grp" data-src="pass:${k}" title="${esc(kindName(k))}">${itemIcon(k)}<span>${esc(kindName(k))}</span><b>${list.length}</b></div>`)
+        .join('') || '<span class="hint">주방에서 만든 것이 여기로 와요</span>'}</div>`,
+    );
+
+    // 주문표 레일: 누르면 빈 포장 자리에 쟁반·봉투가 놓입니다.
+    const packed = new Set(s.packs.filter(Boolean).map((p) => p!.orderId));
+    const open = Object.values(shared.orders)
+      .filter((o) => o.state === 'open' && !packed.has(o.id) && !shared.deliveryShelf.some((b) => b.orderId === o.id))
+      .sort((a, b) => a.createdAt - b.createdAt);
+    setHtml(
+      this.els.rail,
+      `<div class="ticket-rail">${open
+        .slice(0, 7)
+        .map((o) => `<button class="slip ch-${o.channel}" data-act="open:${o.id}"><b>${o.id}</b>${CHANNEL_NAME[o.channel]}<span>${Math.max(0, Math.ceil(BALANCE.sos.limit - (now - o.createdAt)))}</span></button>`)
+        .join('') || '<span class="hint">열 주문표가 없어요</span>'}</div>`,
+    );
+
+    // 포장 자리 2개
+    const assist = dayDef(shared.day).packingAssist;
+    setHtml(
+      this.els.packs,
+      s.packs
+        .map((p, i) => {
+          if (!p) return `<div class="pack empty" data-drop="pack:${i}"><span class="hint">주문표를 누르면<br>쟁반·봉투가 놓여요</span></div>`;
+          const o = shared.orders[p.orderId] as Order | undefined;
+          if (!o) return `<div class="pack" data-drop="pack:${i}"></div>`;
+          const have = new Map<string, number>();
+          for (const it of p.items) have.set(it.kind, (have.get(it.kind) ?? 0) + 1);
+          const lines = o.lines
+            .map((l) => {
+              const got = have.get(l.kind) ?? 0;
+              const mark = assist ? (got >= l.qty ? '<span class="ok">✓</span>' : got > 0 ? `<span>${got}/${l.qty}</span>` : '') : '';
+              return `<li class="r-${kindRole(l.kind)}">${esc(kindName(l.kind))} ×${l.qty}${mark}</li>`;
+            })
+            .join('');
+          const items = p.items.map((it, k) => `<span class="pi" data-act="unpack:${i}.${k}">${itemIcon(it.kind)}</span>`).join('');
+          const bag = o.channel !== 'dine';
+          return `<div class="pack ${bag ? 'is-bag' : 'is-tray'}" data-drop="pack:${i}">
+            <div class="container" data-src="pack:${i}"><span class="${bag ? 'bag-paper' : 'tray-red'}">${items || '<em>비어 있음</em>'}</span></div>
+            <div class="pack-order"><div class="po-head"><b>${o.id}</b> ${CHANNEL_NAME[o.channel]}</div><ul>${lines}</ul>
+            <button class="arcade red small" data-act="hand:${i}">${o.channel === 'deliv' ? '선반으로' : '전달'}</button></div></div>`;
+        })
+        .join(''),
+    );
+
+    // 배달 선반과 기사, 휴지통
+    const shelf = shared.deliveryShelf.map((b) => `<div class="bag-on-shelf" data-src="bag:${b.orderId}"><span class="bag-paper">${b.orderId}</span></div>`).join('');
+    const drivers = shared.drivers
+      .filter((d) => now >= d.arrivedAt)
+      .map((d) => `<div class="driver" data-drop="driver:${d.id}"><span class="head small helmet" style="--skin:${SKIN[d.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span><b>${d.orderId}번 기사</b><span>${Math.floor(now - d.arrivedAt)}초</span></div>`)
+      .join('');
+    const hasDeliv = dayDef(shared.day).channels.deliv > 0;
+    setHtml(
+      this.els.delivery,
+      `${hasDeliv ? `<div class="deliv-shelf"><div class="ds-label">배달 선반 <button class="tab ${shared.deliveryPaused ? 'warn' : 'on'}" data-act="pause">${shared.deliveryPaused ? '접수 멈춤' : '접수 중'}</button></div><div class="ds-bags">${shelf || '<span class="hint">비어 있음</span>'}</div></div>
+       <div class="drivers">${drivers || '<span class="hint">기사님 대기 없음</span>'}</div>` : '<div class="deliv-off">배달은 2일 차부터</div>'}
+       <div class="trash ct-trash" data-drop="trash"><div class="lid"></div><div class="can"></div></div>`,
+    );
+
+    const m = this.msg && performance.now() < this.msg.until ? this.msg.text : '';
+    setHtml(this.els.msg, m ? `<span>${esc(m)}</span>` : '');
+  }
+}

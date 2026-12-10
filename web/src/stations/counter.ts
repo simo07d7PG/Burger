@@ -1,0 +1,208 @@
+import { BALANCE, type Balance } from '../data';
+import type { Op } from '../shared/ops';
+import type { Item, RequestEntry } from '../shared/types';
+import type { StationResult } from './types';
+
+/**
+ * 카운터 작업대 규칙(4.3절). POS 입력, 음료·소프트콘, 포장 자리. DOM 없음.
+ * 전달대에서 꺼내기(pass.take)는 공유물이라 화면에서 먼저 호스트에 요청한 뒤 pack.add로 담습니다.
+ */
+
+export type CupSize = 'M' | 'L';
+
+export interface Cup { size: CupSize; flavor: string | null; fill: number; lid: boolean }
+export interface Pack { orderId: number; items: Item[] }
+
+export interface CounterState {
+  pos: RequestEntry[];
+  posChannel: 'dine' | 'take';
+  /** 결제가 거부되어 빨갛게 표시되는 끝 시각 */
+  posErrorUntil: number;
+  cups: (Cup | null)[];
+  cone: { fill: number; done: boolean } | null;
+  packs: (Pack | null)[];
+}
+
+export type CounterCommand =
+  | { type: 'pos.add'; entry: RequestEntry }
+  | { type: 'pos.remove'; index: number }
+  | { type: 'pos.channel'; channel: 'dine' | 'take' }
+  | { type: 'pos.clear' }
+  | { type: 'pos.reject' }
+  | { type: 'cup.place'; size: CupSize }
+  | { type: 'cup.pour'; slot: number; flavor: string; dt: number }
+  | { type: 'cup.release'; slot: number }
+  | { type: 'cup.lid'; slot: number }
+  | { type: 'cup.trash'; slot: number }
+  | { type: 'cone.take' }
+  | { type: 'cone.pour'; dt: number }
+  | { type: 'cone.release' }
+  | { type: 'pack.open'; spot: number; orderId: number }
+  | { type: 'pack.add'; spot: number; item: Item }
+  | { type: 'pack.take.cup'; spot: number; slot: number }
+  | { type: 'pack.take.cone'; spot: number }
+  | { type: 'pack.remove'; spot: number; index: number }
+  | { type: 'pack.close'; spot: number };
+
+export const GOOD_FILL = 0.8;
+
+export function createCounter(bal: Balance = BALANCE, cupSlots = bal.counter.cupSlots, bags = bal.counter.bags): CounterState {
+  return { pos: [], posChannel: 'dine', posErrorUntil: 0, cups: Array(cupSlots).fill(null), cone: null, packs: Array(bags).fill(null) };
+}
+
+function clone(s: CounterState): CounterState {
+  return {
+    ...s,
+    pos: s.pos.map((e) => ({ ...e })),
+    cups: s.cups.map((c) => (c ? { ...c } : null)),
+    cone: s.cone ? { ...s.cone } : null,
+    packs: s.packs.map((p) => (p ? { orderId: p.orderId, items: [...p.items] } : null)),
+  };
+}
+
+export function cupKind(c: Cup): string {
+  return `drink:${c.flavor}:${c.size}`;
+}
+
+export function cupReady(c: Cup | null): boolean {
+  return !!c && c.lid;
+}
+
+function fail(s: CounterState, error: string): StationResult<CounterState> {
+  return { state: s, ok: false, ops: [], error, sfx: 'error' };
+}
+
+export interface CounterResult extends StationResult<CounterState> {
+  /** 넘쳐서 버렸음 */
+  spilled?: boolean;
+  /** 꽉 맞게 채웠음 */
+  perfect?: boolean;
+}
+
+export function counterCommand(s: CounterState, cmd: CounterCommand, now: number, bal: Balance = BALANCE): CounterResult {
+  const next = clone(s);
+  const ok = (ops: Op[] = [], extra: Partial<CounterResult> = {}): CounterResult => ({ state: next, ok: true, ops, sfx: 'place', ...extra });
+  switch (cmd.type) {
+    case 'pos.add': {
+      const same = next.pos.find((e) => e.menuId === cmd.entry.menuId && e.set === cmd.entry.set && e.flavor === cmd.entry.flavor && e.mod === cmd.entry.mod);
+      if (same) same.qty += cmd.entry.qty;
+      else next.pos.push({ ...cmd.entry });
+      return ok();
+    }
+    case 'pos.remove':
+      if (!next.pos[cmd.index]) return fail(s, '없는 줄');
+      next.pos.splice(cmd.index, 1);
+      return ok();
+    case 'pos.channel':
+      next.posChannel = cmd.channel;
+      return ok();
+    case 'pos.clear':
+      next.pos = [];
+      next.posChannel = 'dine';
+      return ok([], { sfx: 'ding' });
+    case 'pos.reject':
+      next.posErrorUntil = now + bal.counter.posErrorSeconds;
+      return { state: next, ok: true, ops: [], sfx: 'error' };
+    case 'cup.place': {
+      const i = next.cups.findIndex((c) => c === null);
+      if (i < 0) return fail(s, '컵 자리가 없어요');
+      next.cups[i] = { size: cmd.size, flavor: null, fill: 0, lid: false };
+      return ok([{ type: 'stock.use', ingredientId: `cup_${cmd.size}`, qty: 1 }]);
+    }
+    case 'cup.pour': {
+      const c = next.cups[cmd.slot];
+      if (!c) return fail(s, '컵을 먼저 놓으세요');
+      if (c.lid) return fail(s, '이미 뚜껑을 덮었어요');
+      if (c.flavor && c.flavor !== cmd.flavor) return fail(s, '다른 음료가 섞여요');
+      c.flavor = cmd.flavor;
+      c.fill += cmd.dt / (c.size === 'M' ? bal.counter.fillM : bal.counter.fillL);
+      return ok([], { sfx: undefined });
+    }
+    case 'cup.release': {
+      const c = next.cups[cmd.slot];
+      if (!c) return fail(s, '컵이 없어요');
+      if (c.fill > 1) {
+        next.cups[cmd.slot] = null;
+        return ok([{ type: 'stat.waste', ingredientId: `cup_${c.size}`, qty: 1 }], { spilled: true, sfx: 'trash' });
+      }
+      return ok([], { perfect: c.fill >= 0.93, sfx: undefined });
+    }
+    case 'cup.lid': {
+      const c = next.cups[cmd.slot];
+      if (!c || !c.flavor) return fail(s, '음료를 먼저 채우세요');
+      if (c.lid) return fail(s, '이미 덮었어요');
+      if (c.fill < GOOD_FILL) return fail(s, '덜 찼어요');
+      c.lid = true;
+      return ok([], { sfx: 'ding' });
+    }
+    case 'cup.trash': {
+      const c = next.cups[cmd.slot];
+      if (!c) return fail(s, '컵이 없어요');
+      next.cups[cmd.slot] = null;
+      return ok([{ type: 'stat.waste', ingredientId: `cup_${c.size}`, qty: 1 }], { sfx: 'trash' });
+    }
+    case 'cone.take':
+      if (next.cone) return fail(s, '콘 자리가 차 있어요');
+      next.cone = { fill: 0, done: false };
+      return ok([{ type: 'stock.use', ingredientId: 'cone', qty: 1 }]);
+    case 'cone.pour':
+      if (!next.cone || next.cone.done) return fail(s, '콘을 먼저 드세요');
+      next.cone.fill += cmd.dt / bal.counter.coneSeconds;
+      return ok([], { sfx: undefined });
+    case 'cone.release': {
+      const c = next.cone;
+      if (!c || c.done) return fail(s, '콘이 없어요');
+      if (c.fill > 1) {
+        next.cone = null;
+        return ok([{ type: 'stat.waste', ingredientId: 'cone', qty: 1 }], { spilled: true, sfx: 'trash' });
+      }
+      if (c.fill >= bal.counter.coneMin) {
+        c.done = true;
+        return ok([], { perfect: c.fill >= 0.93, sfx: 'ding' });
+      }
+      return ok([], { sfx: undefined });
+    }
+    case 'pack.open': {
+      if (next.packs.some((p) => p?.orderId === cmd.orderId)) return fail(s, '이미 열린 주문이에요');
+      if (next.packs[cmd.spot]) return fail(s, '포장 자리가 차 있어요');
+      next.packs[cmd.spot] = { orderId: cmd.orderId, items: [] };
+      return ok();
+    }
+    case 'pack.add': {
+      const p = next.packs[cmd.spot];
+      if (!p) return fail(s, '먼저 주문표를 눌러 용기를 놓으세요');
+      p.items.push(cmd.item);
+      return ok();
+    }
+    case 'pack.take.cup': {
+      const p = next.packs[cmd.spot];
+      const c = next.cups[cmd.slot];
+      if (!p) return fail(s, '먼저 주문표를 눌러 용기를 놓으세요');
+      if (!cupReady(c)) return fail(s, '뚜껑을 덮은 음료만 담아요');
+      p.items.push({ id: -1, kind: cupKind(c!), fresh: false, defect: false });
+      next.cups[cmd.slot] = null;
+      return ok();
+    }
+    case 'pack.take.cone': {
+      const p = next.packs[cmd.spot];
+      if (!p) return fail(s, '먼저 주문표를 눌러 용기를 놓으세요');
+      if (!next.cone?.done) return fail(s, '콘이 아직이에요');
+      p.items.push({ id: -1, kind: 'dessert:cone', fresh: false, defect: false });
+      next.cone = null;
+      return ok();
+    }
+    case 'pack.remove': {
+      const p = next.packs[cmd.spot];
+      if (!p || !p.items[cmd.index]) return fail(s, '없어요');
+      p.items.splice(cmd.index, 1);
+      return ok();
+    }
+    case 'pack.close': {
+      const p = next.packs[cmd.spot];
+      if (!p) return fail(s, '용기가 없어요');
+      if (p.items.length === 0) return fail(s, '비어 있어요');
+      next.packs[cmd.spot] = null;
+      return ok([{ type: 'order.handover', orderId: p.orderId, items: p.items }], { sfx: 'wrap' });
+    }
+  }
+}

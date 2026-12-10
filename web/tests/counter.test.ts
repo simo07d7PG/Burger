@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { counterCommand, createCounter, type CounterCommand, type CounterState } from '../src/stations/counter';
+
+const run = (s: CounterState, cmd: CounterCommand, now = 0) => counterCommand(s, cmd, now);
+
+describe('counter station', () => {
+  it('POS merges identical entries and clears', () => {
+    let s = createCounter();
+    s = run(s, { type: 'pos.add', entry: { menuId: 'burger:cheese', set: 'set', flavor: 'cola', qty: 1 } }).state;
+    s = run(s, { type: 'pos.add', entry: { menuId: 'burger:cheese', set: 'set', flavor: 'cola', qty: 1 } }).state;
+    s = run(s, { type: 'pos.add', entry: { menuId: 'burger:cheese', set: 'none', mod: '-pickle', qty: 1 } }).state;
+    expect(s.pos.map((e) => e.qty)).toEqual([2, 1]);
+    s = run(s, { type: 'pos.remove', index: 0 }).state;
+    expect(s.pos.length).toBe(1);
+    s = run(s, { type: 'pos.reject' }, 10).state;
+    expect(s.posErrorUntil).toBe(12);
+    expect(run(s, { type: 'pos.clear' }).state.pos).toEqual([]);
+  });
+
+  it('drink: pour to fill, overflow spills, lid only when full enough', () => {
+    let s = createCounter();
+    let r = run(s, { type: 'cup.place', size: 'M' });
+    expect(r.ops[0]).toMatchObject({ ingredientId: 'cup_M' });
+    s = run(r.state, { type: 'cup.place', size: 'L' }).state;
+    expect(run(s, { type: 'cup.place', size: 'M' }).ok).toBe(false);
+    s = run(s, { type: 'cup.pour', slot: 0, flavor: 'cola', dt: 1.5 }).state;
+    expect(run(s, { type: 'cup.pour', slot: 0, flavor: 'cider', dt: 0.1 }).ok).toBe(false);
+    expect(run(s, { type: 'cup.lid', slot: 0 }).ok).toBe(false);
+    s = run(s, { type: 'cup.pour', slot: 0, flavor: 'cola', dt: 1.4 }).state;
+    r = run(s, { type: 'cup.release', slot: 0 });
+    expect(r.perfect).toBe(true);
+    s = run(r.state, { type: 'cup.lid', slot: 0 }).state;
+    expect(s.cups[0]!.lid).toBe(true);
+    s = run(s, { type: 'cup.pour', slot: 1, flavor: 'zero', dt: 5 }).state;
+    r = run(s, { type: 'cup.release', slot: 1 });
+    expect(r.spilled).toBe(true);
+    expect(r.state.cups[1]).toBeNull();
+    expect(r.ops[0]).toMatchObject({ type: 'stat.waste' });
+  });
+
+  it('cone: fill window', () => {
+    let s = run(createCounter(), { type: 'cone.take' }).state;
+    s = run(s, { type: 'cone.pour', dt: 1 }).state;
+    s = run(s, { type: 'cone.release' }).state;
+    expect(s.cone!.done).toBe(false);
+    s = run(s, { type: 'cone.pour', dt: 1.2 }).state;
+    s = run(s, { type: 'cone.release' }).state;
+    expect(s.cone!.done).toBe(true);
+    let t = run(createCounter(), { type: 'cone.take' }).state;
+    t = run(t, { type: 'cone.pour', dt: 3 }).state;
+    expect(run(t, { type: 'cone.release' }).state.cone).toBeNull();
+  });
+
+  it('packing and handover', () => {
+    let s = createCounter();
+    expect(run(s, { type: 'pack.add', spot: 0, item: { id: 1, kind: 'burger:classic', fresh: true, defect: false } }).ok).toBe(false);
+    s = run(s, { type: 'pack.open', spot: 0, orderId: 7 }).state;
+    expect(run(s, { type: 'pack.open', spot: 1, orderId: 7 }).ok).toBe(false);
+    s = run(s, { type: 'pack.add', spot: 0, item: { id: 1, kind: 'burger:classic', fresh: true, defect: false } }).state;
+    s = run(s, { type: 'cup.place', size: 'M' }).state;
+    s = run(s, { type: 'cup.pour', slot: 0, flavor: 'cola', dt: 2.8 }).state;
+    expect(run(s, { type: 'pack.take.cup', spot: 0, slot: 0 }).ok).toBe(false);
+    s = run(s, { type: 'cup.lid', slot: 0 }).state;
+    s = run(s, { type: 'pack.take.cup', spot: 0, slot: 0 }).state;
+    const r = run(s, { type: 'pack.close', spot: 0 });
+    expect(r.ops[0]).toMatchObject({ type: 'order.handover', orderId: 7 });
+    expect((r.ops[0] as { items: { kind: string }[] }).items.map((i) => i.kind)).toEqual(['burger:classic', 'drink:cola:M']);
+    expect(r.state.packs[0]).toBeNull();
+  });
+});
