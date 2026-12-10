@@ -137,3 +137,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .rc-idle { margin-top: 6px; font-size: 12px; color: #8a7a6a; text-align: center; }
 .ev-tag { background: var(--ketchup); color: #fff; border-radius: 8px; padding: 1px 8px; margin-right: 4px; }
 .good { color: #9cf08a; }
+.shop-item.rec { position: relative; box-shadow: 0 0 0 2px var(--mustard), 0 0 14px rgba(255, 210, 60, .5); animation: recglow 1.2s ease-in-out infinite alternate; }
+@keyframes recglow { to { box-shadow: 0 0 0 2px var(--mustard), 0 0 4px rgba(255, 210, 60, .2); } }
+.si-rec { position: absolute; left: 8px; top: -10px; font-size: 10px; background: var(--mustard); color: var(--brown); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.rc-btns .arcade { margin: 16px 0 0; }

@@ -538,7 +538,9 @@ export class App {
     const card = (it: ShopItem) => {
       const owned = it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) >= it.max;
       const lvl = it.kind === 'upgrade' && it.max > 1 ? ` (${s.owned.upgrades[it.id] ?? 0}/${it.max})` : '';
-      return `<div class="shop-item ${owned ? 'owned' : ''}"><div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>
+      // 2일 차부터 패티가 4종이라 보관함 3칸이 모자라요 → 1일 차 정산에서 추천
+      const rec = it.id === 'phuSlot' && s.day === 1 && !(s.owned.upgrades.phuSlot ?? 0);
+      return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? '<span class="si-rec">추천 · 내일 새우 패티가 추가돼 칸이 모자라요</span>' : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>
         ${owned ? '<span class="si-owned">보유</span>' : `<button class="arcade ${s.money >= it.price ? 'yellow' : 'grey'} small" data-act="buy:${it.id}">${won(it.price)}</button>`}</div>`;
     };
     return `<div class="shop-board"><div class="sb-head"><b>상점</b><span>자금 <b>${won(s.money)}</b></span></div>
@@ -597,7 +599,7 @@ export class App {
           </table>
         </div>
         <div class="rc-btns"><button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
-          <button class="arcade grey small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
+          <button class="arcade yellow small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
         ${this.idleLine()}</div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
