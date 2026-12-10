@@ -486,7 +486,7 @@ export class CounterView {
 
     // 손님 창: 맨 앞 손님 얼굴(기다림 표정)과 말풍선. 말풍선의 줄을 POS로 끌어 입력합니다.
     const cust = shared.line[0];
-    const patience = BALANCE.line.patience * (cust?.kind === 'rush' ? EVENTS.customers.rush.patienceMult : 1);
+    const patience = BALANCE.line.patience * (cust?.kind === 'rush' ? EVENTS.customers.rush.patienceMult : cust?.kind === 'kid' ? EVENTS.customers.kid.patienceMult : 1);
     const queue = shared.line
       .slice(1)
       .map((q, i) => `<span class="head small ${q.kind ? `k-${q.kind}` : ''}" style="--hair:${HAIR[q.id % HAIR.length]};--skin:${SKIN[q.id % SKIN.length]};--i:${i}"><i class="eyes"></i><i class="mouth"></i>${q.kind ? '<i class="acc"></i>' : ''}</span>`)
@@ -500,9 +500,10 @@ export class CounterView {
         .map((e, i) => `<div class="req ${inPos(e) ? 'in' : ''}" data-src="req:${i}">${esc(entryName(e))}</div>`)
         .join('');
       const k = cust.kind;
+      const kidArt = k === 'kid' ? `<span class="head kid-head" style="--hair:${HAIR[(cust.id + 3) % HAIR.length]};--skin:${SKIN[(cust.id + 1) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span><i class="balloon" style="--bc:${['#e5392b', '#3f8fe5', '#ffc21a', '#3fbf6a'][cust.id % 4]}"></i>` : '';
       const pals = k === 'group' ? [1, 2].map((n) => `<span class="head pal p${n}" style="--hair:${HAIR[(cust.id + n) % HAIR.length]};--skin:${SKIN[(cust.id + n * 2) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span>`).join('') : '';
-      const tag = k ? `<b class="cust-tag">${k === 'rush' ? '급해요! 팁 두 배' : k === 'critic' ? '맛 평론가 · 빠르고 정확하면 평점 UP' : '단체 손님 · 팁 1.5배'}</b>` : '';
-      front = `<div class="cust ${mood} ${k ? `k-${k}` : ''}">${pals}<span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i>${k ? '<i class="acc"></i><i class="acc2"></i>' : ''}</span><i class="body"></i>${tag}
+      const tag = k ? `<b class="cust-tag">${k === 'rush' ? '급해요! 팁 두 배' : k === 'critic' ? '맛 평론가 · 빠르고 정확하면 평점 UP' : k === 'kid' ? '어린이 손님 · 느긋해요, 팁은 조금' : '단체 손님 · 팁 1.5배'}</b>` : '';
+      front = `<div class="cust ${mood} ${k ? `k-${k}` : ''}">${pals}${kidArt}<span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i>${k ? '<i class="acc"></i><i class="acc2"></i>' : ''}</span><i class="body"></i>${tag}
         <div class="patience"><i style="width:${Math.max(0, 100 - (wait / patience) * 100)}%"></i></div></div>
         <div class="bubble"><div class="reqs">${bubble}</div><div class="req ch ${s.pos.length && s.posChannel === cust.channel ? 'in' : ''}" data-src="req:ch">${cust.channel === 'dine' ? '여기서 먹을게요' : '포장해 주세요'}</div></div>`;
     }
@@ -519,7 +520,10 @@ export class CounterView {
         say = stars >= 5 ? '훌륭하군요. 기사에 쓰겠어요' : stars >= 3 ? '음… 나쁘지 않네요' : '실망스럽군요';
         extra = `<div class="critic-card s${stars}"><small>평론가 노트</small><span>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>`;
       } else if (sv.kind === 'rush') say = good ? '딱 맞췄다! 고마워요!' : '늦었잖아요! 뛰어야 해!';
-      else if (sv.kind === 'group') {
+      else if (sv.kind === 'kid') {
+        say = good ? '와! 아이스크림이다!' : '으앙… 내 거 없어';
+        extra = `<span class="head kid-head leave" style="--hair:#3a2a1a;--skin:#f6d2b0"><i class="eyes"></i><i class="mouth"></i></span><i class="balloon leave" style="--bc:#e5392b"></i>`;
+      } else if (sv.kind === 'group') {
         say = good ? '와아! 잘 먹겠습니다!' : '하나 빠졌어요…';
         extra = [1, 2].map((n) => `<span class="head pal-leave p${n}" style="--hair:${HAIR[n % HAIR.length]};--skin:${SKIN[(n * 2) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span>`).join('');
       }

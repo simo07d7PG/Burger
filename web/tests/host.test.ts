@@ -176,6 +176,20 @@ describe('특별 손님과 이벤트', () => {
     expect(h.state.line[0].kind).toBeUndefined();
   });
 
+  it('어린이 손님은 작은 주문(버거 하나·감자 S·소프트콘)이고 더 오래 기다린다', () => {
+    const h = open(3);
+    h.state.nextCustomerAt = 1e9;
+    h.spawnArrival('dine', 'kid');
+    h.spawnArrival('dine');
+    const c = h.state.line[0];
+    expect(c.kind).toBe('kid');
+    expect(c.request.map((e) => e.menuId).slice(1)).toEqual(['fries:S', 'dessert:cone']);
+    expect(c.request[0].menuId.startsWith('burger:')).toBe(true);
+    for (let t = 0; t < BALANCE.line.patience + 1; t += 0.1) h.update(0.1);
+    expect(h.state.line.length).toBe(1);
+    expect(h.state.line[0].kind).toBe('kid');
+  });
+
   it('평론가 주문을 빠르고 정확하게 내면 평점이 더 오르고, 실패하면 더 내려간다', () => {
     const h = open();
     h.state.nextCustomerAt = 1e9;

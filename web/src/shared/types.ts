@@ -11,7 +11,7 @@ export interface OrderLine { kind: ItemKind; qty: number; unitPrice: number }
 /** mod: 버거 변형 주문. '-pickle' = 피클 빼기, '+cheese' = 치즈 추가 */
 export interface RequestEntry { menuId: string; set: 'none' | 'set' | 'large'; flavor?: string; mod?: string; qty: number }
 
-export interface Customer { id: number; channel: 'dine' | 'take'; request: RequestEntry[]; arrivedAt: number; /** 특별 손님 종류(없으면 보통) */ kind?: 'rush' | 'critic' | 'group' }
+export interface Customer { id: number; channel: 'dine' | 'take'; request: RequestEntry[]; arrivedAt: number; /** 특별 손님 종류(없으면 보통) */ kind?: 'rush' | 'critic' | 'group' | 'kid' }
 
 export interface OrderResult {
   revenue: number;
@@ -30,7 +30,7 @@ export interface Order {
   price: number;
   createdAt: number;
   state: 'open' | 'done' | 'failed';
-  kind?: 'rush' | 'critic' | 'group';
+  kind?: 'rush' | 'critic' | 'group' | 'kid';
   closedAt?: number;
   result?: OrderResult;
 }

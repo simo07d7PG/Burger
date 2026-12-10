@@ -137,6 +137,7 @@ export class Host {
     if (x < mix.rush) return 'rush';
     if (x < mix.rush + critic) return 'critic';
     if (x < mix.rush + critic + mix.group) return 'group';
+    if (x < mix.rush + critic + mix.group + (mix.kid ?? 0)) return 'kid';
     return undefined;
   }
 
@@ -228,7 +229,7 @@ export class Host {
     // 줄 인내심
     const patience = this.bal.line.patience;
     for (const c of [...s.line]) {
-      if (s.time - c.arrivedAt > patience * (c.kind === 'rush' ? EVENTS.customers.rush.patienceMult : 1)) {
+      if (s.time - c.arrivedAt > patience * (c.kind === 'rush' ? EVENTS.customers.rush.patienceMult : c.kind === 'kid' ? EVENTS.customers.kid.patienceMult : 1)) {
         s.line = s.line.filter((x) => x !== c);
         s.dayStats.customersLeft++;
         s.rating = clampRating(s.rating + this.bal.rating.leave, this.bal);
@@ -275,6 +276,15 @@ export class Host {
     }
     const kind = forceKind ?? this.pickKind();
     let request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo));
+    // 어린이 손님: 작은 버거 하나 + 감자튀김 S + 소프트콘
+    if (kind === 'kid') {
+      const small = ['burger:cheese', 'burger:chicken', 'burger:classic'].filter((id) => selling.has(id));
+      request = [
+        { menuId: small[this.rng((r) => Math.floor(r.next() * small.length))] ?? 'burger:classic', set: 'none', qty: 1 },
+        { menuId: 'fries:S', set: 'none', qty: 1 },
+        { menuId: 'dessert:cone', set: 'none', qty: 1 },
+      ];
+    }
     if (kind === 'group') {
       for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo))];
     }
@@ -352,7 +362,7 @@ export class Host {
         const result = judgeOrder(o, op.items, s.time, bal);
         // 특별 손님·이벤트 보정
         const C = EVENTS.customers;
-        result.tip = Math.round(result.tip * (eventDef(s.event)?.tipMult ?? 1) * (o.kind === 'rush' ? C.rush.tipMult : o.kind === 'group' ? C.group.tipMult : 1));
+        result.tip = Math.round(result.tip * (eventDef(s.event)?.tipMult ?? 1) * (o.kind === 'rush' ? C.rush.tipMult : o.kind === 'group' ? C.group.tipMult : o.kind === 'kid' ? C.kid.tipMult : 1));
         if (o.kind === 'critic') result.ratingDelta += result.zone === 'green' && result.errors.length === 0 ? C.critic.ratingGood : C.critic.ratingBad;
         o.state = 'done';
         o.closedAt = s.time;

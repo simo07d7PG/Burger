@@ -240,3 +240,13 @@
 .critic-card span { font-size: 20px; color: #f0a800; letter-spacing: 1px; }
 .critic-card.s1 span, .critic-card.s2 span { color: #c9b9a6; }
 @keyframes cardin { from { transform: rotate(-30deg) scale(.4); opacity: 0; } to { transform: rotate(-6deg); opacity: 1; } }
+
+/* 어린이 손님: 보호자(큰 머리) 옆에 작은 머리 + 풍선 */
+.cust .kid-head, .leaving .kid-head { position: absolute; left: 120px; top: 92px; width: 70px; height: 78px; z-index: 2; }
+.cust .balloon, .leaving .balloon { position: absolute; left: -46px; top: 0; width: 46px; height: 56px; border-radius: 50% 50% 48% 48%; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .6) 0 6px, transparent 8px), var(--bc); z-index: 1;
+  animation: balloon 2.2s ease-in-out infinite alternate; }
+.cust .balloon::after, .leaving .balloon::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 110px; background: rgba(43, 24, 16, .5); transform: rotate(-30deg); transform-origin: top; }
+@keyframes balloon { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-8px) rotate(5deg); } }
+.leaving.k-kid.happy { animation: cheer 1.6s ease-in forwards; }
+.leaving .balloon.leave { animation: balloonUp 1.6s ease-in forwards; }
+@keyframes balloonUp { to { transform: translateY(-140px) rotate(10deg); opacity: .2; } }
