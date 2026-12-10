@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { expandEntries, generateRequest, meanInterval, rateMultiplier, sameRequest, sellingMenus } from '../src/shared/orders';
+import { expandEntries, generateRequest, meanInterval, rateMultiplier, recipeWithMod, sameRequest, sellingMenus } from '../src/shared/orders';
+import { BALANCE, MENU } from '../src/data';
 import { Rng } from '../src/shared/rng';
 
 describe('주문 생성', () => {
@@ -77,13 +78,27 @@ describe('변형 주문', () => {
     let mods = 0;
     for (let i = 0; i < 200; i++) {
       const req = generateRequest('dine', sellingMenus(1, []), rng, undefined, 1);
-      for (const e of req) if (e.menuId.startsWith('burger:')) {
+      for (const e of req) if (e.menuId.startsWith('burger:') && e.mod) {
         expect(e.mod).toMatch(/^[+-]/);
         mods++;
       }
       const { lines } = expandEntries(req);
-      for (const l of lines) if (l.kind.startsWith('burger:')) expect(l.kind).toContain('|');
+      for (const e of req) if (e.mod) expect(lines.some((l) => l.kind === `${e.menuId}|${e.mod}`)).toBe(true);
     }
     expect(mods).toBeGreaterThan(0);
+  });
+
+  it('변형 주문이 다른 메뉴와 같아지지 않음', () => {
+    const selling = sellingMenus(3, MENU.burgers.map((b) => b.id));
+    const key = (r: string[]) => [...r].sort().join(',');
+    const menuKeys = new Set(MENU.burgers.map((b) => key(b.recipe)));
+    const rng = new Rng(5);
+    for (let i = 0; i < 400; i++) {
+      for (const e of generateRequest('deliv', selling, rng, BALANCE, 1)) {
+        if (!e.mod) continue;
+        const b = MENU.burgers.find((x) => x.id === e.menuId)!;
+        expect(menuKeys.has(key(recipeWithMod(b.recipe, e.mod)))).toBe(false);
+      }
+    }
   });
 });

@@ -86,6 +86,10 @@ export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng
       const toppings = [...new Set(b.recipe.slice(1, -1).filter((r) => !PATTIES.has(r)))];
       if (toppings.length && rng.chance(g.modRemoveShare)) mod = `-${rng.pick(toppings)}`;
       else mod = `+${rng.pick(g.modAdd)}`;
+      // 변형 결과가 다른 메뉴와 똑같아지면(치즈버거에서 치즈 빼기 = 클래식) 변형하지 않습니다.
+      const key = (r: string[]) => [...r].sort().join(',');
+      const k = key(recipeWithMod(b.recipe, mod));
+      if (MENU.burgers.some((x) => key(x.recipe) === k)) mod = undefined;
     }
     const isSet = rng.chance(deliv ? g.setChanceDeliv : g.setChance);
     if (isSet) {

@@ -21,6 +21,11 @@ abstract class Worker<S> {
   /** 이 시각까지는 손이 묶여 있음(음료 채우기 등) */
   protected busyUntil = 0;
   actions = 0;
+  /** 밸런스 진단: 하고 싶은 일을 못 한 이유별 횟수 */
+  stalls: Record<string, number> = {};
+  protected stall(why: string): void {
+    this.stalls[why] = (this.stalls[why] ?? 0) + 1;
+  }
   private lastPhase = '';
 
   constructor(protected host: Host, readonly role: Role, public skill: Skill) {}
@@ -112,7 +117,10 @@ export class BoardAI extends Worker<BoardState> {
       if (next === 'bun_top') return this.run({ type: 'crown', dx: 0 });
       if (PATTY_TYPES.includes(next)) {
         const r = this.op({ type: 'phu.take', pattyType: next });
-        if (!r.ok) continue;
+        if (!r.ok) {
+          this.stall('mid-no-patty');
+          continue;
+        }
         if (!this.run({ type: 'patty.add', pattyType: next, enteredAt: r.data as number, dx: 0 })) this.op({ type: 'phu.return', pattyType: next, enteredAt: r.data as number });
         return true;
       }
@@ -129,6 +137,9 @@ export class BoardAI extends Worker<BoardState> {
     }
     // ③ 부족한 버거 시작(패티가 있을 때)
     const empty = s.spots.findIndex((sp) => sp.length === 0);
+    const wanted = Object.values(computeShortage(this.openOrders(), this.host.state.pass, sharedBags(this.host.state), 'board')).reduce((a, b) => a + b, 0) - this.targets.filter(Boolean).length;
+    if (wanted > 0 && empty < 0) this.stall('spots-full');
+    if (wanted > 0 && empty >= 0 && s.rack === 0) this.stall('no-bun');
     if (empty >= 0 && s.rack > 0) {
       const short = computeShortage(this.openOrders(), this.host.state.pass, sharedBags(this.host.state), 'board');
       for (const k of this.targets) if (k && short[k]) short[k]--;
@@ -143,9 +154,10 @@ export class BoardAI extends Worker<BoardState> {
           return this.run({ type: 'bun.place' });
         }
       }
+      if (wanted > 0) this.stall('no-patty');
     }
     // ④ 토스터에 번
-    if (s.toaster.some((t) => t === null) && s.rack + s.toaster.filter((t) => t !== null).length < BALANCE.board.rackMax + 1 && s.bins.bun > 0) {
+    if (s.toaster.some((t) => t === null) && s.bins.bun > 0) {
       return this.run({ type: 'toaster.load' });
     }
     if (s.bins.bun <= 0) return this.run({ type: 'restock', bin: 'bun' });
@@ -189,6 +201,22 @@ export class FryAI extends Worker<FryState> {
       if (b) for (const r of recipeWithMod(b.recipe, kindMod(k))) if (PATTY_TYPES.includes(r)) need[r] = (need[r] ?? 0) + n;
     }
     return need;
+  }
+
+  /** 최근 60초 주문 속도 × 40초 = 앞으로 필요할 패티 예상(PLAN 6절은 55초, 시뮬레이션에서 40초가 폐기가 적음) */
+  private forecast(type: string): number {
+    const st = this.host.state;
+    let n = 0;
+    for (const o of Object.values(st.orders)) {
+      if (st.time - o.createdAt > 60) continue;
+      for (const l of o.lines) {
+        const b = burgerDef(l.kind);
+        if (b) n += recipeWithMod(b.recipe, kindMod(l.kind)).filter((r) => r === type).length * l.qty;
+      }
+    }
+    // 영업 첫 1분(과 준비 시간)에는 기록이 없으니 종류마다 2장을 미리 굽습니다.
+    if (st.phase === 'prep' || st.clock < 60) n = Math.max(n, 2 * (60 / 40));
+    return Math.round((n / 60) * 40);
   }
 
   private havePatty(type: string): number {
@@ -259,7 +287,8 @@ export class FryAI extends Worker<FryState> {
       if (![...selling].some((id) => burgerDef(id)?.recipe.includes(t))) continue;
       // 보관함 칸은 종류끼리 다툽니다. 칸이 있는 종류만 여유 1장을 둡니다.
       const hasSlot = st.phu.some((p) => p.type === t);
-      const target = Math.min((need[t] ?? 0) + (hasSlot || (need[t] ?? 0) > 0 ? 1 : 0), BALANCE.phu.capacity + 1);
+      const base = (need[t] ?? 0) + Math.max(hasSlot || (need[t] ?? 0) > 0 ? 1 : 0, this.forecast(t));
+      const target = Math.min(base, BALANCE.phu.capacity + 2);
       if (this.havePatty(t) < target && (s.freezer[t] ?? 0) > 0 && this.room(t) > 0) {
         for (let lane = 0; lane < s.lanes.length; lane++) if (this.run({ type: 'broiler.load', lane, patty: t })) return true;
       }
@@ -277,7 +306,7 @@ export class FryAI extends Worker<FryState> {
     for (const t of ['patty_chicken', 'patty_shrimp'] as FryItem[]) {
       if (![...selling].some((id) => burgerDef(id)?.recipe.includes(t))) continue;
       const hasSlot = st.phu.some((p) => p.type === t);
-      const target = Math.min((need[t] ?? 0) + (hasSlot ? 1 : 0), BALANCE.phu.capacity);
+      const target = Math.min((need[t] ?? 0) + Math.max(hasSlot ? 1 : 0, Math.min(2, this.forecast(t))), BALANCE.phu.capacity);
       const have = this.havePatty(t);
       const qty = Math.min(2, target - have);
       if (qty > 0 && this.room(t) >= qty) return { item: t, qty };

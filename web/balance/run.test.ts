@@ -45,6 +45,7 @@ function runDay(seed: number) {
     actB: team.workers.board.actions,
     actF: team.workers.fry.actions,
     actC: team.workers.counter.actions,
+    stallB: JSON.stringify(team.workers.board.stalls),
   };
 }
 

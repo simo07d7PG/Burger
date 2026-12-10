@@ -71,6 +71,7 @@ describe('호스트', () => {
     expect(h.state.phu[1].patties.length).toBe(1);
     run(h, 10);
     h.apply('fry', { type: 'phu.put', pattyType: 'patty_big', count: 4 });
+    while (h.state.phu.some((p) => p.type === null)) h.apply('fry', { type: 'phu.put', pattyType: 'patty_shrimp', count: 4 });
     // 칸이 다 차면 더 못 넣음
     expect(h.apply('fry', { type: 'phu.put', pattyType: 'patty_chicken', count: 1 }).ok).toBe(false);
     const first = h.apply('p1', { type: 'phu.take', pattyType: 'patty_beef' });
