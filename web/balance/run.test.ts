@@ -14,12 +14,27 @@ const DAY = Number(env.DAY ?? 1);
 const SKILL = (env.SKILL ?? 'pro') as Skill;
 /** 산 장비(쉼표 구분, 예: UP=phuSlot,fryerBasket,broilerLane) */
 const UP = (env.UP ?? '').split(',').filter(Boolean);
+/** 느린 사람 흉내: HUMAN=board|fry|counter 자리만 HUMAN_SEC 간격(기본 2초). PLAY=solo면 세 자리를 한 사람이 번갈아(간격×3) */
+const HUMAN = env.HUMAN as Role | undefined;
+const HUMAN_SEC = Number(env.HUMAN_SEC ?? 2);
+const MODE = (env.PLAY ?? 'ai') as 'ai' | 'solo';
 
 function runDay(seed: number) {
-  const h = new Host({ seed, mode: 'ai' });
+  const h = new Host({ seed, mode: MODE });
   h.addPlayer('ai', 'AI', 'board');
   const team = new AiTeam(h, SKILL);
   for (const r of ['board', 'fry', 'counter'] as Role[]) team.enabled[r] = true;
+  if (HUMAN) team.workers[HUMAN].intervalOverride = HUMAN_SEC;
+  // 솔로: 한 사람이 HUMAN_SEC마다 한 동작. 할 일이 있는 자리를 돌아가며 찾습니다.
+  const ROLES = ['counter', 'board', 'fry'] as Role[];
+  if (MODE === 'solo') for (const r of ROLES) team.workers[r].intervalOverride = 0.001;
+  if (MODE === 'solo') {
+    // 솔로 화면이 자동으로 해 주는 일(fryView·boardView의 solo 처리)은 손이 들지 않습니다.
+    team.workers.board.soloFree = new Set(['toaster.load']);
+    team.workers.fry.soloFree = new Set(['basket.shake', 'pan.move', 'salt', 'basket.add']) // 붓기는 누른 채 한 번(드롭이 손 한 번);
+  }
+  let hand = 0;
+  let turn = 0;
   h.state.money = 1e9;
   for (const u of UP) h.state.owned.upgrades[u] = (h.state.owned.upgrades[u] ?? 0) + 1;
   h.startDay(DAY);
@@ -28,7 +43,23 @@ function runDay(seed: number) {
   let guard = 0;
   while (h.state.phase !== 'settlement' && h.state.phase !== 'gameover' && h.state.phase !== 'clear' && guard++ < 20000) {
     h.update(dt);
-    team.tick(dt);
+    if (MODE !== 'solo') team.tick(dt);
+    else if ((hand += dt) >= HUMAN_SEC) {
+      hand = 0;
+      for (let k = 0; k < 3; k++) {
+        const w = team.workers[ROLES[(turn + k) % 3]];
+        let before = w.actions;
+        w.tick(HUMAN_SEC);
+        for (let g = 0; g < 6 && w.actions > before && w.lastFree; g++) {
+          before = w.actions;
+          w.tick(HUMAN_SEC);
+        }
+        if (w.actions > before && !w.lastFree) {
+          turn = (turn + k + 1) % 3;
+          break;
+        }
+      }
+    }
   }
   const r = h.state.lastSettlement!;
   const st = r.stats;
@@ -52,7 +83,7 @@ function runDay(seed: number) {
   };
 }
 
-it(`balance: day ${DAY}, ${RUNS} runs, ${SKILL}, up ${UP.join('+') || '-'}`, () => {
+it(`balance: day ${DAY}, ${RUNS} runs, ${SKILL}, ${MODE}, human ${HUMAN ?? '-'}@${HUMAN_SEC}s, up ${UP.join('+') || '-'}`, () => {
   const rows = Array.from({ length: RUNS }, (_, i) => runDay(1000 + i));
   console.table(rows);
   const avg = (k: keyof (typeof rows)[number]) => Math.round(rows.reduce((a, r) => a + (r[k] as number), 0) / rows.length);

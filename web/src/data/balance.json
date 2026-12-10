@@ -11,11 +11,12 @@
     { "until": 765, "interval": 19 },
     { "until": 900, "interval": 30 }
   ],
-  "multipliers": { "ratingBase": 0.7, "ratingPer": 0.1, "menuPer": 0.04, "modeSolo": 0.45 },
+  "multipliers": { "ratingBase": 0.7, "ratingPer": 0.1, "menuPer": 0.04, "modeSolo": 0.45, "modeSoloFixed": 0.3 },
   "orderGen": {
     "burgerCount": {
       "walk": [ [1, 40], [2, 35], [3, 20], [4, 5] ],
-      "deliv": [ [2, 40], [3, 35], [4, 25] ]
+      "deliv": [ [2, 40], [3, 35], [4, 25] ],
+      "solo": [ [1, 60], [2, 35], [3, 5] ]
     },
     "setChance": 0.6, "setChanceDeliv": 0.7, "largeShare": 0.15,
     "loneDrinkChance": 0.3, "modRemoveShare": 0.6, "modAdd": ["cheese", "bacon", "pickle", "onion"], "sideChance": 0.35, "dessertChance": 0.2

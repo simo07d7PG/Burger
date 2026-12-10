@@ -155,7 +155,7 @@ export class Host {
 
   private finishDay(): void {
     const s = this.state;
-    const fixed = fixedCost(s.day, this.solo, this.bal.multipliers.modeSolo);
+    const fixed = fixedCost(s.day, this.solo, this.bal.multipliers.modeSoloFixed);
     const result = settle(s.day, s.money, s.rating, s.dayStats, fixed);
     s.lastSettlement = result;
     s.money = result.moneyAfter;
@@ -266,7 +266,7 @@ export class Host {
     const selling = sellingMenus(s.day, s.owned.menus);
     if (channel === 'deliv') {
       if (s.deliveryPaused) return;
-      const entries = this.rng((r) => generateRequest('deliv', selling, r, this.bal, dayDef(s.day).modChance));
+      const entries = this.rng((r) => generateRequest('deliv', selling, r, this.bal, dayDef(s.day).modChance, this.solo));
       const order = this.createOrder('deliv', entries);
       const d = this.bal.delivery;
       const wait = this.rng((r) => r.range(d.driverMin, d.driverMax));
@@ -274,9 +274,9 @@ export class Host {
       return;
     }
     const kind = forceKind ?? this.pickKind();
-    let request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance));
+    let request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo));
     if (kind === 'group') {
-      for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance))];
+      for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo))];
     }
     // 키오스크: 매장·포장 손님의 절반은 직접 주문해 줄을 서지 않습니다.
     if (s.owned.upgrades.kiosk && this.rng((r) => r.next()) < 0.5) {

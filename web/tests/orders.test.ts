@@ -30,6 +30,16 @@ describe('주문 생성', () => {
     expect(meanInterval(100, { day: 3, rating: 3, boughtMenus: 0, solo: false })).toBeCloseTo(19);
   });
 
+  it('솔로는 배달이어도 버거 3개 이하', () => {
+    const sell = sellingMenus(3, []);
+    const rng = new Rng(7);
+    for (let i = 0; i < 200; i++) {
+      const req = generateRequest('deliv', sell, rng, BALANCE, 0, true);
+      const burgers = req.filter((e) => e.menuId.startsWith('burger:')).reduce((a, e) => a + e.qty, 0);
+      expect(burgers).toBeLessThanOrEqual(3);
+    }
+  });
+
   it('같은 시드면 같은 결과', () => {
     const sell = sellingMenus(2, []);
     const a = generateRequest('dine', sell, new Rng(42));

@@ -27,6 +27,15 @@ abstract class Worker<S> {
     this.stalls[why] = (this.stalls[why] ?? 0) + 1;
   }
   private lastPhase = '';
+  /** 밸런스 진단용: 동작 간격(초)을 직접 지정(느린 사람 흉내) */
+  intervalOverride = 0;
+  /** 밸런스 진단용: 솔로 화면이 자동으로 해 주는 동작(사람 손이 들지 않음) */
+  soloFree = new Set<string>();
+  /** 마지막 동작이 soloFree였는지 */
+  lastFree = false;
+  protected mark(type: string): void {
+    this.lastFree = this.soloFree.has(type);
+  }
 
   constructor(protected host: Host, readonly role: Role, public skill: Skill) {}
 
@@ -58,7 +67,7 @@ abstract class Worker<S> {
     }
     if (s.phase !== 'open' && s.phase !== 'closing' && s.phase !== 'prep') return;
     this.timer += dt;
-    if (this.timer < SKILL_INTERVAL[this.skill] || s.time < this.busyUntil) return;
+    if (this.timer < (this.intervalOverride || SKILL_INTERVAL[this.skill]) || s.time < this.busyUntil) return;
     this.timer = 0;
     if (this.act()) this.actions++;
   }
@@ -109,6 +118,7 @@ export class BoardAI extends Worker<BoardState> {
   }
 
   private run(cmd: BoardCommand): boolean {
+    this.mark(cmd.type);
     const s = this.host.state;
     const selling = sellingMenus(s.day, s.owned.menus);
     const r = boardCommand(this.state, cmd, { now: s.time, selling: MENU.burgers.filter((b) => selling.has(b.id)) });
@@ -219,6 +229,7 @@ export class FryAI extends Worker<FryState> {
   }
 
   private run(cmd: FryCommand): boolean {
+    this.mark(cmd.type);
     const r = fryCommand(this.state, cmd, this.host.state.time);
     if (!r.ok) return false;
     this.state = r.state;
@@ -375,6 +386,7 @@ export class CounterAI extends Worker<CounterState> {
   }
 
   private run(cmd: CounterCommand): boolean {
+    this.mark(cmd.type);
     const r = counterCommand(this.state, cmd, this.host.state.time);
     if (!r.ok) return false;
     this.state = r.state;

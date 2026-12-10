@@ -74,10 +74,12 @@ export function pickChannel(day: number, rng: Rng, ev?: DayEvent): Channel {
 }
 
 /** 3.2절 순서대로 주문 내용(손님 요청 단위)을 만듭니다. */
-export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng, bal: Balance = BALANCE, modChance = 0): RequestEntry[] {
+export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng, bal: Balance = BALANCE, modChance = 0, solo = false): RequestEntry[] {
   const g = bal.orderGen;
   const deliv = channel === 'deliv';
-  const count = rng.weighted((deliv ? g.burgerCount.deliv : g.burgerCount.walk) as [number, number][]);
+  // 솔로는 혼자 세 자리를 오가므로 버거 수가 적은 분포를 씁니다.
+  const dist = solo ? g.burgerCount.solo : deliv ? g.burgerCount.deliv : g.burgerCount.walk;
+  const count = rng.weighted(dist as [number, number][]);
   const burgers = MENU.burgers.filter((b) => selling.has(b.id));
   const raw: RequestEntry[] = [];
   for (let i = 0; i < count; i++) {
