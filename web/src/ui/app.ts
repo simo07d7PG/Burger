@@ -13,6 +13,7 @@ import { shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { DAYS, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
+import { boardHint, counterHint, fryHint } from './coach';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { renderChalk, renderClock, renderRadio } from './hud';
@@ -140,6 +141,17 @@ export class App {
     this.els.counterRoot = el('div', 'station-root hidden', this.els.scene);
     this.els.radio = el('div', 'radio', this.els.scene);
     this.els.overlay = el('div', 'overlay', stage);
+    this.els.coach = el('div', 'coach hidden', stage);
+    this.els.coachBtn = el('button', 'coach-toggle', stage);
+    this.els.coachBtn.addEventListener('click', () => {
+      this.coachOn = !this.coachOn;
+      try {
+        localStorage.setItem('bt.coach', this.coachOn ? '1' : '0');
+      } catch {
+        /* 저장 못 해도 괜찮음 */
+      }
+    });
+    this.stageEl = stage;
     const kit = new Kit(stage);
     stage.addEventListener('pointerdown', () => this.touch(), true);
     this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
@@ -473,12 +485,49 @@ export class App {
     if (this.view === 'fry' || this.solo) this.fry.render(s);
     if (this.view === 'counter' || this.solo) this.counter.render(s);
     this.renderOverlay(s);
+    this.renderCoach(s);
     this.debug.render();
   }
 
   private onlineBots(s: SharedState): Record<Role, boolean> {
     const has = (r: Role) => s.players.some((p) => p.role === r && !p.bot);
     return { board: !has('board'), fry: !has('fry'), counter: !has('counter') };
+  }
+
+  private stageEl!: HTMLElement;
+  /** 첫 플레이 안내(손가락). 1일 차엔 기본 켜짐, 끄면 기억합니다. */
+  private coachOn = (() => {
+    try {
+      return localStorage.getItem('bt.coach') !== '0';
+    } catch {
+      return true;
+    }
+  })();
+
+  private renderCoach(s: SharedState): void {
+    const live = s.phase === 'prep' || s.phase === 'open' || s.phase === 'closing';
+    const allowed = live && s.day === 1;
+    this.els.coachBtn.classList.toggle('hidden', !allowed);
+    this.els.coachBtn.textContent = this.coachOn ? '안내 끄기' : '안내 켜기';
+    let hint = null;
+    if (allowed && this.coachOn) {
+      hint = this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
+    }
+    const root = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;
+    const target = hint ? root.querySelector<HTMLElement>(hint.sel) : null;
+    if (!hint || !target) {
+      this.els.coach.classList.add('hidden');
+      return;
+    }
+    const st = this.stageEl.getBoundingClientRect();
+    const scale = st.width / 1280;
+    const r = target.getBoundingClientRect();
+    const x = (r.left + r.width / 2 - st.left) / scale;
+    const y = (r.top - st.top) / scale;
+    this.els.coach.classList.remove('hidden');
+    this.els.coach.style.left = `${Math.min(1180, Math.max(100, x))}px`;
+    this.els.coach.style.top = `${Math.max(70, y)}px`;
+    setHtml(this.els.coach, `<div class="coach-text">${esc(hint.text)}</div><div class="coach-arrow"></div>`);
   }
 
   private shopMsg = '';
