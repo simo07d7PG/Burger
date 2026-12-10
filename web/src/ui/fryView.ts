@@ -108,7 +108,7 @@ export class FryView {
     return p === 'prep' || p === 'open' || p === 'closing';
   }
 
-  private say(text: string): void {
+  say(text: string): void {
     this.msg = { text, until: performance.now() + 1500 };
   }
 
@@ -537,7 +537,8 @@ export class FryView {
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
           return `<div class="drawer ${stg}"><div class="pile">${patties}</div><div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
-            ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}</div>`;
+            ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
+            ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : ''}</div>`;
         })
         .join('')}</div>`,
     );

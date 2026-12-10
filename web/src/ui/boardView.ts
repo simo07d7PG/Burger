@@ -142,7 +142,7 @@ export class BoardView {
     return p === 'prep' || p === 'open' || p === 'closing';
   }
 
-  private say(text: string): void {
+  say(text: string): void {
     this.msg = { text, until: performance.now() + 1500 };
   }
 
@@ -664,6 +664,7 @@ export class BoardView {
             <div class="pile">${patties}</div>
             <div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
+            ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : ''}
             ${stage === 'old' ? '<div class="smoke"></div>' : ''}
           </div>`;
         })

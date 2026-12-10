@@ -217,3 +217,18 @@ describe('특별 손님과 이벤트', () => {
     expect(h.state.dayStats.ingredientCost).toBeCloseTo(250 * 10 * 0.8);
   });
 });
+
+describe('패티 보관 시간', () => {
+  it('보관 시간이 지나면 버리고 phu.expired 이벤트를 보내요', () => {
+    const h = new Host({ seed: 1 });
+    h.addPlayer('p1', '나', 'board');
+    h.startDay(1);
+    h.apply('p1', { type: 'ready', on: true });
+    const ev: string[] = [];
+    h.on((e) => ev.push(e.type));
+    h.state.phu[0] = { type: 'patty_beef', patties: [{ enteredAt: h.state.time }] } as never;
+    run(h, BALANCE.phu.holdSeconds + 1);
+    expect(h.state.phu[0].patties.length).toBe(0);
+    expect(ev).toContain('phu.expired');
+  });
+});

@@ -12,7 +12,8 @@ export type HostEvent =
   | { type: 'order.failed'; orderId: number }
   | { type: 'customer.left'; customerId: number }
   | { type: 'driver.arrived'; driverId: number }
-  | { type: 'ping'; from: string; kind: string };
+  | { type: 'ping'; from: string; kind: string }
+  | { type: 'phu.expired'; pattyType: string; n: number };
 
 export interface CampaignSave { v: 1; day: number; money: number; rating: number; owned: SharedState['owned']; endless: boolean; lastSettlement: NonNullable<SharedState['lastSettlement']> }
 
@@ -238,6 +239,7 @@ export class Host {
         slot.patties = slot.patties.filter((p) => s.time - p.enteredAt <= hold);
         if (slot.patties.length < before) {
           s.dayStats.wasted += before - slot.patties.length;
+          this.emit({ type: 'phu.expired', pattyType: slot.type ?? '', n: before - slot.patties.length });
           if (slot.patties.length === 0) slot.type = null;
         }
       }
