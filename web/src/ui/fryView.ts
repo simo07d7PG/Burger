@@ -177,7 +177,7 @@ export class FryView {
     if (kind === 'frz') return `<div class="g-frz">${itemArt(arg, 'frozen')}</div>`;
     if (kind === 'pan') return `<div class="g-pan">${chip(arg, 'l')}${chip(arg, 'l')}</div>`;
     if (kind === 'side') return `<div class="g-side"><span class="sbox">${itemArt(arg)}</span></div>`;
-    if (kind === 'salt') return '<div class="shaker"><i></i></div>';
+    if (kind === 'salt') return '<div class="shaker"><i></i></div><em class="salt-meter"><i></i></em>';
     if (kind === 'carton') return `<div class="carton c-${arg}"><div class="carton-fill" style="--f:0"></div><b>${arg}</b></div>`;
     if (kind === 'basket') {
       const b = this.state.baskets[Number(arg)];
@@ -225,6 +225,15 @@ export class FryView {
           return;
         }
         if (!overBin) c.wiggle = new Wiggle('y', 16);
+        else {
+          // 흔든 만큼 소금 게이지가 차고 소금이 떨어집니다.
+          const meter = this.kit.ghost.querySelector<HTMLElement>('.salt-meter i');
+          if (meter && meter.dataset.f !== String(flips)) {
+            meter.dataset.f = String(flips);
+            meter.style.width = `${(flips / SHAKES) * 100}%`;
+            if (flips > 0) this.kit.land(ev.clientX, ev.clientY + 30, '#ffffff', 5);
+          }
+        }
       }
     }
     // 냉동고 재료를 바스켓 위에 대고 있으면 계속 부어집니다.

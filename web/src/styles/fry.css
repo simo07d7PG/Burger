@@ -152,3 +152,5 @@
 .fry .chute-label { font-size: 11px; }
 .broiler.lanes-3 .lane { height: 40px; margin-bottom: 4px; }
 .broiler.lanes-3 .bp-belt .chip { scale: .8 .55; }
+.salt-meter { position: absolute; left: 30px; top: -20px; width: 60px; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); translate: none !important; }
+.salt-meter i { display: block; width: 0; height: 100%; border-radius: 4px; background: #fff; transition: width .1s; }

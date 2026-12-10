@@ -177,3 +177,22 @@
 .obj-packs .pack:nth-child(3) ~ .pack, .obj-packs:has(.pack:nth-child(3)) .pack .container { width: 76px; }
 .obj-packs:has(.pack:nth-child(3)) .tray-red, .obj-packs:has(.pack:nth-child(3)) .bag-paper { width: 72px; }
 .obj-packs:has(.pack:nth-child(3)) .pack-order { font-size: 10px; }
+/* 손님 창 배경과 손님 반응 */
+.backdrop { position: absolute; inset: 0; }
+.door { position: absolute; right: 70px; top: 18px; width: 110px; height: 150px; border: 8px solid #8f99a1; border-bottom: none; background: linear-gradient(90deg, rgba(255, 255, 255, .5), rgba(191, 227, 245, .6)); }
+.door::after { content: 'OPEN'; position: absolute; left: 50%; top: 20px; translate: -50% 0; background: #e5392b; color: #fff; font-family: var(--display); font-size: 12px; padding: 1px 6px; border-radius: 4px; }
+.menu-board { position: absolute; left: 230px; top: 14px; width: 190px; height: 64px; border-radius: 8px; background: #2b1810; color: var(--mustard); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 4px 0 rgba(0, 0, 0, .2); }
+.menu-board b { font-family: var(--display); font-weight: 400; letter-spacing: 3px; font-size: 16px; }
+.menu-board span { font-size: 12px; color: var(--cream); }
+.nobody { top: 120px; }
+.leaving { position: absolute; left: 40px; top: 70px; z-index: 3; animation: leave 1.6s ease-in forwards; display: flex; align-items: flex-start; gap: 8px; }
+.leaving b { background: #fff; border-radius: 14px; padding: 6px 12px; font-size: 16px; color: var(--brown); box-shadow: 0 4px 0 rgba(0, 0, 0, .12); }
+.leaving.angry b { color: var(--ketchup); }
+.leaving.angry .head .mouth { border-bottom: none; border-top: 3px solid #8a3b2a; border-radius: 50% 50% 0 0; }
+.leaving.happy .head .mouth { height: 16%; background: #8a3b2a; border-radius: 0 0 50% 50%; border: none; }
+.mini-held { position: absolute !important; left: 20px; top: 110px; width: 80px !important; min-height: 30px !important; }
+@keyframes leave { 0%, 45% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(-260px); opacity: 0; } }
+.front { position: absolute; inset: 0; }
+.front.arriving .cust, .front.arriving .bubble { animation: arrive 1.6s ease-out; }
+@keyframes arrive { 0%, 55% { transform: translateX(240px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.leaving b { position: absolute; left: 110px; top: -40px; white-space: nowrap; }

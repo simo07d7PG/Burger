@@ -53,6 +53,8 @@ export class CounterView {
   private msg: { text: string; until: number } | null = null;
   private lastFrame = performance.now();
   private combo = 0;
+  /** 방금 건넨 주문: 손님 반응 연출 */
+  private served: { at: number; ok: boolean; channel: string } | null = null;
   active = false;
   /** 솔로 간소: 포장 도움 표시 켬(접수는 호스트가 자동) */
   solo = false;
@@ -189,6 +191,7 @@ export class CounterView {
     const o = this.t.state().orders[p.orderId];
     const res = o?.result;
     if (!res) return;
+    if (o.channel !== 'deliv') this.served = { at: performance.now(), ok: res.errors.length === 0, channel: o.channel };
     if (res.errors.length) {
       this.combo = 0;
       this.kit.shake();
@@ -463,7 +466,19 @@ export class CounterView {
         <div class="patience"><i style="width:${Math.max(0, 100 - (wait / patience) * 100)}%"></i></div></div>
         <div class="bubble"><div class="reqs">${bubble}</div><div class="req ch ${s.pos.length && s.posChannel === cust.channel ? 'in' : ''}" data-src="req:ch">${cust.channel === 'dine' ? '여기서 먹을게요' : '포장해 주세요'}</div></div>`;
     }
-    setHtml(this.els.window, `<div class="front-window" data-drop="handoff"><div class="queue">${queue}</div>${front}<div class="hand-zone">여기로 건네요</div></div>`);
+    // 방금 받은 손님이 쟁반·봉투를 들고 떠나는 모습
+    let leaving = '';
+    if (this.served && performance.now() - this.served.at < 1600) {
+      const sv = this.served;
+      leaving = `<div class="leaving ${sv.ok ? 'happy' : 'angry'}"><span class="head big" style="--hair:#6b3a1e;--skin:#f6d2b0"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i></span>
+        <span class="${sv.channel === 'dine' ? 'tray-red' : 'bag-paper'} mini-held"></span><b>${sv.ok ? '고마워요!' : '이거 빠졌잖아요!'}</b></div>`;
+    }
+    const ready = Object.values(shared.orders).filter((o) => o.state === 'open').length;
+    setHtml(
+      this.els.window,
+      `<div class="front-window" data-drop="handoff"><div class="backdrop"><div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
+        <div class="queue">${queue}</div><div class="front ${leaving ? 'arriving' : ''}">${front}</div>${leaving}<div class="hand-zone">여기로 건네요</div></div>`,
+    );
 
     // POS
     const err = now < s.posErrorUntil;
