@@ -1,4 +1,4 @@
-import { BALANCE } from '../data';
+import { BALANCE, DAYS } from '../data';
 import type { LocalTransport } from '../net/local';
 import type { Role } from '../shared/types';
 import { delegate, el, setHtml } from './dom';
@@ -79,7 +79,7 @@ export class DebugPanel {
        <div class="row">주문 ${btn('spawn:dine', '+매장')}${btn('spawn:take', '+포장')}${btn('spawn:deliv', '+배달')}</div>
        <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}</div>
        <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
-       <div class="row">날짜 ${[1, 2, 3].map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
+       <div class="row">날짜 ${DAYS.map((x) => x.day).map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
        <div class="row">화면 ${roles.map((r) => btn(`view:${r}`, ROLE_NAME[r], this.api.view() === r)).join('')}</div>
        <div class="row">AI ${roles.map((r) => btn(`stub:${r}`, `${ROLE_NAME[r]} ${t.bots.enabled[r] ? 'ON' : 'OFF'}`, t.bots.enabled[r])).join('')}</div>
        <div class="row">실력 ${btn('skill:rookie', '신입', t.bots.workers.board.skill === 'rookie')}${btn('skill:pro', '숙련', t.bots.workers.board.skill === 'pro')}</div>

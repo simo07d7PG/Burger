@@ -10,7 +10,7 @@ import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { shopItem, shopItems, type ShopItem } from '../shared/economy';
-import { eventDef } from '../data';
+import { DAYS, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
 import { computeShortage, sharedBags } from '../shared/coverage';
@@ -572,7 +572,7 @@ export class App {
       const st = r.stats;
       const total = st.ordersDone;
       const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
-      const title = s.phase === 'gameover' ? '게임 오버 — 자금이 바닥났어요' : s.phase === 'clear' ? '3일 캠페인 통과!' : `${r.day}일 차 정산`;
+      const title = s.phase === 'gameover' ? '게임 오버 — 자금이 바닥났어요' : s.phase === 'clear' ? `${DAYS.length}일 캠페인 통과!` : `${r.day}일 차 정산`;
       const btn = s.phase === 'settlement' ? `${r.day + 1}일 차 시작` : '1일 차부터 다시';
       html = `<div class="card settle receipt">
         <div class="rc-shop">BURGER TOWN</div>
@@ -602,7 +602,8 @@ export class App {
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
       const ev = eventDef(s.event);
-      html = `<div class="banner">${ev ? `<span class="ev-tag">오늘: ${esc(ev.name)}</span> ${esc(ev.desc)} · ` : ''}오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · ${ev ? '' : '토스터에 번을 미리 구워 두세요 '}<button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
+      const dt = DAYS.find((d) => d.day === s.day)?.title;
+      html = `<div class="banner">${dt ? `<b>${s.day}일 차</b> ${esc(dt)} · ` : ''}${ev ? `<span class="ev-tag">오늘: ${esc(ev.name)}</span> ${esc(ev.desc)} · ` : ''}오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초${ev ? '' : ' · 토스터에 번을 미리 구워 두세요'} <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
     } else if (online && this.t.online?.status === 'closed' && this.roomCode) {
       html = `<div class="banner small-banner">연결이 끊겼어요 · 다시 연결하는 중… (그동안 AI가 대신 일해요)</div>`;
     } else if (s.phase === 'closing') {

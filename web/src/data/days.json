@@ -39,5 +39,33 @@
     "autoUnlock": [],
     "packingAssist": false,
     "modChance": 0.4
+  },
+  {
+    "day": 4,
+    "rateMult": 1.05,
+    "fixedCost": 360000,
+    "channels": {
+      "dine": 0.4,
+      "take": 0.3,
+      "deliv": 0.3
+    },
+    "autoUnlock": [],
+    "packingAssist": false,
+    "modChance": 0.4,
+    "title": "주말 — 배달과 단체가 늘어요"
+  },
+  {
+    "day": 5,
+    "rateMult": 1.1,
+    "fixedCost": 380000,
+    "channels": {
+      "dine": 0.45,
+      "take": 0.3,
+      "deliv": 0.25
+    },
+    "autoUnlock": [],
+    "packingAssist": false,
+    "modChance": 0.45,
+    "title": "마지막 날 — 손님이 가장 많아요"
   }
 ]

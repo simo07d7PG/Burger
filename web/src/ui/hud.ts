@@ -4,7 +4,7 @@ import { esc, setHtml } from './dom';
 import { gameClock, ROLE_NAME } from './format';
 
 const PHASE_NAME: Record<SharedState['phase'], string> = {
-  lobby: '준비', prep: '오픈 준비', open: '영업 중', closing: '마감 중', settlement: '정산', shop: '상점', gameover: '게임 오버', clear: '완료',
+  lobby: '준비', prep: '준비', open: '영업 중', closing: '마감 중', settlement: '정산', shop: '상점', gameover: '게임 오버', clear: '완료',
 };
 
 /** 벽에 걸린 칠판: 날짜, 금고, 오늘 번 돈, 별점 */

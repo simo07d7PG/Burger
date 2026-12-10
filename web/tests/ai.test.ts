@@ -60,3 +60,11 @@ describe('솔로 간소 모드', () => {
     expect(Object.values(h.state.orders).length).toBeGreaterThan(0);
   });
 });
+
+describe('5일 캠페인', () => {
+  it('3일 차 뒤에는 정산(다음 날), 5일 차 뒤에는 캠페인 통과', () => {
+    expect(runDay(3, 21).state.phase).toBe('settlement');
+    const h = runDay(5, 22);
+    expect(['clear', 'gameover']).toContain(h.state.phase);
+  });
+});

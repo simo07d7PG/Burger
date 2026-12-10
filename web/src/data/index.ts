@@ -24,6 +24,8 @@ export interface DayDef {
   autoUnlock: string[]; packingAssist: boolean;
   /** 버거 하나가 변형 주문(빼기·추가)이 될 확률 */
   modChance: number;
+  /** 그날 안내 문구 */
+  title?: string;
 }
 export type Balance = typeof balanceRaw;
 

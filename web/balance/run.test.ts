@@ -12,6 +12,8 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 const RUNS = Number(env.RUNS ?? 5);
 const DAY = Number(env.DAY ?? 1);
 const SKILL = (env.SKILL ?? 'pro') as Skill;
+/** 산 장비(쉼표 구분, 예: UP=phuSlot,fryerBasket,broilerLane) */
+const UP = (env.UP ?? '').split(',').filter(Boolean);
 
 function runDay(seed: number) {
   const h = new Host({ seed, mode: 'ai' });
@@ -19,6 +21,7 @@ function runDay(seed: number) {
   const team = new AiTeam(h, SKILL);
   for (const r of ['board', 'fry', 'counter'] as Role[]) team.enabled[r] = true;
   h.state.money = 1e9;
+  for (const u of UP) h.state.owned.upgrades[u] = (h.state.owned.upgrades[u] ?? 0) + 1;
   h.startDay(DAY);
   h.apply('ai', { type: 'ready', on: true });
   const dt = BALANCE.tickMs / 1000;
@@ -49,7 +52,7 @@ function runDay(seed: number) {
   };
 }
 
-it(`balance: day ${DAY}, ${RUNS} runs, ${SKILL}`, () => {
+it(`balance: day ${DAY}, ${RUNS} runs, ${SKILL}, up ${UP.join('+') || '-'}`, () => {
   const rows = Array.from({ length: RUNS }, (_, i) => runDay(1000 + i));
   console.table(rows);
   const avg = (k: keyof (typeof rows)[number]) => Math.round(rows.reduce((a, r) => a + (r[k] as number), 0) / rows.length);
