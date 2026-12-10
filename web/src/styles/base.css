@@ -179,3 +179,8 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 .start-row { display: flex; gap: 14px; align-items: center; }
 .arcade.continue { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .arcade.continue small { font-size: 12px; opacity: .8; }
+.pause-card { text-align: center; padding: 28px 44px; background: #fff6e4; color: #3a2414; border: 4px solid #3a2414; border-radius: 18px; box-shadow: 0 10px 0 rgba(0,0,0,.35); }
+.pause-card .pause-clock { font-size: 54px; line-height: 1; animation: pausePulse 1.6s ease-in-out infinite; }
+.pause-card h1 { margin: 8px 0 6px; }
+.pause-card .sub { opacity: .8; margin-bottom: 16px; }
+@keyframes pausePulse { 50% { transform: scale(.9); opacity: .6; } }

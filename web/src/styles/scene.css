@@ -178,3 +178,6 @@
 .chatter.r-board small { color: #b0521c; }
 .chatter.r-fry small { color: #a07a00; }
 .chatter.r-counter small { color: var(--ketchup); }
+.wall-clock { cursor: pointer; z-index: 3; }
+.wall-clock:hover { filter: brightness(1.12); }
+.stage.menu .coach, .stage.menu .chatter, .stage.menu .rush-banner { display: none; }

@@ -100,8 +100,9 @@ const HOWTO: Record<Role, string[]> = {
 };
 
 /** 타이틀 화면 '새로 생긴 것' 카드. 내용을 바꾸면 NEWS_VER도 올려 다시 펼쳐지게 합니다. */
-const NEWS_VER = '2026-12-11d';
+const NEWS_VER = '2026-12-11e';
 const NEWS: [string, string][] = [
+  ['잠깐 쉬기', '벽시계를 누르거나 다른 탭으로 가면 게임이 멈춰요 (혼자·AI 모드)'],
   ['특별 손님·날씨 이벤트', '2일 차부터 급한 손님·평론가·단체 손님과 비·축제·특가 날이 와요'],
   ['5일 캠페인 + 무한 영업', '5일을 버티면 손님이 날마다 늘어나는 무한 영업으로 이어져요'],
   ['쓸어 담기', '카운터 말풍선·프라이 레인·보드 재료를 한 번에 쓸어 보세요'],
@@ -164,6 +165,11 @@ export class App {
     el('div', 'counter-top', this.els.scene);
     this.els.chalk = el('div', 'chalk', this.els.scene);
     this.els.clock = el('div', 'wall-clock', this.els.scene);
+    this.els.clock.title = '눌러서 잠깐 쉬기';
+    this.els.clock.addEventListener('click', () => this.setPause(true));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.setPause(true);
+    });
     this.els.kds = el('div', 'monitor', this.els.scene);
     this.els.boardRoot = el('div', 'station-root', this.els.scene);
     this.els.fryRoot = el('div', 'station-root hidden', this.els.scene);
@@ -285,6 +291,10 @@ export class App {
 
   private overlayAct(act: string): void {
     const s = this.t.state();
+    if (act === 'resume') {
+      this.setPause(false);
+      return;
+    }
     if (act === 'ready') {
       if (s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') this.shopMsg = '';
       const me = s.players.find((p) => p.id === this.t.playerId);
@@ -433,6 +443,20 @@ export class App {
   }
 
   /** 조작 간격 기록: PLAN M7 기준 '할 일 없음 20초 초과' 구간을 셉니다. */
+  /** 혼자·AI 모드의 영업 중에만 멈출 수 있어요(온라인은 다른 사람이 있으니 불가). */
+  private canPause(): boolean {
+    const ph = this.local.state().phase;
+    return this.mode !== 'online' && (ph === 'prep' || ph === 'open' || ph === 'closing');
+  }
+
+  private setPause(on: boolean): void {
+    if (on && !this.canPause()) return;
+    if (this.userPaused === on) return;
+    this.userPaused = on;
+    this.local.paused = on;
+    play('ding');
+  }
+
   private touch(): void {
     const s = this.t.state();
     if (s.phase !== 'open' && s.phase !== 'closing') return;
@@ -631,6 +655,8 @@ export class App {
   }
 
   private stageEl!: HTMLElement;
+  /** 벽시계·탭 숨김으로 멈춘 상태(혼자·AI 모드) */
+  private userPaused = false;
   /** 오늘의 하이라이트(정산 화면) */
   private hl: { fastest: { id: number; sos: number } | null; critics: number; combo: number } = { fastest: null, critics: 0, combo: 0 };
   /** 첫 플레이 안내(손가락). 1일 차엔 기본 켜짐, 끄면 기억합니다. */
@@ -935,6 +961,13 @@ export class App {
           <button class="arcade yellow small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
         ${this.highlightLine()}${this.idleLine()}</div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
+    } else if (this.userPaused && this.canPause()) {
+      html = `<div class="card pause-card">
+        <div class="pause-clock">⏸</div>
+        <h1>잠깐 쉬는 중</h1>
+        <div class="sub">${s.day}일 차 · 시계와 손님, 토스터·프라이어·보관 시간이 모두 멈춰 있어요</div>
+        <button class="arcade red big" data-act="resume">계속하기</button>
+      </div>`;
     } else if (s.phase === 'prep') {
       const ev = eventDef(s.event);
       const dt = dayDef(s.day).title;
@@ -945,7 +978,7 @@ export class App {
       html = `<div class="banner small-banner">21:00 마감 · 남은 주문을 마무리하세요</div>`;
     }
     setHtml(this.els.overlay, html);
-    const menu = s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear';
+    const menu = s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear' || (this.userPaused && this.canPause());
     this.els.overlay.classList.toggle('active', menu);
     this.els.overlay.parentElement!.classList.toggle('menu', menu);
   }
