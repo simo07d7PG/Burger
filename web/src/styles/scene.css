@@ -149,10 +149,13 @@
 .coach-text { background: #fffbe6; color: var(--brown); border: 3px solid var(--mustard); border-radius: 12px; padding: 4px 12px; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 0 rgba(0, 0, 0, .2); }
 .coach-arrow { width: 0; height: 0; border: 14px solid transparent; border-top: 20px solid var(--mustard); margin-top: -2px; animation: coachbob .7s ease-in-out infinite alternate; }
 @keyframes coachbob { to { transform: translateY(8px); } }
-.coach-toggle { position: absolute; z-index: 33; right: 8px; bottom: 8px; font-size: 12px; padding: 3px 10px; border-radius: 10px; background: rgba(43, 24, 16, .8); color: var(--cream); border: none; cursor: pointer; }
+.coach-toggle, .mute-toggle { position: absolute; z-index: 33; top: 3px; width: 26px; height: 22px; padding: 0; font-size: 13px; line-height: 22px; text-align: center;
+  border-radius: 8px; background: rgba(255, 255, 255, .55); border: none; cursor: pointer; }
+.coach-toggle { right: 112px; }
+.coach-toggle.off { opacity: .55; }
+.coach-toggle s { text-decoration: none; filter: grayscale(1); }
 .coach-toggle.hidden { display: none; }
-.mute-toggle { position: absolute; z-index: 33; right: 92px; bottom: 8px; font-size: 12px; padding: 3px 10px; border-radius: 10px; background: rgba(43, 24, 16, .8); color: var(--cream); border: none; cursor: pointer; }
-.stage.menu .mute-toggle { right: 8px; }
+.mute-toggle { right: 80px; }
 
 /* 러시 시작·끝 배너 */
 .rush-banner { position: absolute; left: 50%; top: 92px; translate: -50% 0; z-index: 28; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px;

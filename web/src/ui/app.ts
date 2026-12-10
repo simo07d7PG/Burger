@@ -697,8 +697,12 @@ export class App {
     const live = s.phase === 'prep' || s.phase === 'open' || s.phase === 'closing';
     const allowed = live && s.day === 1;
     this.els.coachBtn.classList.toggle('hidden', !allowed);
-    this.els.coachBtn.textContent = this.coachOn ? '안내 끄기' : '안내 켜기';
-    this.els.muteBtn.textContent = isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기';
+    // 위쪽 작은 아이콘 버튼(재료 이름을 가리지 않게). 뜻은 툴팁으로.
+    setHtml(this.els.coachBtn, this.coachOn ? '💡' : '<s>💡</s>');
+    this.els.coachBtn.title = this.coachOn ? '안내 끄기' : '안내 켜기';
+    this.els.coachBtn.classList.toggle('off', !this.coachOn);
+    setHtml(this.els.muteBtn, isMuted() ? '🔇' : '🔊');
+    this.els.muteBtn.title = isMuted() ? '소리 켜기' : '소리 끄기';
     let hint = null;
     if (allowed && this.coachOn) {
       hint = this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
