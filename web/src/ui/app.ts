@@ -471,6 +471,7 @@ export class App {
       if (s.phase === 'open') this.idle.last = s.time;
       if (s.phase === 'prep') {
         this.hl = { fastest: null, critics: 0, combo: 0 };
+        this.log = []; // 전날 알림이 새 날 모니터에 남지 않게
         this.board.bestCombo = this.counter.bestCombo = 0;
         this.board.reset();
         this.fry.reset();
