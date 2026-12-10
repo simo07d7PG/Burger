@@ -26,6 +26,8 @@ const SOUNDS: Record<Sfx, Note[]> = {
   sizzle: [[90, 0.25, 'sawtooth'], [140, 0.2, 'sawtooth', 0.05]],
   // 쓸어 담기 한 개(음높이는 playSweep이 올림)
   sweep: [[600, 0.05, 'triangle']],
+  // 솔로: 다른 자리가 급함 "띠-딩"
+  alert: [[880, 0.07, 'square'], [1320, 0.12, 'square', 0.09]],
 };
 
 export function isMuted(): boolean {

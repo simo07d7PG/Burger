@@ -118,6 +118,9 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .skill button { padding: 3px 8px; border-radius: 8px; background: #fff7e6; border: 2px solid var(--brown); color: var(--brown); cursor: pointer; }
 .skill button.on { background: var(--mustard); }
 .tab-pos { cursor: pointer; position: relative; }
+.tab-pos.urgent { animation: tabPulse 0.8s ease-in-out infinite; box-shadow: 0 0 0 2px var(--ketchup); }
+.tab-pos .why { position: absolute; left: 100%; top: 50%; transform: translate(6px, -50%); white-space: nowrap; background: var(--ketchup); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 6px; pointer-events: none; }
+@keyframes tabPulse { 50% { transform: scale(1.08); background: #ffe1d6; } }
 .tab-pos .badge { position: absolute; right: -6px; top: -6px; background: var(--ketchup); color: #fff; border-radius: 8px; padding: 0 5px; font-size: 11px; }
 .mode.off { opacity: .45; cursor: default; }
 .room-row { display: flex; gap: 14px; align-items: center; margin: 10px 0; }

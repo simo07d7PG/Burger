@@ -10,7 +10,7 @@ import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { shopItem, shopItems, type ShopItem } from '../shared/economy';
-import { DAYS, eventDef } from '../data';
+import { BALANCE, DAYS, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
 import { boardHint, counterHint, fryHint } from './coach';
@@ -489,7 +489,9 @@ export class App {
     const aiOn = this.mode === 'online' ? this.onlineBots(s) : this.local.bots.enabled;
     renderChalk(this.els.chalk, s);
     renderClock(this.els.clock, s);
-    renderRadio(this.els.radio, s, this.t.playerId, aiOn, this.solo ? this.badges(s) : null, this.view, this.labels(s));
+    const urgent = this.solo ? this.urgent(s) : null;
+    if (urgent) this.alertUrgent(urgent);
+    renderRadio(this.els.radio, s, this.t.playerId, aiOn, this.solo ? this.badges(s) : null, this.view, this.labels(s), urgent);
     renderKds(this.els.kds, s, this.view, this.log, sharedBags(s));
     // 솔로에서는 안 보이는 작업대도 시간이 흐르도록 함께 갱신합니다.
     if (this.view === 'board' || this.solo) this.board.render(s);
@@ -557,6 +559,38 @@ export class App {
       fry: n('fry') + this.fry.alerts(s.time),
       counter: open.filter((o) => !s.bags[o.id]).length + this.counter.alerts(),
     };
+  }
+
+  /** 솔로: 지금 가 봐야 하는 자리와 이유(없으면 null) */
+  private urgent(s: SharedState): Record<Role, string | null> {
+    if (s.phase !== 'open' && s.phase !== 'closing') return { board: null, fry: null, counter: null };
+    const open = Object.values(s.orders).filter((o) => o.state === 'open');
+    const bags = sharedBags(s);
+    // 늦어지는 주문(초록 구간을 넘김)에 그 자리 몫이 남아 있으면 급함
+    const late = open.filter((o) => s.time - o.createdAt > BALANCE.sos.green);
+    const lateFor = (role: Role) => late.length > 0 && Object.values(computeShortage(late, s.pass, bags, role)).some((n) => n > 0);
+    const done = this.fry.doneBaskets(s.time);
+    const driver = s.drivers.some((d) => s.time >= d.arrivedAt);
+    // 주방 몫(버거·사이드)이 전달대에 다 나온 주문이 있으면 카운터 차례
+    const kitchenDone = open.some((o) => {
+      const sh = computeShortage([o], s.pass, bags);
+      return o.lines.some((l) => l.kind.startsWith('burger:') || l.kind.startsWith('fries:') || l.kind.startsWith('side:')) &&
+        !Object.entries(sh).some(([k, n]) => n > 0 && (k.startsWith('burger:') || k.startsWith('fries:') || k.startsWith('side:')));
+    });
+    return {
+      board: lateFor('board') ? '늦은 주문' : null,
+      fry: done ? '바스켓 완료' : lateFor('fry') ? '늦은 주문' : null,
+      counter: driver ? '기사님 대기' : kitchenDone ? '음식 나옴' : null,
+    };
+  }
+
+  /** 다른 자리가 새로 급해지면 한 번만 알림음 */
+  private lastUrgent: Record<Role, string | null> = { board: null, fry: null, counter: null };
+  private alertUrgent(u: Record<Role, string | null>): void {
+    for (const r of ['board', 'fry', 'counter'] as Role[]) {
+      if (u[r] && u[r] !== this.lastUrgent[r] && r !== this.view) play('alert');
+    }
+    this.lastUrgent = u;
   }
 
   private highlightLine(): string {

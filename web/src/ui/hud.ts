@@ -37,13 +37,13 @@ export function renderClock(root: HTMLElement, s: SharedState): void {
 }
 
 /** 조리대 옆 무전기: 빠른 요청 보내기·받기, 동료 상태 */
-export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs: Record<Role, boolean>, solo: Record<Role, number> | null = null, view?: Role, labels?: Record<Role, string>): void {
+export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs: Record<Role, boolean>, solo: Record<Role, number> | null = null, view?: Role, labels?: Record<Role, string>, urgent: Record<Role, string | null> | null = null): void {
   const order = ['patty', 'side', 'burger', 'wait'];
   const btns = order.map((kind) => `<button class="rbtn" data-act="ping:${kind}">${KEYMAP.pingLabels[kind]}</button>`).join('');
   const mates = (['board', 'fry', 'counter'] as Role[])
     .map((r) =>
       solo
-        ? `<button class="mate tab-pos ${view === r ? 'me' : ''}" data-act="tab:${r}">${ROLE_NAME[r]}${solo[r] ? `<b class="badge">${solo[r]}</b>` : ''}</button>`
+        ? `<button class="mate tab-pos ${view === r ? 'me' : ''} ${urgent?.[r] && view !== r ? 'urgent' : ''}" data-act="tab:${r}">${ROLE_NAME[r]}${solo[r] ? `<b class="badge">${solo[r]}</b>` : ''}${urgent?.[r] && view !== r ? `<small class="why">${urgent[r]}</small>` : ''}</button>`
         : `<span class="mate ${(labels ? labels[r] === '나' : !stubs[r]) ? 'me' : ''}">${ROLE_NAME[r]}<small>${labels?.[r] ?? (stubs[r] ? '동료' : '나')}</small></span>`,
     )
     .join('');

@@ -57,6 +57,11 @@ export class FryView {
   solo = false;
 
   /** 손이 필요한 일 수(솔로 탭 배지) */
+  /** 다 익어 건져야 하는 바스켓 수(늦으면 탐) */
+  doneBaskets(now: number): number {
+    return this.state.baskets.filter((b) => b.state === 'cooking' && now >= b.doneAt).length;
+  }
+
   alerts(now: number): number {
     return this.state.baskets.filter((b) => b.state === 'cooking' && (now >= b.doneAt || shakeDue(b, now))).length;
   }
