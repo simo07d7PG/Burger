@@ -142,6 +142,7 @@ export class App {
     this.els.radio = el('div', 'radio', this.els.scene);
     this.els.overlay = el('div', 'overlay', stage);
     this.els.coach = el('div', 'coach hidden', stage);
+    this.els.rush = el('div', 'rush-banner hidden', stage);
     this.els.coachBtn = el('button', 'coach-toggle', stage);
     this.els.coachBtn.addEventListener('click', () => {
       this.coachOn = !this.coachOn;
@@ -499,6 +500,7 @@ export class App {
     if (this.view === 'counter' || this.solo) this.counter.render(s);
     this.renderOverlay(s);
     this.renderCoach(s);
+    this.renderRush(s);
     this.debug.render();
   }
 
@@ -518,6 +520,55 @@ export class App {
       return true;
     }
   })();
+
+  /** 점심·저녁 러시: 시작할 때 알리고, 끝나면 그 구간 성적을 보여 줍니다. */
+  private rush: { day: number; idx: number; startDone: number; startFailed: number; startSos: number; showUntil: number } = { day: 0, idx: -1, startDone: 0, startFailed: 0, startSos: 0, showUntil: 0 };
+  private renderRush(s: SharedState): void {
+    const box = this.els.rush;
+    if (s.phase !== 'open' && s.phase !== 'closing') {
+      box.classList.add('hidden');
+      this.rush.idx = -1;
+      return;
+    }
+    // 도착 간격이 가장 짧은 구간들이 러시입니다(balance.json arrival)
+    const minGap = Math.min(...BALANCE.arrival.map((a) => a.interval));
+    const waves: { from: number; to: number }[] = [];
+    BALANCE.arrival.forEach((a, i) => {
+      if (a.interval === minGap) waves.push({ from: i ? BALANCE.arrival[i - 1].until : 0, to: a.until });
+    });
+    const names = ['점심 러시', '저녁 러시', '러시'];
+    const st = s.dayStats;
+    const now = performance.now();
+    if (this.rush.day !== s.day) this.rush = { day: s.day, idx: -1, startDone: 0, startFailed: 0, startSos: 0, showUntil: 0 };
+    // 상태 번호: 2k = k번째 러시 중, 2k+1 = 끝난 뒤
+    let idx = -1;
+    waves.forEach((w, k) => {
+      if (s.clock >= w.from) idx = s.clock < w.to ? 2 * k : 2 * k + 1;
+    });
+    // 중간에 들어온 경우(디버그 시간 이동 등)에도 지금부터 성적을 셉니다.
+    if (this.rush.idx === -1 && idx >= 0) this.rush = { ...this.rush, startDone: st.ordersDone, startFailed: st.ordersFailed, startSos: st.sosTotal };
+    if ((idx !== this.rush.idx && this.rush.idx !== -1) || (this.rush.idx === -1 && idx >= 0 && idx % 2 === 0 && s.clock - waves[idx / 2].from < 2)) {
+      const k = Math.floor(idx / 2);
+      const name = names[Math.min(k, names.length - 1)];
+      if (idx % 2 === 0) {
+        this.rush = { ...this.rush, startDone: st.ordersDone, startFailed: st.ordersFailed, startSos: st.sosTotal };
+        setHtml(box, `<b>${name}!</b><span>손님이 몰려와요 · 버텨 봐요!</span>`);
+        box.className = 'rush-banner start';
+        play('ding');
+      } else {
+        const done = st.ordersDone - this.rush.startDone;
+        const failed = st.ordersFailed - this.rush.startFailed;
+        const avg = done ? Math.round((st.sosTotal - this.rush.startSos) / done) : 0;
+        const grade = failed === 0 && done > 0 ? (avg <= BALANCE.sos.green ? '완벽!' : '무사 통과') : failed <= 1 ? '아슬아슬' : '휴…';
+        setHtml(box, `<b>${name} 끝! <em>${grade}</em></b><span>처리 ${done}건 · 실패 ${failed}건${done ? ` · 평균 ${avg}초` : ''}</span><small>잠깐 숨 돌리며 재료를 채워 두세요</small>`);
+        box.className = 'rush-banner end';
+        play(failed === 0 ? 'fanfare' : 'ding');
+      }
+      this.rush.showUntil = now + 3500;
+    }
+    this.rush.idx = idx;
+    if (now > this.rush.showUntil) box.classList.add('hidden');
+  }
 
   private renderCoach(s: SharedState): void {
     const live = s.phase === 'prep' || s.phase === 'open' || s.phase === 'closing';
