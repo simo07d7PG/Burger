@@ -93,3 +93,21 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .star i { position: absolute; left: 0; top: 0; bottom: 0; background: #ffe27a; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: #777; }
 .dot.z-green { background: #4cc36f; } .dot.z-yellow { background: #f0b400; } .dot.z-red { background: #e5392b; } .dot.z-over { background: #555; }
+
+/* 정산 + 상점 */
+.settle-wrap { pointer-events: auto; display: flex; gap: 16px; align-items: flex-start; }
+.settle-wrap .receipt { width: 560px; padding: 18px 22px 22px; }
+.settle-wrap .settle table { font-size: 14px; }
+.shop-board { width: 600px; background: #2b1810; color: var(--cream); border-radius: 18px; padding: 14px 16px; box-shadow: 0 20px 40px rgba(0, 0, 0, .5); }
+.sb-head { display: flex; justify-content: space-between; align-items: baseline; }
+.sb-head > b { font-family: var(--display); font-weight: 400; font-size: 28px; color: var(--mustard); }
+.sb-sec { margin: 8px 0 4px; font-size: 13px; color: #c9b9a6; }
+.sb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.shop-item { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: center; background: #3d281c; border-radius: 10px; padding: 6px 8px; }
+.shop-item.owned { opacity: .55; }
+.si-name { font-size: 15px; }
+.si-desc { grid-column: 1; font-size: 11px; color: #c9b9a6; }
+.shop-item .arcade, .si-owned { grid-row: 1 / span 2; grid-column: 2; }
+.shop-item .arcade.small { padding: 4px 10px; font-size: 13px; }
+.si-owned { font-size: 12px; color: #7dff9a; }
+.sb-msg { min-height: 20px; margin-top: 8px; color: var(--mustard); font-size: 14px; text-align: center; }

@@ -1,6 +1,6 @@
 import { BALANCE, MENU, dayDef } from '../data';
 import type { Transport } from '../net/transport';
-import { entryName, kindName, kindRole } from '../shared/orders';
+import { entryName, kindName, kindRole, sellingMenus } from '../shared/orders';
 import type { Item, Order, SharedState } from '../shared/types';
 import { counterCommand, createCounter, GOOD_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
 import { delegate, el, esc, setHtml, won } from './dom';
@@ -24,6 +24,7 @@ interface Carry {
 const FLAVORS = MENU.drinks.flavors.map((f) => f.id);
 const FLAVOR_NAME: Record<string, string> = Object.fromEntries(MENU.drinks.flavors.map((f) => [f.id, f.name]));
 const FLAVOR_COLOR: Record<string, string> = { cola: '#4a1f10', zero: '#1d1d1d', cider: '#e9f5d0' };
+const SYRUP_COLOR: Record<string, string> = { choco: '#4a2412', straw: '#e8476a' };
 const HAIR = ['#2b1810', '#6b3a1e', '#d9a441', '#1d1d1d', '#a23a2a', '#7a7a7a'];
 const SKIN = ['#f6d2b0', '#e8b48a', '#c98d5f', '#a86b43'];
 
@@ -36,6 +37,7 @@ export function itemIcon(kind: string): string {
     const [, f, size] = kind.split(':');
     return `<span class="cup mini s-${size}" style="--drink:${FLAVOR_COLOR[f] ?? '#4a1f10'}"><i style="--f:1"></i><b class="lid"></b></span>`;
   }
+  if (kind.startsWith('dessert:sundae')) return `<span class="sundae mini syrup" style="--syrup:${SYRUP_COLOR[kind.split(':')[2]] ?? '#4a2412'}"><i style="--f:1"></i></span>`;
   if (kind.startsWith('dessert:')) return '<span class="cone mini"><i style="--f:1"></i></span>';
   return '';
 }
@@ -73,7 +75,8 @@ export class CounterView {
   }
 
   reset(): void {
-    this.state = createCounter();
+    const up = this.t.state().owned.upgrades;
+    this.state = createCounter(BALANCE, BALANCE.counter.cupSlots + (up.dispenser ? 2 : 0), BALANCE.counter.bags + (up.packStation ?? 0));
     this.endCarry();
   }
 
@@ -146,6 +149,9 @@ export class CounterView {
       }
       case 'hand':
         this.handover(Number(arg), cx, cy);
+        break;
+      case 'syrup':
+        if (this.run({ type: 'cone.syrup', flavor: arg })) this.kit.land(cx, cy + 40, SYRUP_COLOR[arg], 8);
         break;
       case 'pause':
         void this.t.send({ type: 'delivery.pause', on: !this.t.state().deliveryPaused });
@@ -223,11 +229,14 @@ export class CounterView {
       src = `cup:${slot}`;
     }
     if (kind === 'conestack') {
-      if (!this.run({ type: 'cone.take' })) return;
+      if (!this.run({ type: 'cone.take', kind: (arg || 'cone') as 'cone' | 'sundae' })) return;
       src = 'cone';
     }
     if (kind === 'cup' && this.state.cups[Number(arg)]?.lid) src = `drink:${arg}`;
-    if (kind === 'cone' && this.state.cone?.done) src = 'dessert';
+    if (kind === 'cone' && this.state.cone?.done) {
+      if (this.state.cone.kind === 'sundae' && !this.state.cone.syrup) return void this.say('시럽을 먼저 골라요');
+      src = 'dessert';
+    }
     this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct };
     this.kit.hold(this.ghostHtml(src), `carry-fry carry-ct`);
     play('place');
@@ -270,7 +279,8 @@ export class CounterView {
   private coneArt(): string {
     const c = this.state.cone;
     if (!c) return '';
-    return `<span class="cone ${c.done ? 'done' : ''}"><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i></span>`;
+    const syrup = c.syrup ? ` style="--syrup:${SYRUP_COLOR[c.syrup]}"` : '';
+    return `<span class="${c.kind} ${c.done ? 'done' : ''} ${c.syrup ? 'syrup' : ''}"${syrup}><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i></span>`;
   }
 
   private packArt(spot: number): string {
@@ -475,10 +485,14 @@ export class CounterView {
 
     // 소프트콘
     const cone = s.cone;
+    const sundae = sellingMenus(shared.day, shared.owned.menus).has('dessert:sundae');
+    const syrupBtns = cone?.kind === 'sundae' && cone.done && !cone.syrup
+      ? `<div class="syrups">${Object.keys(SYRUP_COLOR).map((f) => `<button class="tab warn" data-act="syrup:${f}">${f === 'choco' ? '초코' : '딸기'}</button>`).join('')}</div>`
+      : '';
     setHtml(
       this.els.cone,
       `<div class="softserve" data-drop="softserve"><div class="ss-top">SOFT</div><i class="ss-nozzle"></i>${c?.pourAt === 'softserve' ? '<em class="stream ice"></em>' : ''}</div>
-       <div class="cone-holder">${cone ? `<div data-src="cone">${this.coneArt()}</div>` : '<div class="conestack" data-src="conestack"><span class="cone empty"></span><span class="cone empty"></span></div>'}</div>`,
+       <div class="cone-holder">${cone ? `<div data-src="cone">${this.coneArt()}</div>${syrupBtns}` : `<div class="conestack" data-src="conestack:cone"><span class="cone empty"></span><span class="cone empty"></span></div>${sundae ? '<div class="conestack" data-src="conestack:sundae"><span class="sundae empty"></span></div>' : ''}`}</div>`,
     );
 
     // 전달대: 주방에서 넘어온 물건(종류별)

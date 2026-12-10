@@ -165,3 +165,15 @@
 .deliv-off { width: 520px; display: flex; align-items: center; justify-content: center; color: #8a7a68; border: 2px dashed rgba(90, 45, 10, .2); border-radius: 10px; }
 .ct-trash { position: relative; left: auto; top: auto; margin-left: auto; }
 .counter-msg { left: 640px; top: 296px; }
+.sundae { position: relative; display: inline-block; width: 46px; height: 60px; }
+.sundae::before { content: ''; position: absolute; left: 4px; right: 4px; bottom: 0; height: 30px; border-radius: 4px 4px 14px 14px; background: rgba(255, 255, 255, .9); box-shadow: inset 0 0 0 2px #c9ced2; }
+.sundae > i { position: absolute; left: 6px; right: 6px; bottom: 22px; height: calc(min(var(--f), 1.2) * 30px); border-radius: 50% 50% 30% 30%; background: #fff8ea; box-shadow: inset 0 -4px 0 #eadfc8; }
+.sundae.syrup > i { background: linear-gradient(var(--syrup) 0 35%, #fff8ea 35%); }
+.sundae.done > i { box-shadow: inset 0 -4px 0 #eadfc8, 0 0 0 3px #7dff9a; }
+.sundae.mini { width: 22px; height: 30px; } .sundae.mini::before { height: 15px; } .sundae.mini > i { bottom: 10px; height: 14px; }
+.syrups { position: absolute; top: -6px; display: flex; gap: 4px; }
+.syrups .tab { position: static; cursor: pointer; }
+.cone-holder { gap: 8px; }
+.obj-packs .pack:nth-child(3) ~ .pack, .obj-packs:has(.pack:nth-child(3)) .pack .container { width: 76px; }
+.obj-packs:has(.pack:nth-child(3)) .tray-red, .obj-packs:has(.pack:nth-child(3)) .bag-paper { width: 72px; }
+.obj-packs:has(.pack:nth-child(3)) .pack-order { font-size: 10px; }

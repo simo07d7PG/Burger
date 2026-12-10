@@ -80,7 +80,8 @@ export class BoardView {
   }
 
   reset(): void {
-    this.state = createBoard();
+    const up = this.t.state().owned.upgrades;
+    this.state = createBoard(BALANCE, up.toaster4 ? 4 : BALANCE.board.toasterSlots);
   }
 
   /** 장갑 낀 손이 누른 물건으로 뻗었다가 돌아옵니다. */

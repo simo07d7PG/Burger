@@ -72,7 +72,8 @@ export class FryView {
   }
 
   reset(): void {
-    this.state = createFry();
+    const up = this.t.state().owned.upgrades;
+    this.state = createFry(BALANCE, BALANCE.broiler.lanes + (up.broilerLane ?? 0), BALANCE.fryer.baskets + (up.fryerBasket ?? 0));
     this.endCarry();
   }
 
@@ -450,7 +451,7 @@ export class FryView {
     const panFull = s.pan.length >= bal.broiler.exitTray;
     setHtml(
       this.els.broiler,
-      `<div class="broiler"><div class="br-top">BROILER <span>${bal.broiler.seconds}초</span></div>${lanes}</div>
+      `<div class="broiler lanes-${s.lanes.length}"><div class="br-top">BROILER <span>${bal.broiler.seconds}초</span></div>${lanes}</div>
        <div class="exit-pan ${panFull ? 'full' : ''}">${panGroups || '<span class="hint">출구 팬</span>'}${panFull ? '<div class="stop">벨트 멈춤!</div>' : ''}</div>`,
     );
 

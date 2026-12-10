@@ -1,4 +1,4 @@
-import { dayDef } from '../data';
+import { MENU, SHOP, dayDef } from '../data';
 import type { DayStats, Settlement } from './types';
 
 export function emptyStats(ratingStart: number): DayStats {
@@ -30,4 +30,19 @@ export function settle(day: number, money: number, rating: number, stats: DaySta
     ratingAfter: rating,
     stats,
   };
+}
+
+export interface ShopItem { id: string; kind: 'upgrade' | 'menu'; name: string; price: number; max: number }
+
+/** 7.3절 상점: 장비 7종 + "상점" 메뉴 */
+export function shopItems(): ShopItem[] {
+  const ups: ShopItem[] = SHOP.upgrades.map((u) => ({ id: u.id, kind: 'upgrade', name: u.name, price: u.price, max: u.max }));
+  const menus: ShopItem[] = [...MENU.burgers, ...MENU.sides, ...MENU.desserts]
+    .filter((m) => m.unlock === 'shop' && m.shopPrice)
+    .map((m) => ({ id: m.id, kind: 'menu', name: m.name, price: m.shopPrice!, max: 1 }));
+  return [...ups, ...menus];
+}
+
+export function shopItem(id: string): ShopItem | undefined {
+  return shopItems().find((x) => x.id === id);
 }

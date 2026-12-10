@@ -6,7 +6,8 @@ import { FryView } from './fryView';
 import { CounterView } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
-import { delegate, el, setHtml, won } from './dom';
+import { delegate, el, esc, setHtml, won } from './dom';
+import { shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
 import { renderChalk, renderClock, renderRadio } from './hud';
@@ -19,6 +20,16 @@ const PICK_DESC: Record<Role, string> = {
   board: '버거 조립',
   fry: '패티·감자튀김·사이드',
   counter: '주문·음료·포장',
+};
+
+const SHOP_DESC: Record<string, string> = {
+  fryerBasket: '프라이어 바스켓 3 → 4개',
+  broilerLane: '브로일러 2 → 3레인',
+  phuSlot: '패티 보관함 칸 +1',
+  toaster4: '토스터 2구 → 4구',
+  dispenser: '음료 컵 자리 2 → 4개',
+  kiosk: '매장·포장 손님 절반이 직접 주문',
+  packStation: '포장 자리 2 → 3개',
 };
 
 const HOWTO: Record<Role, string[]> = {
@@ -154,8 +165,14 @@ export class App {
         this.board.reset();
         this.fry.reset();
         this.counter.reset();
+        this.shopMsg = '';
       }
       void this.t.send({ type: 'ready', on: true });
+    } else if (act.startsWith('buy:')) {
+      void this.t.send({ type: 'shop.buy', id: act.slice(4) }).then((r) => {
+        play(r.ok ? 'wrap' : 'error');
+        this.shopMsg = r.ok ? `${shopItem(act.slice(4))?.name} 구매! 내일부터 적용돼요` : r.error === 'money' ? '자금이 모자라요' : '살 수 없어요';
+      });
     } else if (act.startsWith('pick:')) {
       this.setView(act.slice(5) as Role);
     }
@@ -172,6 +189,23 @@ export class App {
     else this.counter.render(s);
     this.renderOverlay(s);
     this.debug.render();
+  }
+
+  private shopMsg = '';
+
+  /** 정산 뒤 상점: 장비와 메뉴. 산 것은 다음 날부터 적용됩니다. */
+  private shopHtml(s: SharedState): string {
+    const items = shopItems();
+    const card = (it: ShopItem) => {
+      const owned = it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) >= it.max;
+      const lvl = it.kind === 'upgrade' && it.max > 1 ? ` (${s.owned.upgrades[it.id] ?? 0}/${it.max})` : '';
+      return `<div class="shop-item ${owned ? 'owned' : ''}"><div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>
+        ${owned ? '<span class="si-owned">보유</span>' : `<button class="arcade ${s.money >= it.price ? 'yellow' : 'grey'} small" data-act="buy:${it.id}">${won(it.price)}</button>`}</div>`;
+    };
+    return `<div class="shop-board"><div class="sb-head"><b>상점</b><span>자금 <b>${won(s.money)}</b></span></div>
+      <div class="sb-sec">장비</div><div class="sb-grid">${items.filter((i) => i.kind === 'upgrade').map(card).join('')}</div>
+      <div class="sb-sec">메뉴</div><div class="sb-grid">${items.filter((i) => i.kind === 'menu').map(card).join('')}</div>
+      <div class="sb-msg">${esc(this.shopMsg)}</div></div>`;
   }
 
   private renderOverlay(s: SharedState): void {
@@ -218,8 +252,8 @@ export class App {
             <tr><th>자금</th><td>${won(r.moneyBefore)} → <b>${won(r.moneyAfter)}</b></td></tr>
           </table>
         </div>
-        ${s.phase === 'settlement' ? '<p class="small">상점(장비·메뉴 구매)은 M5에서 들어갑니다.</p>' : ''}
         <button class="arcade red big" data-act="ready">${btn}</button></div>`;
+      if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
       html = `<div class="banner">오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · 토스터에 번을 미리 구워 두세요 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
     } else if (s.phase === 'closing') {

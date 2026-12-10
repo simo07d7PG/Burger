@@ -4,7 +4,7 @@ import type { Op, Reply } from './ops';
 import { Rng } from './rng';
 import { expandEntries, generateRequest, meanInterval, pickChannel, sameRequest, sellingMenus } from './orders';
 import { clampRating, judgeOrder } from './judge';
-import { emptyStats, fixedCost, settle } from './economy';
+import { emptyStats, fixedCost, settle, shopItem } from './economy';
 
 export type HostEvent =
   | { type: 'order.created'; orderId: number }
@@ -228,8 +228,13 @@ export class Host {
       s.drivers.push({ id: s.nextDriverId++, orderId: order.id, arrivedAt: s.time + wait });
       return;
     }
-    if (s.line.length >= this.bal.line.max) return;
     const request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance));
+    // 키오스크: 매장·포장 손님의 절반은 직접 주문해 줄을 서지 않습니다.
+    if (s.owned.upgrades.kiosk && this.rng((r) => r.next()) < 0.5) {
+      this.createOrder(channel, request);
+      return;
+    }
+    if (s.line.length >= this.bal.line.max) return;
     s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time });
   }
 
@@ -374,8 +379,17 @@ export class Host {
         }
         return { ok: true };
       }
-      case 'shop.buy':
-        return { ok: false, error: 'not-implemented' };
+      case 'shop.buy': {
+        if (s.phase !== 'settlement') return { ok: false, error: 'not-now' };
+        const item = shopItem(op.id);
+        if (!item) return { ok: false, error: 'unknown' };
+        if (item.kind === 'menu' ? s.owned.menus.includes(op.id) : (s.owned.upgrades[op.id] ?? 0) >= item.max) return { ok: false, error: 'owned' };
+        if (s.money < item.price) return { ok: false, error: 'money' };
+        s.money -= item.price;
+        if (item.kind === 'menu') s.owned.menus.push(op.id);
+        else s.owned.upgrades[op.id] = (s.owned.upgrades[op.id] ?? 0) + 1;
+        return { ok: true };
+      }
       case 'role.select': {
         if (s.players.some((p) => p.role === op.role && p.id !== playerId && !p.bot)) return { ok: false, error: 'taken' };
         const p = s.players.find((x) => x.id === playerId);

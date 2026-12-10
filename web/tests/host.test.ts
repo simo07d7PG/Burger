@@ -120,4 +120,32 @@ describe('패티 보관 시간', () => {
     expect(h.state.phu.every((p) => p.patties.length === 0 && p.type === null)).toBe(true);
     expect(h.state.dayStats.wasted).toBeGreaterThanOrEqual(2);
   });
+
+  it('상점: 정산 중에만, 자금 안에서, 최대 수량까지', () => {
+    const h = openHost();
+    expect(h.apply('p1', { type: 'shop.buy', id: 'kiosk' }).ok).toBe(false);
+    h.state.phase = 'settlement';
+    h.state.money = 200000;
+    expect(h.apply('p1', { type: 'shop.buy', id: 'kiosk' }).ok).toBe(true);
+    expect(h.state.money).toBe(80000);
+    expect(h.apply('p1', { type: 'shop.buy', id: 'kiosk' }).error).toBe('owned');
+    expect(h.apply('p1', { type: 'shop.buy', id: 'broilerLane' }).error).toBe('money');
+    expect(h.apply('p1', { type: 'shop.buy', id: 'side:onionring' }).ok).toBe(true);
+    expect(h.state.owned.menus).toContain('side:onionring');
+    h.state.money = 200000;
+    expect(h.apply('p1', { type: 'shop.buy', id: 'phuSlot' }).ok).toBe(true);
+    expect(h.apply('p1', { type: 'shop.buy', id: 'phuSlot' }).ok).toBe(true);
+    expect(h.apply('p1', { type: 'shop.buy', id: 'phuSlot' }).ok).toBe(false);
+    h.startDay(2);
+    expect(h.state.phu.length).toBe(BALANCE.phu.slots + 2);
+  });
+
+  it('키오스크: 일부 손님은 줄 없이 바로 주문', () => {
+    const h = openHost(3);
+    h.state.owned.upgrades.kiosk = 1;
+    for (let i = 0; i < 40; i++) h.spawnArrival('dine');
+    const orders = Object.keys(h.state.orders).length;
+    expect(orders).toBeGreaterThan(5);
+    expect(h.state.line.length).toBeLessThanOrEqual(BALANCE.line.max);
+  });
 });

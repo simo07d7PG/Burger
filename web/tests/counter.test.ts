@@ -51,6 +51,17 @@ describe('counter station', () => {
     expect(run(t, { type: 'cone.release' }).state.cone).toBeNull();
   });
 
+  it('sundae needs syrup', () => {
+    let s = run(createCounter(), { type: 'cone.take', kind: 'sundae' }).state;
+    s = run(s, { type: 'cone.pour', dt: 2.4 }).state;
+    s = run(s, { type: 'cone.release' }).state;
+    s = run(s, { type: 'pack.open', spot: 0, orderId: 1 }).state;
+    expect(run(s, { type: 'pack.take.cone', spot: 0 }).ok).toBe(false);
+    s = run(s, { type: 'cone.syrup', flavor: 'choco' }).state;
+    s = run(s, { type: 'pack.take.cone', spot: 0 }).state;
+    expect(s.packs[0]!.items[0].kind).toBe('dessert:sundae:choco');
+  });
+
   it('packing and handover', () => {
     let s = createCounter();
     expect(run(s, { type: 'pack.add', spot: 0, item: { id: 1, kind: 'burger:classic', fresh: true, defect: false } }).ok).toBe(false);

@@ -150,3 +150,5 @@
 .pick span { font-size: 12px; }
 .pick.on { background: var(--mustard); }
 .fry .chute-label { font-size: 11px; }
+.broiler.lanes-3 .lane { height: 40px; margin-bottom: 4px; }
+.broiler.lanes-3 .bp-belt .chip { scale: .8 .55; }
