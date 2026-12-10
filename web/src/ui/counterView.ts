@@ -74,6 +74,8 @@ export class CounterView {
     root.addEventListener('pointerdown', (ev) => this.onDown(ev), true);
     window.addEventListener('pointermove', (ev) => this.onMove(ev));
     window.addEventListener('pointerup', (ev) => this.onUp(ev));
+    // 터치가 취소되면(전화·알림 등) 든 물건을 내려놓습니다.
+    window.addEventListener('pointercancel', () => this.active && this.carry && this.endCarry());
     window.addEventListener('contextmenu', (ev) => {
       if (this.active && this.carry) {
         ev.preventDefault();
