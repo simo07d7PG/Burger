@@ -98,6 +98,19 @@ const HOWTO: Record<Role, string[]> = {
   ],
 };
 
+const CHATTER = {
+  patty: { rookie: ['패, 패티 올렸어요…!', '보관함 채웠어요! 맞죠?'], pro: ['패티 채웠어. 걱정 마!', '보관함 꽉 찼다~'] },
+  fries: { rookie: ['감자튀김 나가요! 아, 뜨거!', '사이드 보냈어요…!'], pro: ['감자 바삭하게 나간다!', '사이드 슈트로!'] },
+  burger: { rookie: ['버거… 완성이요!', '포장 잘 된 것 같아요!'], pro: ['버거 하나 추가요!', '따끈한 거 나간다~'] },
+  served: { rookie: ['손님 웃으셨어요!', '전달 완료… 휴'], pro: ['맛있게 드세요~', '한 팀 끝! 다음!'] },
+  critic: { rookie: ['평론가님이다… 떨려요', '별점… 잘 나왔으면'], pro: ['평론가님 만족하시길!', '기사 기대할게요~'] },
+  oops: { rookie: ['앗, 뭐가 빠졌어요…', '죄송해요 손님…'], pro: ['아차, 다음엔 꼼꼼히!', '빠진 거 확인하자!'] },
+  late: { rookie: ['늦었어요… 서둘러요!', '으악 시간이!'], pro: ['하나 놓쳤다. 집중!', '괜찮아, 다음 거 잡자'] },
+  rush: { rookie: ['손님이 엄청 와요!!', '어, 어떡해요 줄이…!'], pro: ['러시 왔다! 가자!', '손 빠르게, 차분하게!'] },
+  rushWin: { rookie: ['우리 해냈어요!!', '살았다… 최고예요!'], pro: ['깔끔했다! 수고!', '완벽한 러시였어'] },
+  rushEnd: { rookie: ['휴… 힘들었어요', '다음엔 더 잘할게요'], pro: ['한숨 돌리자. 재료 채워!', '다음 러시 준비하자'] },
+} as const;
+
 export class App {
   private local: LocalTransport;
   private t: SwitchTransport;
@@ -143,6 +156,7 @@ export class App {
     this.els.overlay = el('div', 'overlay', stage);
     this.els.coach = el('div', 'coach hidden', stage);
     this.els.rush = el('div', 'rush-banner hidden', stage);
+    this.els.chatter = el('div', 'chatter hidden', stage);
     this.els.coachBtn = el('button', 'coach-toggle', stage);
     this.els.coachBtn.addEventListener('click', () => {
       this.coachOn = !this.coachOn;
@@ -226,9 +240,11 @@ export class App {
       if (o.kind === 'critic' && r.zone === 'green' && !r.errors.length) this.hl.critics++;
       const critic = o.kind === 'critic' ? (r.zone === 'green' && !r.errors.length ? ' <span class="good">평론가 만족 ★</span>' : ' <span class="bad">평론가 불만</span>') : '';
       this.log.push(`<i class="dot z-${r.zone}"></i>${o.id} ${CHANNEL_NAME[o.channel]} <b>+${won(r.revenue + r.tip + r.freshBonus)}</b>${err}${critic}`);
+      this.chat('counter', r.errors.length ? 'oops' : o.kind === 'critic' ? 'critic' : 'served');
       play('ding');
     } else if (e.type === 'order.failed') {
       this.log.push(`<i class="dot z-over"></i><span class="bad">${e.orderId} 시간 초과</span>`);
+      this.chat(null, 'late', true);
       play('error');
     } else if (e.type === 'customer.left') {
       this.log.push(`<i class="dot z-over"></i><span class="bad">손님이 기다리다 떠났어요</span>`);
@@ -530,6 +546,7 @@ export class App {
     this.renderOverlay(s);
     this.renderCoach(s);
     this.renderRush(s);
+    this.watchChatter(s);
     this.debug.render();
   }
 
@@ -549,6 +566,48 @@ export class App {
       return true;
     }
   })();
+
+  /** AI 동료 무전 한마디: 6초에 한 번까지, 신입·숙련 말투가 다릅니다. */
+  private chatAt = 0;
+  private chatPrev: { phu: number; fries: number; burgers: number } | null = null;
+  private chat(role: Role | null, kind: keyof typeof CHATTER, force = false): void {
+    if (this.mode !== 'ai') return;
+    const bots = this.local.bots;
+    const ais = (['board', 'fry', 'counter'] as Role[]).filter((r) => bots.enabled[r]);
+    const who = role && bots.enabled[role] ? role : role ? null : ais[Math.floor(Math.random() * ais.length)];
+    if (!who) return;
+    const now = performance.now();
+    if (now - this.chatAt < (force ? 2500 : 6000)) return;
+    this.chatAt = now;
+    const skill = bots.workers[who].skill;
+    const lines = CHATTER[kind][skill];
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    const box = this.els.chatter;
+    setHtml(box, `<small>${ROLE_NAME[who]} · ${skill === 'pro' ? '숙련' : '신입'}</small>${esc(line)}`);
+    box.className = `chatter r-${who}`;
+    clearTimeout(this.chatTimer);
+    this.chatTimer = window.setTimeout(() => box.classList.add('hidden'), 2600);
+  }
+  private chatTimer = 0;
+
+  /** 공유 상태 변화로 AI 동료의 작업을 알아챕니다(보관함 패티·전달대 감자·버거). */
+  private watchChatter(s: SharedState): void {
+    if (s.phase !== 'open' && s.phase !== 'closing') {
+      this.chatPrev = null;
+      return;
+    }
+    const cur = {
+      phu: s.phu.reduce((a, p) => a + p.patties.length, 0),
+      fries: s.pass.filter((i) => i.kind.startsWith('fries:') || i.kind.startsWith('side:')).length,
+      burgers: s.pass.filter((i) => i.kind.startsWith('burger:')).length,
+    };
+    const prev = this.chatPrev;
+    this.chatPrev = cur;
+    if (!prev || Math.random() > 0.5) return; // 매번 말하면 시끄러워요
+    if (cur.phu > prev.phu) this.chat('fry', 'patty');
+    else if (cur.fries > prev.fries) this.chat('fry', 'fries');
+    else if (cur.burgers > prev.burgers) this.chat('board', 'burger');
+  }
 
   /** 점심·저녁 러시: 시작할 때 알리고, 끝나면 그 구간 성적을 보여 줍니다. */
   private rush: { day: number; idx: number; startDone: number; startFailed: number; startSos: number; showUntil: number } = { day: 0, idx: -1, startDone: 0, startFailed: 0, startSos: 0, showUntil: 0 };
@@ -582,6 +641,7 @@ export class App {
       if (idx % 2 === 0) {
         this.rush = { ...this.rush, startDone: st.ordersDone, startFailed: st.ordersFailed, startSos: st.sosTotal };
         setHtml(box, `<b>${name}!</b><span>손님이 몰려와요 · 버텨 봐요!</span>`);
+        this.chat(null, 'rush', true);
         box.className = 'rush-banner start';
         play('ding');
       } else {
@@ -591,6 +651,7 @@ export class App {
         const grade = failed === 0 && done > 0 ? (avg <= BALANCE.sos.green ? '완벽!' : '무사 통과') : failed <= 1 ? '아슬아슬' : '휴…';
         setHtml(box, `<b>${name} 끝! <em>${grade}</em></b><span>처리 ${done}건 · 실패 ${failed}건${done ? ` · 평균 ${avg}초` : ''}</span><small>잠깐 숨 돌리며 재료를 채워 두세요</small>`);
         box.className = 'rush-banner end';
+        this.chat(null, failed === 0 ? 'rushWin' : 'rushEnd', true);
         play(failed === 0 ? 'fanfare' : 'ding');
       }
       this.rush.showUntil = now + 3500;

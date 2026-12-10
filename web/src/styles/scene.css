@@ -165,3 +165,13 @@
 .rush-banner span { font-size: 15px; font-weight: 700; }
 .rush-banner small { font-size: 12px; opacity: .8; }
 @keyframes rushIn { from { transform: scale(.3) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* AI 동료 무전 한마디(무전기 아래 말풍선) */
+.chatter { position: absolute; left: 22px; top: 300px; z-index: 27; max-width: 300px; pointer-events: none; background: #fffbe6; color: var(--brown); border: 3px solid var(--brown);
+  border-radius: 12px; padding: 3px 10px 5px; font-size: 15px; font-weight: 700; box-shadow: 0 4px 0 rgba(0, 0, 0, .2); animation: rushIn .3s cubic-bezier(.2, 1.6, .4, 1); }
+.chatter::before { content: ''; position: absolute; left: 30px; top: -10px; border: 8px solid transparent; border-bottom-color: var(--brown); border-top: 0; }
+.chatter small { display: block; font-size: 11px; opacity: .7; }
+.chatter.hidden { display: none; }
+.chatter.r-board small { color: #b0521c; }
+.chatter.r-fry small { color: #a07a00; }
+.chatter.r-counter small { color: var(--ketchup); }
