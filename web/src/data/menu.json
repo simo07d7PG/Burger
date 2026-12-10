@@ -13,7 +13,11 @@
     { "id": "burger:doublecheese", "name": "더블 치즈", "price": 7500, "weight": 2, "unlock": "shop", "shopPrice": 40000,
       "recipe": ["bun_bottom", "patty_beef", "cheese", "patty_beef", "cheese", "pickle", "ketchup", "bun_top"] },
     { "id": "burger:bacondeluxe", "name": "베이컨 디럭스", "price": 8500, "weight": 2, "unlock": "shop", "shopPrice": 60000,
-      "recipe": ["bun_bottom", "patty_big", "cheese", "bacon", "tomato", "lettuce", "bbq", "bun_top"] }
+      "recipe": ["bun_bottom", "patty_big", "cheese", "bacon", "tomato", "lettuce", "bbq", "bun_top"] },
+    { "id": "burger:ice", "name": "아이스 버거", "price": 6000, "weight": 2, "unlock": "shop", "shopPrice": 30000, "special": true,
+      "recipe": ["bun_bottom", "patty_beef", "onion", "ice", "pickle", "bun_top"] },
+    { "id": "burger:haejang", "name": "해장 버거", "price": 9000, "weight": 2, "unlock": "shop", "shopPrice": 50000, "special": true,
+      "recipe": ["bun_bottom", "patty_beef", "cheese", "patty_beef", "cheese", "egg", "bbq", "bun_top"] }
   ],
   "sides": [
     { "id": "fries", "name": "감자튀김", "sizes": { "S": 1800, "M": 2300, "L": 2800 }, "unlock": "base" },

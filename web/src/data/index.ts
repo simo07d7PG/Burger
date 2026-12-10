@@ -6,7 +6,7 @@ import shopRaw from './shop.json';
 import keymapRaw from './keymap.json';
 
 export interface Ingredient { name: string; cost: number; emoji: string }
-export interface BurgerDef { id: string; name: string; price: number; weight: number; unlock: string; shopPrice?: number; recipe: string[] }
+export interface BurgerDef { id: string; name: string; price: number; weight: number; unlock: string; shopPrice?: number; recipe: string[]; /** 이색 메뉴(세계 특이 버거 조사에서 가져옴, 지우기 쉽게 표시) */ special?: boolean }
 export interface SideDef { id: string; name: string; price?: number; sizes?: Record<string, number>; unlock: string; shopPrice?: number }
 export interface DessertDef { id: string; name: string; price: number; unlock: string; shopPrice?: number; flavors?: { id: string; name: string }[] }
 export interface SetDef { name: string; fries: string; drink: string; friesPrice: number; drinkPrice: number }

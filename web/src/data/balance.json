@@ -24,7 +24,7 @@
   "line": { "max": 5, "patience": 75 },
   "board": { "toastSeconds": 8, "perfectToastWindow": 2, "spillOffset": 60, "perfectOffset": 14, "toasterSlots": 2, "rackMax": 2, "spots": 2, "restockSeconds": 3,
              "bins": { "bun": 12, "cheese": 20, "lettuce": 15, "tomato": 12, "onion": 15, "pickle": 20,
-                       "bacon": 10, "ketchup": 30, "mayo": 30, "bbq": 30 } },
+                       "bacon": 10, "ketchup": 30, "mayo": 30, "bbq": 30, "egg": 10, "ice": 20 } },
   "broiler": { "seconds": 40, "lanes": 2, "laneGap": 4, "exitTray": 4 },
   "phu": { "slots": 3, "capacity": 4, "freshSeconds": 45, "warnSeconds": 90, "holdSeconds": 120 },
   "fryer": { "baskets": 3, "grace": 10, "shakeAt": 15, "shakeWindow": 5, "shakePenalty": 5,

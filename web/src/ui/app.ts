@@ -68,6 +68,8 @@ const SHOP_DESC: Record<string, string> = {
   dispenser: '음료 컵 자리 2 → 4개',
   kiosk: '매장·포장 손님 절반이 직접 주문',
   packStation: '포장 자리 2 → 3개',
+  'burger:ice': '이색 · 일본 아이스 와퍼풍 (빙수 얼음 한 층)',
+  'burger:haejang': '이색 · 한국 해장 와퍼풍 (반숙 에그)',
 };
 
 const HOWTO: Record<Role, string[]> = {

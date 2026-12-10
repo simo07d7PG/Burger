@@ -23,11 +23,13 @@ interface Carry {
 }
 
 const SQUEEZE_LEN = 150;
-const BIN_ORDER = ['cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'bacon', 'ketchup', 'mayo', 'bbq'];
+const BIN_ORDER = ['cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'bacon', 'egg', 'ice', 'ketchup', 'mayo', 'bbq'];
+/** 이색 메뉴 전용 재료: 그 메뉴를 팔 때만 레일에 놓습니다. */
+const EXTRA_BINS = new Set(['egg', 'ice']);
 const JITTER = 6;
 const SAUCES = new Set(['ketchup', 'mayo', 'bbq']);
 const CRUMB: Record<string, string> = {
-  cheese: '#ffc928', lettuce: '#7fcf4a', tomato: '#e8392b', onion: '#efe3f5', pickle: '#6c9e2e', bacon: '#c2372a', ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10',
+  cheese: '#ffc928', lettuce: '#7fcf4a', tomato: '#e8392b', onion: '#efe3f5', pickle: '#6c9e2e', bacon: '#c2372a', egg: '#ffd23a', ice: '#dff4ff', ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10',
 };
 
 function canAddLayerOn(s: BoardState, spot: number, now: number): boolean {
@@ -665,7 +667,8 @@ export class BoardView {
     );
 
     // 앞쪽 재료 레일
-    const bins = BIN_ORDER.map((b) => {
+    const used = new Set(this.ctx().selling.flatMap((m) => m.recipe));
+    const bins = BIN_ORDER.filter((b) => !EXTRA_BINS.has(b) || used.has(b)).map((b) => {
       const cap = (bal.board.bins as Record<string, number>)[b];
       const n = s.bins[b];
       const low = n <= Math.ceil(cap / 4);

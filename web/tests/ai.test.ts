@@ -3,12 +3,13 @@ import { Host } from '../src/shared/host';
 import { AiTeam } from '../src/bots/ai';
 import type { Role } from '../src/shared/types';
 
-function runDay(day: number, seed: number) {
+function runDay(day: number, seed: number, menus: string[] = []) {
   const h = new Host({ seed, mode: 'ai' });
   h.addPlayer('p', 'AI', 'board');
   const team = new AiTeam(h, 'pro');
   for (const r of ['board', 'fry', 'counter'] as Role[]) team.enabled[r] = true;
   h.state.money = 1e9;
+  h.state.owned.menus.push(...menus);
   h.startDay(day);
   h.apply('p', { type: 'ready', on: true });
   for (let i = 0; i < 20000 && h.state.phase !== 'settlement'; i++) {
@@ -32,6 +33,17 @@ describe('AI 팀원', () => {
     const h = runDay(2, 8);
     expect(h.state.phase).toBe('settlement');
     expect(h.state.lastSettlement!.stats.ordersDone).toBeGreaterThan(15);
+  });
+});
+
+describe('이색 메뉴', () => {
+  it('아이스·해장 버거를 사면 주문이 들어오고 AI가 만들어 낸다', () => {
+    const h = runDay(2, 11, ['burger:ice', 'burger:haejang']);
+    expect(h.state.phase).toBe('settlement');
+    const done = Object.values(h.state.orders).filter((o) => o.state === 'done');
+    const kinds = done.flatMap((o) => o.lines.map((l) => l.kind.split('|')[0]));
+    expect(kinds.some((k) => k === 'burger:ice' || k === 'burger:haejang')).toBe(true);
+    expect(h.state.lastSettlement!.stats.itemErrors).toBe(0);
   });
 });
 

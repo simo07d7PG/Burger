@@ -85,5 +85,11 @@
 .c-bbq { background: radial-gradient(circle at 35% 30%, #b7562a 0 12%, #6e2a10 40%); }
 .c-bun, .c-bun_bottom, .c-bun_top { background: radial-gradient(circle at 35% 30%, #ffd99a 0 15%, #e39b47 45%, #b96a20); }
 
+/* 이색 메뉴 재료 */
+.ly-egg { height: 14px; width: 190px; border-radius: 50%; background: radial-gradient(ellipse 34px 9px at 50% 45%, #ffc21a 0 70%, #f29e00 85%, transparent 90%), radial-gradient(ellipse 96px 8px at 50% 50%, #fffdf5 0 88%, #eadfc8 94%, transparent); }
+.ly-ice { height: 12px; width: 180px; border-radius: 6px; background: repeating-linear-gradient(80deg, #f4fbff 0 8px, #c9ebff 8px 12px, #ffffff 12px 18px); box-shadow: 0 0 6px rgba(160, 220, 255, .9); opacity: .95; }
+.c-egg { background: radial-gradient(circle at 50% 50%, #ffc21a 0 30%, #f29e00 34%, #fffdf5 38% 80%, #eadfc8 84%); }
+.c-ice { background: conic-gradient(#f4fbff 0 15%, #c9ebff 15% 30%, #fff 30% 48%, #b8e3ff 48% 62%, #f4fbff 62% 80%, #d8f1ff 80%); border-radius: 22%; box-shadow: 0 0 6px rgba(160, 220, 255, .9); }
+
 /* ---------- 완성 버거 ---------- */
 .burger-art { display: flex; flex-direction: column-reverse; align-items: center; }
