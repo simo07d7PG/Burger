@@ -7,7 +7,7 @@ import { delegate, el, esc, setHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
 import { chip } from './art';
 import type { Kit } from './kit';
-import { play } from './sfx';
+import { play, playSweep } from './sfx';
 
 interface Carry {
   src: string;
@@ -55,6 +55,8 @@ export class CounterView {
   private msg: { text: string; until: number } | null = null;
   private lastFrame = performance.now();
   private combo = 0;
+  /** 오늘 최고 콤보(정산 하이라이트) */
+  bestCombo = 0;
   /** 방금 건넨 주문: 손님 반응 연출 */
   private served: { at: number; ok: boolean; channel: string } | null = null;
   active = false;
@@ -183,6 +185,7 @@ export class CounterView {
     }
     this.run({ type: 'pos.clear' });
     this.kit.pop(`주문 ${r.data} 접수!`, cx, cy - 20, 'big');
+    play('register');
   }
 
   private handover(spot: number, cx: number, cy: number): void {
@@ -200,6 +203,8 @@ export class CounterView {
       this.kit.pop(`빠진 것 ${res.errors.length}개 — 환불`, cx, cy, 'bad');
     } else {
       this.combo++;
+      this.bestCombo = Math.max(this.bestCombo, this.combo);
+      play('fanfare');
       this.kit.pop(`+${won(res.revenue + res.tip + res.freshBonus)}`, cx, cy - 20, 'big');
       if (res.tip) this.kit.pop('빠르다! 팁', cx + 60, cy + 10, 'gold');
       if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
@@ -317,7 +322,7 @@ export class CounterView {
         c.reqs.push(over.slice(4));
         this.kit.hold(this.ghostHtml(c.src), 'carry-fry carry-ct');
         this.root.querySelector(`[data-src="${over}"]`)?.classList.add('swept');
-        play('place');
+        playSweep(c.reqs.length);
       }
     }
     if (c.held && this.isPourable()) {

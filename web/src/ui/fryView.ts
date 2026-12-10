@@ -292,7 +292,10 @@ export class FryView {
       const i = Number(c.src.slice(7));
       if (!c.moved || ev.clientY - c.startY > 20 * this.kit.toStage(0, 0).scale) {
         this.endCarry();
-        if (this.dispatch({ type: 'basket.drop', basket: i })) this.kit.land(ev.clientX, ev.clientY, '#ffe28a', 10);
+        if (this.dispatch({ type: 'basket.drop', basket: i })) {
+          this.kit.land(ev.clientX, ev.clientY, '#ffe28a', 10);
+          play('sizzle');
+        }
       } else {
         this.endCarry();
         this.kit.pop('아래로 끌어 기름에 담가요', ev.clientX, ev.clientY, 'dim');
@@ -348,7 +351,10 @@ export class FryView {
       const b = this.state.baskets[i];
       if (b.state === 'loading') {
         if (tk === 'oil' || (tk === 'basket' && Number(tv) === i)) {
-          if (this.dispatch({ type: 'basket.drop', basket: i })) this.kit.land(cx, cy, '#ffe28a', 10);
+          if (this.dispatch({ type: 'basket.drop', basket: i })) {
+            this.kit.land(cx, cy, '#ffe28a', 10);
+            play('sizzle');
+          }
         } else this.kit.pop('기름에 담가요', cx, cy, 'dim');
         return;
       }

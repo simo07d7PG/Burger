@@ -18,7 +18,7 @@ import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
-import { play } from './sfx';
+import { isMuted, play, setMuted } from './sfx';
 
 const ME = 'p1';
 type Mode = 'ai' | 'solo' | 'online';
@@ -152,6 +152,8 @@ export class App {
       }
     });
     this.stageEl = stage;
+    this.els.muteBtn = el('button', 'mute-toggle', stage);
+    this.els.muteBtn.addEventListener('click', () => setMuted(!isMuted()));
     const kit = new Kit(stage);
     stage.addEventListener('pointerdown', () => this.touch(), true);
     this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
@@ -218,6 +220,9 @@ export class App {
       const o = s.orders[e.orderId];
       const r = o.result!;
       const err = r.errors.length ? ` <span class="bad">오류 ${r.errors.length}</span>` : '';
+      const sos = (o.closedAt ?? s.time) - o.createdAt;
+      if (!r.errors.length && (this.hl.fastest === null || sos < this.hl.fastest.sos)) this.hl.fastest = { id: o.id, sos };
+      if (o.kind === 'critic' && r.zone === 'green' && !r.errors.length) this.hl.critics++;
       const critic = o.kind === 'critic' ? (r.zone === 'green' && !r.errors.length ? ' <span class="good">평론가 만족 ★</span>' : ' <span class="bad">평론가 불만</span>') : '';
       this.log.push(`<i class="dot z-${r.zone}"></i>${o.id} ${CHANNEL_NAME[o.channel]} <b>+${won(r.revenue + r.tip + r.freshBonus)}</b>${err}${critic}`);
       play('ding');
@@ -457,9 +462,15 @@ export class App {
     this.netTick(s);
     // 새 하루(준비)마다 작업대를 새로 차립니다. 다시 접속했다면 맡겨 둔 상태로 되돌립니다.
     if (s.phase !== this.lastPhase) {
-      if ((s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') && this.lastPhase && this.lastPhase !== 'lobby') this.recordDay(s);
+      if ((s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') && this.lastPhase && this.lastPhase !== 'lobby') {
+        this.hl.combo = Math.max(this.board.bestCombo, this.counter.bestCombo);
+        this.recordDay(s);
+        play(s.phase === 'gameover' ? 'error' : 'fanfare');
+      }
       if (s.phase === 'open') this.idle.last = s.time;
       if (s.phase === 'prep') {
+        this.hl = { fastest: null, critics: 0, combo: 0 };
+        this.board.bestCombo = this.counter.bestCombo = 0;
         this.board.reset();
         this.fry.reset();
         this.counter.reset();
@@ -495,6 +506,8 @@ export class App {
   }
 
   private stageEl!: HTMLElement;
+  /** 오늘의 하이라이트(정산 화면) */
+  private hl: { fastest: { id: number; sos: number } | null; critics: number; combo: number } = { fastest: null, critics: 0, combo: 0 };
   /** 첫 플레이 안내(손가락). 1일 차엔 기본 켜짐, 끄면 기억합니다. */
   private coachOn = (() => {
     try {
@@ -509,6 +522,7 @@ export class App {
     const allowed = live && s.day === 1;
     this.els.coachBtn.classList.toggle('hidden', !allowed);
     this.els.coachBtn.textContent = this.coachOn ? '안내 끄기' : '안내 켜기';
+    this.els.muteBtn.textContent = isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기';
     let hint = null;
     if (allowed && this.coachOn) {
       hint = this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
@@ -543,6 +557,15 @@ export class App {
       fry: n('fry') + this.fry.alerts(s.time),
       counter: open.filter((o) => !s.bags[o.id]).length + this.counter.alerts(),
     };
+  }
+
+  private highlightLine(): string {
+    const h = this.hl;
+    const parts: string[] = [];
+    if (h.fastest) parts.push(`가장 빠른 주문 <b>${h.fastest.id}번 ${Math.round(h.fastest.sos)}초</b>`);
+    if (h.combo >= 2) parts.push(`최고 콤보 <b>×${h.combo}</b>`);
+    if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
+    return parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '';
   }
 
   private idleLine(): string {
@@ -649,7 +672,7 @@ export class App {
         </div>
         <div class="rc-btns"><button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
           <button class="arcade yellow small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
-        ${this.idleLine()}</div>`;
+        ${this.highlightLine()}${this.idleLine()}</div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
       const ev = eventDef(s.event);

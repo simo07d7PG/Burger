@@ -7,7 +7,7 @@ import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerf
 import { delegate, el, esc, setHtml } from './dom';
 import { ingName } from './format';
 import { chip, layer } from './art';
-import { play } from './sfx';
+import { play, playSweep } from './sfx';
 import type { Kit } from './kit';
 
 interface Carry {
@@ -61,6 +61,8 @@ export class BoardView {
   private ghost: HTMLElement;
   private dwell: { bin: string; timer: ReturnType<typeof setTimeout> } | null = null;
   private carry: Carry | null = null;
+  /** 오늘 최고 콤보(정산 하이라이트) */
+  bestCombo = 0;
   private combo = 0;
   /** 솔로 간소: 번이 늘 구워져 있음 */
   solo = false;
@@ -259,6 +261,7 @@ export class BoardView {
     }
     c.handful.push(ing);
     c.lastBin = ing;
+    if (c.handful.length > 1) playSweep(c.handful.length);
     this.ghost.className = 'carry carry-handful';
     this.ghost.innerHTML = `<div class="handful">${c.handful.map((x, i) => `<span style="--i:${i}">${chip(x, 'l')}</span>`).join('')}</div>`;
     play('place');
@@ -500,6 +503,7 @@ export class BoardView {
       return;
     }
     this.combo++;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
     const put = r.ops.find((o) => o.type === 'pass.put');
     const name = put && put.type === 'pass.put' ? burgerName(put.kind) : '';
     this.els.chute.querySelector('.chute-slide')?.classList.add('whoosh');

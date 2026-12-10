@@ -1,35 +1,75 @@
 import type { Sfx } from '../stations/types';
 
 let ctx: AudioContext | null = null;
-let muted = false;
+let muted = (() => {
+  try {
+    return localStorage.getItem('bt.mute') === '1';
+  } catch {
+    return false;
+  }
+})();
 
-const TONES: Record<Sfx, [number, number, OscillatorType]> = {
-  place: [520, 0.05, 'triangle'],
-  wrap: [880, 0.12, 'sine'],
-  error: [160, 0.15, 'square'],
-  ding: [1200, 0.1, 'sine'],
-  trash: [110, 0.2, 'sawtooth'],
+/** 음 하나: [주파수, 길이(초), 파형, 시작 지연(초)] */
+type Note = [number, number, OscillatorType, number?];
+
+const SOUNDS: Record<Sfx, Note[]> = {
+  place: [[520, 0.05, 'triangle']],
+  wrap: [[660, 0.08, 'sine'], [990, 0.12, 'sine', 0.07]],
+  error: [[160, 0.15, 'square']],
+  ding: [[1200, 0.1, 'sine']],
+  trash: [[110, 0.2, 'sawtooth']],
+  // 결제: 금전등록기 "철컥-띵"
+  register: [[300, 0.04, 'square'], [1568, 0.09, 'sine', 0.05], [2093, 0.14, 'sine', 0.11]],
+  // 손님에게 건넴: 짧은 팡파르(도-미-솔)
+  fanfare: [[523, 0.09, 'triangle'], [659, 0.09, 'triangle', 0.09], [784, 0.2, 'triangle', 0.18]],
+  // 기름에 담금: 낮게 지글
+  sizzle: [[90, 0.25, 'sawtooth'], [140, 0.2, 'sawtooth', 0.05]],
+  // 쓸어 담기 한 개(음높이는 playSweep이 올림)
+  sweep: [[600, 0.05, 'triangle']],
 };
+
+export function isMuted(): boolean {
+  return muted;
+}
 
 export function setMuted(m: boolean): void {
   muted = m;
+  try {
+    localStorage.setItem('bt.mute', m ? '1' : '0');
+  } catch {
+    /* 무시 */
+  }
+}
+
+function tone(freq: number, dur: number, type: OscillatorType, delay = 0, vol = 0.08): void {
+  ctx ??= new AudioContext();
+  const t = ctx.currentTime + delay;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t);
+  o.stop(t + dur);
 }
 
 export function play(s: Sfx | undefined): void {
   if (!s || muted) return;
   try {
-    ctx ??= new AudioContext();
-    const [freq, dur, type] = TONES[s];
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.08, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + dur);
+    for (const [f, d, type, delay] of SOUNDS[s]) tone(f, d, type, delay ?? 0);
   } catch {
     /* 오디오를 못 쓰는 환경은 무시 */
+  }
+}
+
+/** 쓸어 담을 때 n번째 집기마다 음이 반음씩 올라갑니다(도레미 느낌). */
+export function playSweep(n: number): void {
+  if (muted) return;
+  try {
+    tone(523 * Math.pow(2, Math.min(n, 12) / 12 * 2), 0.06, 'triangle');
+  } catch {
+    /* 무시 */
   }
 }

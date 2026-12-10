@@ -151,3 +151,5 @@
 @keyframes coachbob { to { transform: translateY(8px); } }
 .coach-toggle { position: absolute; z-index: 33; right: 8px; bottom: 8px; font-size: 12px; padding: 3px 10px; border-radius: 10px; background: rgba(43, 24, 16, .8); color: var(--cream); border: none; cursor: pointer; }
 .coach-toggle.hidden { display: none; }
+.mute-toggle { position: absolute; z-index: 33; right: 92px; bottom: 8px; font-size: 12px; padding: 3px 10px; border-radius: 10px; background: rgba(43, 24, 16, .8); color: var(--cream); border: none; cursor: pointer; }
+.stage.menu .mute-toggle { right: 8px; }
