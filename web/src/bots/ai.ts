@@ -41,6 +41,14 @@ abstract class Worker<S> {
     this.state = this.create();
   }
 
+  /** 온라인: 끊긴 사람의 작업대 상태를 그대로 이어받습니다. */
+  takeOver(state: unknown): void {
+    this.state = structuredClone(state) as S;
+    this.afterTakeOver();
+  }
+
+  protected afterTakeOver(): void {}
+
   tick(dt: number): void {
     const s = this.host.state;
     if (s.phase !== this.lastPhase) {
@@ -72,6 +80,32 @@ export class BoardAI extends Worker<BoardState> {
     const b = createBoard(BALANCE, up.toaster4 ? 4 : BALANCE.board.toasterSlots);
     this.targets = b.spots.map(() => null);
     return b;
+  }
+
+  /** 사람이 만들던 버거: 지금 쌓인 재료를 모두 포함하는 부족한 메뉴를 목표로 잡고, 없으면 버립니다. */
+  protected afterTakeOver(): void {
+    this.targets = this.state.spots.map(() => null);
+    const short = computeShortage(this.openOrders(), this.host.state.pass, sharedBags(this.host.state), 'board');
+    this.state.spots.forEach((sp, i) => {
+      if (sp.length === 0) return;
+      const have = sp.map((l) => l.ing);
+      const kind = Object.keys(short).find((k) => {
+        const def = burgerDef(k);
+        if (!def) return false;
+        const rest = [...recipeWithMod(def.recipe, kindMod(k))];
+        return have.every((ing) => {
+          const j = rest.indexOf(ing);
+          if (j < 0) return false;
+          rest.splice(j, 1);
+          return true;
+        });
+      });
+      if (kind) this.targets[i] = kind;
+      else {
+        this.select(i);
+        this.run({ type: 'spot.trash' });
+      }
+    });
   }
 
   private run(cmd: BoardCommand): boolean {
@@ -111,8 +145,13 @@ export class BoardAI extends Worker<BoardState> {
       if (!kind || s.spots[i].length === 0) continue;
       const def = burgerDef(kind);
       if (!def) continue;
-      const recipe = recipeWithMod(def.recipe, kindMod(kind));
-      const next = recipe[s.spots[i].length];
+      // 남은 재료(레시피 − 이미 쌓인 것). 순서는 상관없지만 위 번은 맨 마지막.
+      const recipe = [...recipeWithMod(def.recipe, kindMod(kind))];
+      for (const l of s.spots[i]) {
+        const j = recipe.indexOf(l.ing);
+        if (j >= 0) recipe.splice(j, 1);
+      }
+      const next = recipe[0] ?? 'bun_top';
       this.select(i);
       if (next === 'bun_top') return this.run({ type: 'crown', dx: 0 });
       if (PATTY_TYPES.includes(next)) {
@@ -127,7 +166,7 @@ export class BoardAI extends Worker<BoardState> {
       if (s.bins[next] <= 0) return this.run({ type: 'restock', bin: next });
       // 사람이 레일을 한 번에 쓸어 담듯, 이어지는 토핑을 한 동작에 올립니다.
       let ok = false;
-      for (let k = s.spots[i].length; k < recipe.length; k++) {
+      for (let k = 0; k < recipe.length; k++) {
         const ing = recipe[k];
         if (ing === 'bun_top' || PATTY_TYPES.includes(ing) || (this.state.bins[ing] ?? 0) <= 0) break;
         if (!this.run({ type: 'add', ingredient: ing, dx: 0 })) break;

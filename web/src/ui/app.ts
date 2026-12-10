@@ -1,4 +1,6 @@
 import { LocalTransport } from '../net/local';
+import { SwitchTransport } from '../net/switch';
+import { WsTransport } from '../net/ws';
 import type { HostEvent } from '../shared/host';
 import type { Role, SharedState } from '../shared/types';
 import { BoardView } from './boardView';
@@ -17,6 +19,40 @@ import { burger } from './art';
 import { play } from './sfx';
 
 const ME = 'p1';
+type Mode = 'ai' | 'solo' | 'online';
+
+const NAMES = ['감자', '피클', '치즈', '양파', '케첩', '머스터드', '베이컨', '토마토', '너겟', '셰이크'];
+
+function myName(): string {
+  try {
+    const saved = localStorage.getItem('bt.name');
+    if (saved) return saved;
+    const n = `${NAMES[Math.floor(Math.random() * NAMES.length)]}${Math.floor(10 + Math.random() * 90)}`;
+    localStorage.setItem('bt.name', n);
+    return n;
+  } catch {
+    return `알바${Math.floor(10 + Math.random() * 90)}`;
+  }
+}
+
+/** 온라인 서버 주소. 빌드 때 VITE_SERVER_URL로 정하거나, 서버가 이 페이지를 직접 제공하면 같은 주소를 씁니다. */
+async function findServer(): Promise<string | null> {
+  const env = (import.meta.env.VITE_SERVER_URL as string | undefined) || '';
+  const base = env || new URL('./', location.href).href;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2500);
+    const r = await fetch(new URL('health', base.endsWith('/') ? base : base + '/'), { signal: ctl.signal });
+    clearTimeout(timer);
+    const j = (await r.json()) as { burger?: boolean };
+    if (!j.burger) return null;
+    const u = new URL('ws', base.endsWith('/') ? base : base + '/');
+    u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+    return u.href;
+  } catch {
+    return null;
+  }
+}
 
 const PICK_DESC: Record<Role, string> = {
   board: '버거 조립',
@@ -59,7 +95,20 @@ const HOWTO: Record<Role, string[]> = {
 };
 
 export class App {
-  private t: LocalTransport;
+  private local: LocalTransport;
+  private t: SwitchTransport;
+  private mode: Mode = 'ai';
+  private server: string | null = null;
+  private serverChecked = false;
+  private name = myName();
+  private roomCode = '';
+  private codeInput = '';
+  private netMsg = '';
+  private retryAt = 0;
+  private reportAt = 0;
+  private lastPhase = '';
+  private pendingResume: { role: Role; state: unknown } | null = null;
+  private dbgBtn: HTMLElement;
   private view: Role = 'board';
   private board: BoardView;
   private fry: FryView;
@@ -69,7 +118,8 @@ export class App {
   private els: Record<string, HTMLElement> = {};
 
   constructor(root: HTMLElement) {
-    this.t = new LocalTransport(ME, { role: 'board' });
+    this.local = new LocalTransport(ME, { role: 'board' });
+    this.t = new SwitchTransport(this.local);
     const stage = el('div', 'stage', root);
     this.els.scene = el('div', 'scene view-board', stage);
     el('div', 'wall', this.els.scene);
@@ -87,8 +137,9 @@ export class App {
     this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
     this.fry = new FryView(this.els.fryRoot, this.t, kit);
     this.counter = new CounterView(this.els.counterRoot, this.t, kit);
-    this.debug = new DebugPanel(stage, this.t, { view: () => this.view, setView: (r) => this.setView(r) });
+    this.debug = new DebugPanel(stage, this.local, { view: () => this.view, setView: (r) => this.setView(r) });
     const dbg = el('button', 'dbg-open', stage);
+    this.dbgBtn = dbg;
     dbg.textContent = '개발자 도구';
     dbg.addEventListener('click', () => this.debug.toggle());
 
@@ -98,12 +149,23 @@ export class App {
       if (k === 'tab' && this.solo) this.setView(v as Role);
     });
     delegate(this.els.overlay, (act) => this.overlayAct(act));
+    this.els.overlay.addEventListener('input', (ev) => {
+      const t = ev.target as HTMLInputElement;
+      if (t.name === 'room') this.codeInput = t.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    });
     this.t.onEvent((e) => this.onEvent(e));
     window.addEventListener('keydown', (e) => this.onKey(e));
     window.addEventListener('resize', () => this.fit(stage));
     this.fit(stage);
 
-    this.t.start();
+    this.local.start();
+    void findServer().then((url) => {
+      this.server = url;
+      this.serverChecked = true;
+      // 초대 링크(?room=ABCD)로 들어오면 바로 그 방에 들어갑니다.
+      const invite = new URLSearchParams(location.search).get('room');
+      if (url && invite) this.goOnline(invite.toUpperCase());
+    });
     const loop = () => {
       this.render();
       requestAnimationFrame(loop);
@@ -125,7 +187,8 @@ export class App {
     this.els.scene.className = `scene view-${r}`;
     this.fry.active = r === 'fry';
     this.counter.active = r === 'counter';
-    for (const x of ['board', 'fry', 'counter'] as Role[]) this.t.bots.enabled[x] = !this.solo && x !== r;
+    if (this.mode === 'online') return;
+    for (const x of ['board', 'fry', 'counter'] as Role[]) this.local.bots.enabled[x] = !this.solo && x !== r;
     if (!this.solo) void this.t.send({ type: 'role.select', role: r });
   }
 
@@ -142,14 +205,14 @@ export class App {
       play('error');
     } else if (e.type === 'customer.left') {
       this.log.push(`<i class="dot z-over"></i><span class="bad">손님이 기다리다 떠났어요</span>`);
-    } else if (e.type === 'ping' && e.from !== ME) {
+    } else if (e.type === 'ping' && e.from !== this.t.playerId) {
       play('ding');
     }
     if (this.log.length > 20) this.log.splice(0, this.log.length - 20);
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (e.key === '`') {
+    if (e.key === '`' && this.mode !== 'online') {
       this.debug.toggle();
       e.preventDefault();
       return;
@@ -164,35 +227,170 @@ export class App {
   private overlayAct(act: string): void {
     const s = this.t.state();
     if (act === 'ready') {
-      if (s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
-        this.board.reset();
-        this.fry.reset();
-        this.counter.reset();
-        this.shopMsg = '';
-      }
-      void this.t.send({ type: 'ready', on: true });
+      if (s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') this.shopMsg = '';
+      const me = s.players.find((p) => p.id === this.t.playerId);
+      // 온라인 로비·정산에서는 다시 누르면 준비를 취소합니다.
+      void this.t.send({ type: 'ready', on: this.mode === 'online' && s.phase !== 'prep' ? !me?.ready : true });
     } else if (act.startsWith('buy:')) {
       void this.t.send({ type: 'shop.buy', id: act.slice(4) }).then((r) => {
         play(r.ok ? 'wrap' : 'error');
         this.shopMsg = r.ok ? `${shopItem(act.slice(4))?.name} 구매! 내일부터 적용돼요` : r.error === 'money' ? '자금이 모자라요' : '살 수 없어요';
       });
     } else if (act.startsWith('pick:')) {
-      this.setView(act.slice(5) as Role);
+      const r = act.slice(5) as Role;
+      if (this.mode === 'online') {
+        void this.t.send({ type: 'role.select', role: r }).then((res) => {
+          if (res.ok) this.setView(r);
+          else play('error');
+        });
+      } else this.setView(r);
     } else if (act.startsWith('mode:')) {
-      this.solo = act === 'mode:solo';
-      this.t.host.setMode(this.solo ? 'solo' : 'ai');
+      const m = act.slice(5) as Mode;
+      if (m === 'online') {
+        if (!this.server) return;
+        this.mode = 'online';
+        this.netMsg = '';
+        this.solo = false;
+        this.board.solo = this.fry.solo = this.counter.solo = false;
+        return;
+      }
+      if (this.mode === 'online') this.goOffline();
+      this.mode = m;
+      this.solo = m === 'solo';
+      this.local.host.setMode(this.solo ? 'solo' : 'ai');
       this.board.solo = this.fry.solo = this.counter.solo = this.solo;
       this.setView(this.view);
     } else if (act.startsWith('skill:')) {
-      this.t.bots.setSkill(act.slice(6) as Skill);
+      this.local.bots.setSkill(act.slice(6) as Skill);
+    } else if (act === 'room:new') {
+      this.goOnline('');
+    } else if (act === 'room:join') {
+      if (this.codeInput.length === 4) this.goOnline(this.codeInput);
+      else this.netMsg = '방 코드 4글자를 넣어 주세요';
+    } else if (act === 'room:leave') {
+      this.goOffline();
+      this.mode = 'online';
+    } else if (act === 'room:copy') {
+      const u = new URL(location.href);
+      u.searchParams.set('room', this.roomCode);
+      void navigator.clipboard?.writeText(u.href).then(
+        () => (this.netMsg = '초대 링크를 복사했어요'),
+        () => (this.netMsg = u.href),
+      );
     }
+  }
+
+  // ---------- 온라인 ----------
+
+  private goOnline(code: string): void {
+    if (!this.server) return;
+    this.t.online?.close();
+    this.mode = 'online';
+    this.solo = false;
+    this.board.solo = this.fry.solo = this.counter.solo = false;
+    this.netMsg = '연결 중…';
+    const ws = new WsTransport(this.server, code, this.name);
+    ws.onWelcome(() => {
+      this.roomCode = ws.room;
+      this.netMsg = '';
+      this.retryAt = 0;
+      if (ws.resume) this.pendingResume = ws.resume;
+    });
+    this.t.use(ws);
+  }
+
+  private goOffline(): void {
+    const ws = this.t.online;
+    this.roomCode = '';
+    this.retryAt = 0;
+    this.pendingResume = null;
+    if (ws) ws.close();
+    this.t.use(this.local);
+    this.mode = 'ai';
+    this.lastPhase = this.local.state().phase;
+    this.setView(this.view);
+  }
+
+  /** 끊기면 2초마다 같은 방·같은 이름으로 다시 들어갑니다(자리는 서버가 지켜 둠). */
+  private netTick(s: SharedState): void {
+    const ws = this.t.online;
+    if (!ws) return;
+    if (ws.status === 'closed') {
+      if (!this.roomCode) {
+        // 방에 들어가기 전에 끊김(없는 방, 서버 꺼짐 등)
+        this.netMsg = ws.error || '서버에 연결하지 못했어요';
+        this.t.use(this.local);
+        return;
+      }
+      const now = performance.now();
+      if (!this.retryAt) this.retryAt = now + 2000;
+      else if (now >= this.retryAt) {
+        this.retryAt = now + 4000;
+        this.goOnline(this.roomCode);
+      }
+      return;
+    }
+    if (ws.rejected) {
+      // 없는 방, 가득 찬 방(서버가 다시 켜져 방이 사라진 경우 포함)
+      this.netMsg = ws.error;
+      this.roomCode = '';
+      ws.close();
+      this.t.use(this.local);
+      return;
+    }
+    if (!ws.ready) return;
+    // 서버가 정해 준 내 포지션을 따라갑니다.
+    const me = s.players.find((p) => p.id === ws.playerId);
+    if (me?.role && me.role !== this.view) this.setView(me.role);
+    // 1초마다 내 작업대 상태를 맡겨 둡니다(끊기면 AI가 여기서부터 이어받음).
+    const live = s.phase === 'prep' || s.phase === 'open' || s.phase === 'closing';
+    const now = performance.now();
+    if (live && now >= this.reportAt) {
+      this.reportAt = now + 1000;
+      ws.reportStation(this.view, this.viewState(this.view));
+    }
+  }
+
+  private viewState(r: Role): unknown {
+    return r === 'board' ? this.board.state : r === 'fry' ? this.fry.state : this.counter.state;
+  }
+
+  /** 포지션별 무전기 이름표(온라인: 나 / 친구 이름 / AI) */
+  private labels(s: SharedState): Record<Role, string> | undefined {
+    if (this.mode !== 'online') return undefined;
+    const out = {} as Record<Role, string>;
+    for (const r of ['board', 'fry', 'counter'] as Role[]) {
+      const p = s.players.find((x) => x.role === r && !x.bot);
+      out[r] = !p ? 'AI' : p.id === this.t.playerId ? '나' : p.name;
+    }
+    return out;
   }
 
   private render(): void {
     const s = this.t.state();
+    this.netTick(s);
+    // 새 하루(준비)마다 작업대를 새로 차립니다. 다시 접속했다면 맡겨 둔 상태로 되돌립니다.
+    if (s.phase !== this.lastPhase) {
+      if (s.phase === 'prep') {
+        this.board.reset();
+        this.fry.reset();
+        this.counter.reset();
+      }
+      this.lastPhase = s.phase;
+    }
+    if (this.pendingResume && this.t.online?.ready) {
+      const { role, state } = this.pendingResume;
+      const copy = structuredClone(state);
+      if (role === 'board') this.board.state = copy as typeof this.board.state;
+      else if (role === 'fry') this.fry.state = copy as typeof this.fry.state;
+      else this.counter.state = copy as typeof this.counter.state;
+      this.pendingResume = null;
+    }
+    this.dbgBtn.classList.toggle('hidden', this.mode === 'online');
+    const aiOn = this.mode === 'online' ? this.onlineBots(s) : this.local.bots.enabled;
     renderChalk(this.els.chalk, s);
     renderClock(this.els.clock, s);
-    renderRadio(this.els.radio, s, ME, this.t.bots.enabled, this.solo ? this.badges(s) : null, this.view);
+    renderRadio(this.els.radio, s, this.t.playerId, aiOn, this.solo ? this.badges(s) : null, this.view, this.labels(s));
     renderKds(this.els.kds, s, this.view, this.log, sharedBags(s));
     // 솔로에서는 안 보이는 작업대도 시간이 흐르도록 함께 갱신합니다.
     if (this.view === 'board' || this.solo) this.board.render(s);
@@ -200,6 +398,11 @@ export class App {
     if (this.view === 'counter' || this.solo) this.counter.render(s);
     this.renderOverlay(s);
     this.debug.render();
+  }
+
+  private onlineBots(s: SharedState): Record<Role, boolean> {
+    const has = (r: Role) => s.players.some((p) => p.role === r && !p.bot);
+    return { board: !has('board'), fry: !has('fry'), counter: !has('counter') };
   }
 
   private shopMsg = '';
@@ -215,6 +418,36 @@ export class App {
       fry: n('fry') + this.fry.alerts(s.time),
       counter: open.filter((o) => !s.bags[o.id]).length + this.counter.alerts(),
     };
+  }
+
+  /** 온라인 준비 버튼: 누가 기다리는지 함께 */
+  private readyLabel(s: SharedState, label: string): string {
+    const humans = s.players.filter((p) => !p.bot);
+    const me = humans.find((p) => p.id === this.t.playerId);
+    const n = humans.filter((p) => p.ready).length;
+    return me?.ready ? `준비 취소 (${n}/${humans.length})` : `${label} (${n}/${humans.length} 준비)`;
+  }
+
+  /** 온라인 로비: 방 만들기/참가 → 방 코드, 사람들, 포지션, 준비 */
+  private onlineLobby(s: SharedState): string {
+    const ws = this.t.online;
+    const msg = this.netMsg ? `<div class="net-msg">${esc(this.netMsg)}</div>` : '';
+    if (!ws || !ws.ready || !this.roomCode) {
+      return `<div class="sub">방을 만들고 초대 링크를 보내거나, 친구의 방 코드로 들어가요 · 내 이름 <b>${esc(this.name)}</b></div>
+        <div class="room-row"><button class="arcade yellow big" data-act="room:new">방 만들기</button>
+          <span class="room-join"><input name="room" maxlength="4" placeholder="ABCD" value="${esc(this.codeInput)}" autocomplete="off" spellcheck="false"><button class="arcade grey big" data-act="room:join">참가</button></span></div>${msg}`;
+    }
+    const humans = s.players.filter((p) => !p.bot);
+    const seat = (r: Role) => {
+      const p = humans.find((x) => x.role === r);
+      const mine = p?.id === ws.playerId;
+      const who = !p ? '<span class="who ai">AI 동료</span>' : `<span class="who">${esc(p.name)}${mine ? ' (나)' : ''}${p.ready ? ' <i class="rdy">준비</i>' : ''}</span>`;
+      return `<button class="pick ${mine ? 'on' : ''} ${p && !mine ? 'taken' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span>${who}</button>`;
+    };
+    return `<div class="room-head">방 코드 <b class="code">${esc(this.roomCode)}</b> <button class="arcade yellow small" data-act="room:copy">초대 링크 복사</button> <button class="arcade yellow small" data-act="room:leave">나가기</button></div>
+      <div class="sub">빈 자리는 AI 동료가 맡아요 · 모두 준비하면 시작해요</div>
+      <div class="picks">${(['board', 'fry', 'counter'] as Role[]).map(seat).join('')}</div>
+      <button class="arcade red huge" data-act="ready">${this.readyLabel(s, '준비')}</button>${msg}`;
   }
 
   /** 정산 뒤 상점: 장비와 메뉴. 산 것은 다음 날부터 적용됩니다. */
@@ -234,19 +467,22 @@ export class App {
 
   private renderOverlay(s: SharedState): void {
     let html = '';
+    const online = this.mode === 'online';
     if (s.phase === 'lobby') {
+      const modeBtn = (m: Mode, label: string, off = false) => `<button class="mode ${this.mode === m ? 'on' : ''} ${off ? 'off' : ''}" data-act="mode:${m}">${label}</button>`;
+      const onlineLabel = this.server ? '친구와 온라인' : this.serverChecked ? '온라인 (서버 배포 후)' : '온라인 확인 중…';
       html = `<div class="title-screen">
         <div class="sunburst"></div>
         <div class="title-burger">${burger(['bun_bottom', 'patty_big', 'cheese', 'bacon', 'tomato', 'lettuce', 'bun_top'])}</div>
         <div class="title-text">
           <div class="logo">버거<br>타운</div>
-          <div class="modes"><button class="mode ${this.solo ? '' : 'on'}" data-act="mode:ai">AI 동료와 셋이서</button><button class="mode ${this.solo ? 'on' : ''}" data-act="mode:solo">혼자 세 포지션 (간소)</button>
-            ${this.solo ? '' : `<span class="skill">동료 <button class="${this.t.bots.workers.board.skill === 'rookie' ? 'on' : ''}" data-act="skill:rookie">신입</button><button class="${this.t.bots.workers.board.skill === 'pro' ? 'on' : ''}" data-act="skill:pro">숙련</button></span>`}</div>
-          <div class="sub">${this.solo ? '시작할 포지션을 고르세요 · 무전기 탭으로 오가요' : '내 포지션을 고르세요 · 나머지는 AI 동료가 맡아요'}</div>
+          <div class="modes">${modeBtn('ai', 'AI 동료와 셋이서')}${modeBtn('solo', '혼자 세 포지션 (간소)')}${modeBtn('online', onlineLabel, !this.server)}
+            ${this.mode === 'ai' ? `<span class="skill">동료 <button class="${this.local.bots.workers.board.skill === 'rookie' ? 'on' : ''}" data-act="skill:rookie">신입</button><button class="${this.local.bots.workers.board.skill === 'pro' ? 'on' : ''}" data-act="skill:pro">숙련</button></span>` : ''}</div>
+          ${online ? this.onlineLobby(s) : `<div class="sub">${this.solo ? '시작할 포지션을 고르세요 · 무전기 탭으로 오가요' : '내 포지션을 고르세요 · 나머지는 AI 동료가 맡아요'}</div>
           <div class="picks">${(['board', 'fry', 'counter'] as Role[])
             .map((r) => `<button class="pick ${this.view === r ? 'on' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span></button>`)
             .join('')}</div>
-          <button class="arcade red huge" data-act="ready">영업 시작</button>
+          <button class="arcade red huge" data-act="ready">영업 시작</button>`}
           <div class="howto">${HOWTO[this.view].map((h, i) => `<div>${i + 1}. ${h}</div>`).join('')}</div>
         </div></div>`;
     } else if (s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
@@ -278,10 +514,12 @@ export class App {
             <tr><th>자금</th><td>${won(r.moneyBefore)} → <b>${won(r.moneyAfter)}</b></td></tr>
           </table>
         </div>
-        <button class="arcade red big" data-act="ready">${btn}</button></div>`;
+        <button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button></div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
       html = `<div class="banner">오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · 토스터에 번을 미리 구워 두세요 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
+    } else if (online && this.t.online?.status === 'closed' && this.roomCode) {
+      html = `<div class="banner small-banner">연결이 끊겼어요 · 다시 연결하는 중… (그동안 AI가 대신 일해요)</div>`;
     } else if (s.phase === 'closing') {
       html = `<div class="banner small-banner">21:00 마감 · 남은 주문을 마무리하세요</div>`;
     }

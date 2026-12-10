@@ -1,0 +1,99 @@
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { Room } from './room';
+import type { ClientMsg } from '../src/net/protocol';
+
+/**
+ * 버거 타운 온라인 서버. 정적 파일(dist)과 WebSocket(/ws)을 한 주소로 제공합니다.
+ * 어느 호스팅에 올려도 되도록 PORT 환경 변수만 씁니다.
+ *   npm run build && npm run server   →   http://localhost:8787
+ */
+const PORT = Number(process.env.PORT ?? 8787);
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+
+const rooms = new Map<string, Room>();
+
+function newCode(): string {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  for (;;) {
+    const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
+    if (!rooms.has(code)) return code;
+  }
+}
+
+const http = createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', 'http://x');
+  if (url.pathname === '/health') {
+    res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+    res.end(JSON.stringify({ ok: true, burger: true, rooms: rooms.size }));
+    return;
+  }
+  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '') || 'index.html';
+  if (rel.includes('..')) {
+    res.writeHead(400).end();
+    return;
+  }
+  let file = join(DIST, rel);
+  try {
+    if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    res.end(await readFile(file));
+  } catch {
+    res.writeHead(404).end('not found');
+  }
+});
+
+const wss = new WebSocketServer({ server: http, path: '/ws' });
+
+wss.on('connection', (ws: WebSocket) => {
+  let room: Room | null = null;
+  let id: string | null = null;
+  ws.on('message', (data) => {
+    const raw = data.toString();
+    if (!room) {
+      let msg: ClientMsg;
+      try {
+        msg = JSON.parse(raw) as ClientMsg;
+      } catch {
+        return;
+      }
+      if (msg.t !== 'join') return;
+      const code = (msg.room || '').toUpperCase().trim();
+      if (code && !rooms.has(code)) {
+        ws.send(JSON.stringify({ t: 'error', message: `${code} 방이 없어요` }));
+        return;
+      }
+      const r = code ? rooms.get(code)! : new Room(newCode());
+      if (!code) {
+        rooms.set(r.code, r);
+        r.start();
+      }
+      const pid = r.join(ws, (msg.name || '손님').slice(0, 12));
+      if (pid) {
+        room = r;
+        id = pid;
+      }
+      return;
+    }
+    room.handle(id!, raw);
+  });
+  ws.on('close', () => {
+    if (room && id) room.leave(id);
+  });
+});
+
+// 아무도 없는 방은 10분 뒤 정리
+setInterval(() => {
+  for (const [code, r] of rooms) {
+    if (r.humans === 0 && Date.now() - r.lastActive > 10 * 60 * 1000) {
+      r.stop();
+      rooms.delete(code);
+    }
+  }
+}, 60 * 1000);
+
+http.listen(PORT, () => console.log(`버거 타운 서버: http://localhost:${PORT}`));

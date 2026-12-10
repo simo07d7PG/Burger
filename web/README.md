@@ -1,6 +1,6 @@
 # 버거 타운 — 웹 프로토타입
 
-`docs/PLAN.md`(v0.2)의 **M0~M3, M5, M6**까지 구현한 상태입니다. M4(온라인 3인)는 서버가 필요해 설계만 했습니다(`docs/M4-ONLINE.md`).
+`docs/PLAN.md`(v0.2)의 **M0~M6**까지 구현한 상태입니다. M4(온라인 3인)는 로컬에서 동작을 확인했고 배포(호스팅 선택)만 남았습니다(`docs/M4-ONLINE.md`).
 
 ## 실행
 
@@ -10,6 +10,7 @@ npm install
 npm run dev     # http://localhost:5173
 npm test        # Vitest 규칙 테스트
 npm run build   # 타입 검사 + 빌드
+npm run server  # 빌드 후 온라인 서버(정적 파일 + WebSocket) http://localhost:8787
 ```
 
 ## 지금 할 수 있는 것
@@ -69,7 +70,8 @@ npm run build   # 타입 검사 + 빌드
 src/data/      모든 수치(JSON). 읽을 때 형식 검사
 src/shared/    호스트(공유 상태), 주문 생성, 판정, 충족 표시, 정산 — DOM 없음
 src/stations/  작업대 규칙 (state, command) → state — DOM 없음
-src/net/       Transport 인터페이스와 LocalTransport (M4에서 WsTransport 추가)
+src/net/       Transport 인터페이스, LocalTransport(혼자), WsTransport(온라인), SwitchTransport(갈아 끼우기)
+server/        온라인 서버: 방(서버 호스트 + 빈 자리 AI), 정적 파일, /ws
 src/bots/      규칙 기반 AI 동료(ai.ts), 예전 자동 처리 스텁(stub.ts, 테스트용)
 src/ui/        DOM 화면
 tests/         규칙 단위 테스트
@@ -77,4 +79,4 @@ tests/         규칙 단위 테스트
 
 ## 다음 단계
 
-M4 온라인 3인(서버 호스팅 결정 필요, `docs/M4-ONLINE.md`) → M7 플레이테스트와 밸런스 조정.
+M4 배포(서버 호스팅 결정 필요, `docs/M4-ONLINE.md`) → M7 플레이테스트와 밸런스 조정.

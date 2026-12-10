@@ -92,6 +92,19 @@ export class Host {
     this.state.players.push({ id, name, role, bot, ready: false });
   }
 
+  /** 온라인: 접속이 끊긴 사람은 준비 판정에서 빼고(bot 표시), 다시 오면 되돌립니다. */
+  setConnected(id: string, connected: boolean): void {
+    const p = this.state.players.find((x) => x.id === id);
+    if (p) {
+      p.bot = !connected;
+      if (!connected) p.ready = false;
+    }
+  }
+
+  removePlayer(id: string): void {
+    this.state.players = this.state.players.filter((p) => p.id !== id);
+  }
+
   // ---------- 단계 ----------
 
   startDay(day = this.state.day): void {

@@ -119,3 +119,16 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .skill button.on { background: var(--mustard); }
 .tab-pos { cursor: pointer; position: relative; }
 .tab-pos .badge { position: absolute; right: -6px; top: -6px; background: var(--ketchup); color: #fff; border-radius: 8px; padding: 0 5px; font-size: 11px; }
+.mode.off { opacity: .45; cursor: default; }
+.room-row { display: flex; gap: 14px; align-items: center; margin: 10px 0; }
+.room-join { display: inline-flex; gap: 6px; align-items: center; }
+.room-join input { width: 120px; font: 400 30px var(--display); letter-spacing: 6px; text-transform: uppercase; text-align: center; padding: 4px 6px; border-radius: 12px; border: 3px solid var(--brown); background: #fff7e6; color: var(--brown); }
+.room-head { display: flex; gap: 8px; align-items: center; font-size: 16px; color: var(--brown); margin-bottom: 4px; }
+.room-head .code { font-family: var(--display); font-weight: 400; font-size: 34px; letter-spacing: 6px; background: var(--brown); color: var(--mustard); padding: 0 12px; border-radius: 10px; }
+.pick .who { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--ketchup); }
+.pick .who.ai { color: #8a7a6a; font-weight: 400; }
+.pick .rdy { font-style: normal; background: #2e9e4f; color: #fff; border-radius: 6px; padding: 0 5px; font-size: 11px; }
+.pick.taken { opacity: .75; }
+.net-msg { margin-top: 8px; color: var(--ketchup); font-size: 15px; font-weight: 700; }
+.dbg-open.hidden { display: none; }
+.room-head .arcade { padding: 4px 12px; font-size: 14px; }
