@@ -59,7 +59,8 @@ export class Kit {
     const p = stageCoords ? { x: cx, y: cy } : this.toStage(cx, cy);
     const d = el('div', `pop ${cls}`, this.stage);
     d.textContent = text;
-    d.style.left = `${p.x}px`;
+    // 화면 가장자리에서 글자가 잘리지 않게 안쪽으로 당깁니다.
+    d.style.left = `${Math.min(1280 - 150, Math.max(150, p.x))}px`;
     d.style.top = `${p.y}px`;
     setTimeout(() => d.remove(), 1100);
   }

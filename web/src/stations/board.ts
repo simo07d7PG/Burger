@@ -20,7 +20,8 @@ export interface BoardState {
   lockUntil: number;
   lockBin: string | null;
   /** 불량 판정 대기 */
-  defect: { spot: number; kind: string } | null;
+  /** unordered: 레시피는 맞지만 지금 아무 주문에도 없는 버거(예: 실수로 양파가 더 들어감) */
+  defect: { spot: number; kind: string; unordered?: boolean } | null;
 }
 
 export type BoardCommand =
@@ -42,6 +43,8 @@ export interface BoardCtx {
   selling: BurgerDef[];
   bal?: Balance;
   toasterSlots?: number;
+  /** 사람 화면 전용: 지금 보드가 더 만들어야 하는 버거 종류. 주어지면 주문에 없는 버거를 내기 전에 묻습니다. */
+  needed?: Set<string>;
 }
 
 export const PATTY_TYPES = ['patty_beef', 'patty_big', 'patty_chicken', 'patty_shrimp'];
@@ -208,6 +211,10 @@ export function boardCommand(s0: BoardState, cmd: BoardCommand, ctx: BoardCtx): 
         s.defect = { spot: s.selected, kind: id.kind };
         return { state: s, ok: true, ops, sfx: 'error' };
       }
+      if (ctx.needed && !ctx.needed.has(id.kind) && ctx.needed.size > 0) {
+        s.defect = { spot: s.selected, kind: id.kind, unordered: true };
+        return { state: s, ok: true, ops, sfx: 'error' };
+      }
       ops.push({ type: 'stock.use', ingredientId: 'wrap', qty: 1 });
       ops.push({ type: 'pass.put', kind: id.kind, fresh: isFreshBurger(spot, now, bal), defect: false });
       s.spots[s.selected] = [];
@@ -217,7 +224,7 @@ export function boardCommand(s0: BoardState, cmd: BoardCommand, ctx: BoardCtx): 
       if (!s.defect) return fail('불량 없음');
       const sp = s.spots[s.defect.spot];
       ops.push({ type: 'stock.use', ingredientId: 'wrap', qty: 1 });
-      ops.push({ type: 'pass.put', kind: s.defect.kind, fresh: isFreshBurger(sp, now, bal), defect: true });
+      ops.push({ type: 'pass.put', kind: s.defect.kind, fresh: isFreshBurger(sp, now, bal), defect: !s.defect.unordered });
       s.spots[s.defect.spot] = [];
       s.defect = null;
       return { state: s, ok: true, ops, sfx: 'wrap' };

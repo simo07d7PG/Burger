@@ -1,6 +1,7 @@
 import { BALANCE, MENU } from '../data';
 import type { Transport } from '../net/transport';
-import { sellingMenus } from '../shared/orders';
+import { kindMod, modName, sellingMenus } from '../shared/orders';
+import { computeShortage, sharedBags } from '../shared/coverage';
 import type { SharedState } from '../shared/types';
 import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
 import { delegate, el, esc, setHtml } from './dom';
@@ -31,6 +32,13 @@ const SAUCES = new Set(['ketchup', 'mayo', 'bbq']);
 const CRUMB: Record<string, string> = {
   cheese: '#ffc928', lettuce: '#7fcf4a', tomato: '#e8392b', onion: '#efe3f5', pickle: '#6c9e2e', bacon: '#c2372a', egg: '#ffd23a', ice: '#dff4ff', ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10',
 };
+
+/** 버거 품목 이름(변형 포함): '클래식 버거 (양파 추가)' */
+function burgerName(kind: string): string {
+  const base = MENU.burgers.find((b) => b.id === kind.split('|')[0])?.name ?? kind;
+  const mod = kindMod(kind);
+  return mod ? `${base} (${modName(mod)})` : base;
+}
 
 function canAddLayerOn(s: BoardState, spot: number, now: number): boolean {
   return canAddLayer({ ...s, selected: spot }, now);
@@ -112,7 +120,9 @@ export class BoardView {
   private ctx() {
     const s = this.t.state();
     const selling = sellingMenus(s.day, s.owned.menus);
-    return { now: s.time, selling: MENU.burgers.filter((b) => selling.has(b.id)) };
+    const open = Object.values(s.orders).filter((o) => o.state === 'open');
+    const needed = new Set(Object.keys(computeShortage(open, s.pass, sharedBags(s), 'board')));
+    return { now: s.time, selling: MENU.burgers.filter((b) => selling.has(b.id)), needed };
   }
 
   private canWork(): boolean {
@@ -474,7 +484,7 @@ export class BoardView {
     }
     this.combo++;
     const put = r.ops.find((o) => o.type === 'pass.put');
-    const name = put && put.type === 'pass.put' ? MENU.burgers.find((b) => b.id === put.kind)?.name ?? '' : '';
+    const name = put && put.type === 'pass.put' ? burgerName(put.kind) : '';
     this.els.chute.querySelector('.chute-slide')?.classList.add('whoosh');
     this.pop(`${name} 완성!`, cx, cy - 20, 'big');
     if (perfect) this.pop('깔끔하게!', cx, cy - 64, 'gold');
@@ -500,7 +510,8 @@ export class BoardView {
     const p = this.toStage(cx, cy);
     for (let k = 0; k < 7; k++) {
       const d = el('i', 'crumb', this.stage);
-      d.style.left = `${p.x}px`;
+      // 화면 가장자리에서 글자가 잘리지 않게 안쪽으로 당깁니다.
+    d.style.left = `${Math.min(1280 - 150, Math.max(150, p.x))}px`;
       d.style.top = `${p.y}px`;
       d.style.background = color;
       d.style.setProperty('--vx', `${(Math.random() - 0.5) * 120}px`);
@@ -633,8 +644,11 @@ export class BoardView {
       else if (done && !defect) hint = '슈트로 밀어 보내세요 →';
       let defectBox = '';
       if (defect) {
-        const name = MENU.burgers.find((b) => b.id === s.defect!.kind)?.name ?? s.defect!.kind;
-        defectBox = `<div class="defect-pop"><b>주문과 다른 버거예요</b><p>내보내면 ${esc(name)}(으)로 나가고 환불돼요</p>
+        const name = burgerName(s.defect!.kind);
+        const head = s.defect!.unordered
+          ? `<b>지금 주문에 없는 버거예요</b><p>${esc(name)} · 재료를 다시 확인하세요</p>`
+          : `<b>주문과 다른 버거예요</b><p>내보내면 ${esc(name)}(으)로 나가고 환불돼요</p>`;
+        defectBox = `<div class="defect-pop">${head}
           <div class="dbtns"><button class="arcade yellow" data-act="defect.send">그냥 보내기</button><button class="arcade grey" data-act="defect.trash">버리기</button></div></div>`;
       }
       setHtml(
