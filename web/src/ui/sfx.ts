@@ -28,6 +28,8 @@ const SOUNDS: Record<Sfx, Note[]> = {
   sweep: [[600, 0.05, 'triangle']],
   // 솔로: 다른 자리가 급함 "띠-딩"
   // 프라이어 완료 "삐삐"
+  // 얼음 컵 "짤랑"
+  clink: [[2637, 0.04, 'triangle'], [3136, 0.05, 'triangle', 0.05], [2349, 0.06, 'triangle', 0.1]],
   beep: [[1760, 0.07, 'square'], [1760, 0.07, 'square', 0.13]],
   alert: [[880, 0.07, 'square'], [1320, 0.12, 'square', 0.09]],
 };

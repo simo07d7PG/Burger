@@ -2,7 +2,7 @@ import { BALANCE, EVENTS, MENU, dayDef } from '../data';
 import type { Transport } from '../net/transport';
 import { entryName, kindName, kindRole, sellingMenus } from '../shared/orders';
 import type { Item, Order, SharedState } from '../shared/types';
-import { counterCommand, createCounter, GOOD_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
+import { counterCommand, createCounter, GOOD_FILL, PERFECT_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
 import { chip } from './art';
@@ -146,7 +146,16 @@ export class CounterView {
         break;
       }
       case 'lid': {
-        if (this.run({ type: 'cup.lid', slot: Number(arg) })) this.kit.pop('꾹!', cx, cy, 'hot');
+        const fill = this.state.cups[Number(arg)]?.fill ?? 0;
+        if (this.run({ type: 'cup.lid', slot: Number(arg) })) {
+          // 금색 눈금(93~100%) 안에서 덮으면 PERFECT·콤보
+          if (fill >= PERFECT_FILL) {
+            this.combo++;
+            this.bestCombo = Math.max(this.bestCombo, this.combo);
+            this.kit.pop('꾹! 찰랑 PERFECT', cx, cy - 10, 'gold');
+            if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
+          } else this.kit.pop('꾹!', cx, cy, 'hot');
+        }
         break;
       }
       case 'unpack': {
@@ -242,6 +251,7 @@ export class CounterView {
     if (kind === 'cupstack') {
       const slot = this.state.cups.findIndex((x) => x === null);
       if (!this.run({ type: 'cup.place', size: arg as CupSize })) return;
+      play('clink');
       src = `cup:${slot}`;
     }
     if (kind === 'conestack') {
@@ -292,7 +302,7 @@ export class CounterView {
   private cupArt(slot: number): string {
     const c = this.state.cups[slot];
     if (!c) return '';
-    return `<span class="cup s-${c.size} ${c.lid ? 'lidded' : ''}" style="--drink:${FLAVOR_COLOR[c.flavor ?? 'cola']}"><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i>${c.lid ? '<b class="lid"></b>' : ''}<em class="line"></em></span>`;
+    return `<span class="cup s-${c.size} ${c.lid ? 'lidded' : ''}" style="--drink:${FLAVOR_COLOR[c.flavor ?? 'cola']}"><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i>${!c.lid && c.fill > 0.9 ? `<u class="foam ${c.fill > 1 ? 'over' : ''}" style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></u>` : ''}${c.lid ? '<b class="lid"></b>' : '<em class="band ok"></em><em class="band gold"></em>'}<em class="line"></em></span>`;
   }
 
   private coneArt(): string {

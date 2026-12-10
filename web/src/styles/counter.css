@@ -83,6 +83,15 @@
 .cup > i { position: absolute; left: 0; right: 0; bottom: 0; height: calc(min(var(--f), 1.15) * 82%); background: var(--drink); transition: height .06s; }
 .cup .line { position: absolute; left: 0; right: 0; top: 18%; border-top: 2px dashed #3fbf6a; }
 .cup.lidded .line { display: none; }
+/* 목표 눈금: 연두 = 뚜껑 가능(80~93%), 금색 = PERFECT(93~100%) */
+.cup .band { position: absolute; left: 0; right: 0; pointer-events: none; }
+.cup .band.ok { top: calc(100% - 0.93 * 82%); height: calc(0.13 * 82%); background: rgba(63, 191, 106, .22); }
+.cup .band.gold { top: 18%; height: calc(0.07 * 82%); background: rgba(255, 194, 26, .45); }
+/* 거품: 가득 찰 즈음 위로 부풀고, 넘치면 흘러내림 */
+.cup .foam { position: absolute; left: 4%; right: 4%; bottom: calc(min(var(--f), 1.15) * 82% - 4px); height: 9px; border-radius: 50% 50% 30% 30%;
+  background: radial-gradient(circle at 25% 50%, #fff 0 3px, transparent 4px), radial-gradient(circle at 60% 40%, #fff 0 4px, transparent 5px), #fdf3e1; animation: foam .5s ease-in-out infinite alternate; }
+.cup .foam.over { height: 14px; background: #fff; box-shadow: 0 10px 0 -3px #fff, 6px 20px 0 -4px #fff; }
+@keyframes foam { to { transform: scaleY(1.25); } }
 .cup .lid { position: absolute; left: -2px; right: -2px; top: 0; height: 8px; background: #fff; border-bottom: 2px solid #c9ced2; }
 .cup.empty::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 10px, rgba(0, 0, 0, .06) 10px 12px); }
 .cup::before { content: ''; position: absolute; left: 0; right: 0; top: 40%; height: 18%; background: #e5392b; z-index: 1; opacity: .9; }

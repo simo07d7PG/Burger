@@ -47,6 +47,8 @@ export type CounterCommand =
   | { type: 'pack.close'; spot: number };
 
 export const GOOD_FILL = 0.8;
+/** 이 이상(넘치기 전)에서 멈추면 PERFECT */
+export const PERFECT_FILL = 0.93;
 
 export function createCounter(bal: Balance = BALANCE, cupSlots = bal.counter.cupSlots, bags = bal.counter.bags): CounterState {
   return { pos: [], posChannel: 'dine', posErrorUntil: 0, cups: Array(cupSlots).fill(null), cone: null, packs: Array(bags).fill(null) };
@@ -145,7 +147,7 @@ function counterCommandInner(s: CounterState, cmd: CounterCommand, now: number, 
         next.cups[cmd.slot] = null;
         return ok([{ type: 'stat.waste', ingredientId: `cup_${c.size}`, qty: 1 }], { spilled: true, sfx: 'trash' });
       }
-      return ok([], { perfect: c.fill >= 0.93, sfx: undefined });
+      return ok([], { perfect: c.fill >= PERFECT_FILL, sfx: undefined });
     }
     case 'cup.lid': {
       const c = next.cups[cmd.slot];
