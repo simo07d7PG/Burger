@@ -15,6 +15,31 @@ function openOrders(s: SharedState) {
   return Object.values(s.orders).filter((o) => o.state === 'open');
 }
 
+/**
+ * 쌓은 재료를 모두 품는, 지금 부족한 주문 버거 중 남은 재료가 가장 적은 것.
+ * 없으면 null(주문에 없는 조합).
+ */
+export function boardTarget(stack: string[], s: SharedState): { kind: string; left: number } | null {
+  const short = computeShortage(openOrders(s), s.pass, sharedBags(s), 'board');
+  let best: { kind: string; left: number } | null = null;
+  for (const k of Object.keys(short)) {
+    const def = burgerDef(k);
+    if (!def) continue;
+    const rest = [...recipeWithMod(def.recipe, kindMod(k))];
+    let ok = true;
+    for (const ing of stack) {
+      const j = rest.indexOf(ing);
+      if (j < 0) {
+        ok = false;
+        break;
+      }
+      rest.splice(j, 1);
+    }
+    if (ok && (!best || rest.length < best.left)) best = { kind: k, left: rest.length };
+  }
+  return best;
+}
+
 /** 보드: 부족한 버거 하나를 골라 다음 재료를 가리킵니다. */
 export function boardHint(b: BoardState, s: SharedState, now: number): Hint | null {
   if (b.defect) return null;

@@ -6,6 +6,7 @@ import type { SharedState } from '../shared/types';
 import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
 import { delegate, el, esc, setHtml } from './dom';
 import { ingName } from './format';
+import { boardTarget } from './coach';
 import { chip, layer } from './art';
 import { play, playLayer, playSweep } from './sfx';
 import type { Kit } from './kit';
@@ -700,6 +701,16 @@ export class BoardView {
       let hint = '';
       if (stack.length === 0) hint = s.rack > 0 ? '구운 번을 끌어오세요' : sel ? '토스터를 눌러 번을 구우세요' : '';
       else if (done && !defect) hint = '슈트로 밀어 보내세요 →';
+      // 만드는 중인 버거 꼬리표: 변경 주문(피클 빼기 등)을 KDS까지 안 봐도 알 수 있게
+      let tag = '';
+      if (stack.length >= 2 && !done && !defect) {
+        const t = boardTarget(stack.map((l) => l.ing), shared);
+        if (t) {
+          const base = MENU.burgers.find((b) => b.id === t.kind.split('|')[0])?.name ?? t.kind;
+          const mod = kindMod(t.kind);
+          tag = `<div class="build-tag">${esc(base)}${mod ? ` <em>${esc(modName(mod))}</em>` : ''}<small>${t.left > 1 ? `남은 재료 ${t.left - 1}개 + 뚜껑` : '뚜껑만 덮으면 끝'}</small></div>`;
+        } else tag = '<div class="build-tag off">주문에 없는 조합이에요</div>';
+      }
       let defectBox = '';
       if (defect) {
         const name = burgerName(s.defect!.kind);
@@ -716,7 +727,7 @@ export class BoardView {
          ${crownReady ? `<div class="crown-side" data-act="crown:${i}">${layer('bun_top')}<span>뚜껑 덮기</span></div>` : ''}
          ${hint ? `<div class="cut-hint ${done ? 'top-hint' : ''}">${hint}</div>` : ''}
          ${fresh ? '<div class="fresh-tag">갓 구움!</div>' : ''}
-         ${defectBox}`,
+         ${tag}${defectBox}`,
       );
     }
 

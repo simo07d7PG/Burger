@@ -151,3 +151,7 @@
 @keyframes fold1 { from { transform: rotateX(80deg); opacity: .2; } 60% { transform: none; opacity: 1; } to { transform: scale(.4) translateY(40px); opacity: 0; } }
 @keyframes fold2 { from { transform: rotateY(80deg); opacity: .2; } 60% { transform: none; opacity: 1; } to { transform: scale(.4) translateY(40px); opacity: 0; } }
 @keyframes fold3 { from { transform: rotateY(-80deg); opacity: .2; } 60% { transform: none; opacity: 1; } to { transform: scale(.4) translateY(40px); opacity: 0; } }
+.build-tag { position: absolute; left: 8px; top: 52px; max-width: 58%; background: #fffbe6; color: var(--brown); border: 2px solid var(--brown); border-radius: 10px; padding: 3px 9px; font-size: 13px; font-weight: 800; line-height: 1.25; box-shadow: 0 3px 0 rgba(0, 0, 0, .18); pointer-events: none; }
+.build-tag em { font-style: normal; color: #fff; background: var(--ketchup); border-radius: 6px; padding: 0 5px; margin-left: 2px; }
+.build-tag small { display: block; font-size: 11px; font-weight: 700; opacity: .75; }
+.build-tag.off { background: #ffe1dc; border-color: var(--ketchup); color: var(--ketchup); }
