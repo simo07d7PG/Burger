@@ -140,3 +140,13 @@
 .board-msg { position: absolute; left: 527px; top: 300px; transform: translateX(-50%); pointer-events: none; z-index: 20; }
 .board-msg span { background: var(--brown); color: #fff; padding: 8px 18px; border-radius: 20px; font-size: 17px; box-shadow: 0 5px 0 rgba(0, 0, 0, .3); white-space: nowrap; }
 .bin.dwell .bin-in { filter: brightness(1.35); box-shadow: inset 0 0 0 3px var(--mustard), inset 0 6px 10px rgba(0, 0, 0, .6); }
+
+/* 포장지 접기 연출: 세 조각이 버거 위로 접혀 들어옴 */
+.fold-fx { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 40; }
+.fold-fx i { position: absolute; left: -46px; top: -30px; width: 92px; height: 60px; background: repeating-linear-gradient(45deg, #fff8e6 0 8px, #f3e2b8 8px 16px); border: 2px solid #d9b871; border-radius: 6px; transform-origin: 50% 100%; }
+.fold-fx .f1 { animation: fold1 .45s ease-in forwards; }
+.fold-fx .f2 { animation: fold2 .45s ease-in .08s forwards; transform-origin: 0 50%; opacity: 0; }
+.fold-fx .f3 { animation: fold3 .45s ease-in .16s forwards; transform-origin: 100% 50%; opacity: 0; }
+@keyframes fold1 { from { transform: rotateX(80deg); opacity: .2; } 60% { transform: none; opacity: 1; } to { transform: scale(.4) translateY(40px); opacity: 0; } }
+@keyframes fold2 { from { transform: rotateY(80deg); opacity: .2; } 60% { transform: none; opacity: 1; } to { transform: scale(.4) translateY(40px); opacity: 0; } }
+@keyframes fold3 { from { transform: rotateY(-80deg); opacity: .2; } 60% { transform: none; opacity: 1; } to { transform: scale(.4) translateY(40px); opacity: 0; } }

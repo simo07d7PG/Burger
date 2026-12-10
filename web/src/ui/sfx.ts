@@ -79,3 +79,24 @@ export function playSweep(n: number): void {
     /* 무시 */
   }
 }
+
+/** 재료마다 다른 '올림' 소리: 패티는 묵직하게, 채소는 아삭, 소스는 철퍽 */
+const LAYER: [RegExp, Note[]][] = [
+  [/^patty/, [[95, 0.12, 'sawtooth'], [65, 0.14, 'sine', 0.02]]],
+  [/^(lettuce|onion|pickle|tomato)$/, [[1900, 0.03, 'square'], [2500, 0.03, 'square', 0.035]]],
+  [/^(ketchup|mayo|bbq)$/, [[190, 0.08, 'sine'], [130, 0.1, 'sine', 0.05]]],
+  [/^cheese$/, [[330, 0.07, 'sine']]],
+  [/^bacon$/, [[210, 0.07, 'sawtooth'], [260, 0.05, 'sawtooth', 0.04]]],
+  [/^egg$/, [[520, 0.09, 'sine']]],
+  [/^ice$/, [[2637, 0.04, 'triangle'], [3136, 0.05, 'triangle', 0.05]]],
+  [/^bun/, [[440, 0.05, 'triangle']]],
+];
+export function playLayer(ing: string): void {
+  if (muted) return;
+  const notes = LAYER.find(([re]) => re.test(ing))?.[1] ?? SOUNDS.place;
+  try {
+    for (const [f, d, type, delay] of notes) tone(f, d, type, delay ?? 0);
+  } catch {
+    /* 무시 */
+  }
+}

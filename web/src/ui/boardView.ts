@@ -7,7 +7,7 @@ import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerf
 import { delegate, el, esc, setHtml } from './dom';
 import { ingName } from './format';
 import { chip, layer } from './art';
-import { play, playSweep } from './sfx';
+import { play, playLayer, playSweep } from './sfx';
 import type { Kit } from './kit';
 
 interface Carry {
@@ -148,10 +148,34 @@ export class BoardView {
       }
       return false;
     }
-    play(r.sfx);
+    if (cmd.type === 'add' && r.sfx === 'place') playLayer(cmd.ingredient);
+    else if (cmd.type === 'patty.add' && r.sfx === 'place') playLayer(cmd.pattyType);
+    else play(r.sfx);
     this.state = r.state;
     for (const op of r.ops) void this.t.send(op);
     return true;
+  }
+
+  /** 뚜껑 PERFECT가 이어지면 연속 수를 보여 줍니다(놓치면 0). */
+  private perfectStreak = 0;
+  private crownResult(perfect: boolean | undefined, cx: number, cy: number): void {
+    if (!perfect) {
+      this.perfectStreak = 0;
+      return;
+    }
+    this.perfectStreak++;
+    this.pop(this.perfectStreak >= 2 ? `PERFECT ×${this.perfectStreak}` : 'PERFECT!', cx, cy, 'gold');
+    if (this.perfectStreak >= 3) play('fanfare');
+  }
+
+  /** 포장지가 버거를 감싸며 접히는 연출 */
+  private foldFx(cx: number, cy: number): void {
+    const p = this.toStage(cx, cy);
+    const d = el('div', 'fold-fx', this.stage);
+    d.innerHTML = '<i class="f1"></i><i class="f2"></i><i class="f3"></i>';
+    d.style.left = `${p.x}px`;
+    d.style.top = `${p.y}px`;
+    setTimeout(() => d.remove(), 650);
   }
 
   act(action: string): void {
@@ -165,9 +189,9 @@ export class BoardView {
         const i = Number(arg);
         if (this.state.selected !== i) this.dispatch({ type: 'spot.select', spot: i });
         const r = boardCommand(this.state, { type: 'crown', dx: 0 }, this.ctx());
-        if (this.dispatch({ type: 'crown', dx: 0 }) && r.perfect) {
+        if (this.dispatch({ type: 'crown', dx: 0 })) {
           const box = this.els[`spot${i}`].getBoundingClientRect();
-          this.pop('PERFECT!', box.left + box.width / 2, box.top + 40, 'gold');
+          this.crownResult(r.perfect, box.left + box.width / 2, box.top + 40);
         }
         break;
       }
@@ -445,10 +469,13 @@ export class BoardView {
         if (this.dispatch({ type: 'bun.place' })) this.land(cx, cy, '#e0a85a');
       } else if (kind === 'crown') {
         const r = boardCommand(this.state, { type: 'crown', dx }, this.ctx());
-        if (r.spilled) this.spill(cx, cy, '뚜껑이 미끄러졌어요');
+        if (r.spilled) {
+          this.perfectStreak = 0;
+          this.spill(cx, cy, '뚜껑이 미끄러졌어요');
+        }
         else if (this.dispatch({ type: 'crown', dx })) {
           this.land(cx, cy, '#e3a24d');
-          if (r.perfect) this.pop('PERFECT!', cx, cy - 40, 'gold');
+          this.crownResult(r.perfect, cx, cy - 40);
         }
       } else if (kind === 'burger' && Number(arg) !== i) this.say('버거는 포장지로 옮겨 주세요');
       return;
@@ -504,6 +531,7 @@ export class BoardView {
     }
     this.combo++;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.foldFx(cx, cy);
     const put = r.ops.find((o) => o.type === 'pass.put');
     const name = put && put.type === 'pass.put' ? burgerName(put.kind) : '';
     this.els.chute.querySelector('.chute-slide')?.classList.add('whoosh');
