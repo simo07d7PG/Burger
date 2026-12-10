@@ -8,6 +8,10 @@ import { CHANNEL_NAME } from './format';
 
 const RUSH = Math.min(...BALANCE.arrival.map((a) => a.interval));
 
+
+/** 특별 손님 표시 */
+const KIND_TAG: Record<string, string> = { rush: '급함', critic: '평론가', group: '단체' };
+
 export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: string[], bags: Bag[] = []): void {
   const orders = Object.values(s.orders)
     .filter((o) => o.state === 'open')
@@ -41,7 +45,7 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
           return `<li class="${mine ? 'mine' : ''} ${done ? 'done' : ''}"><span>${esc(nm)} <b class="q">×${l.qty}</b>${mod ? `<em class="mod ${mod[0] === '-' ? 'minus' : 'plus'}">${esc(modName(mod))}</em>` : ''}</span><span class="chk">${done ? '✓' : c[i] > 0 ? `${c[i]}/${l.qty}` : ''}</span></li>`;
         })
         .join('');
-      return `<div class="ticket z-${zone}"><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span><span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
+      return `<div class="ticket z-${zone}"><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span>${o.kind ? `<span class="kind k-${o.kind}">${KIND_TAG[o.kind]}</span>` : ''}<span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
         <div class="sosbar"><i style="width:${100 - pct}%"></i></div><ul>${lines}</ul></div>`;
     })
     .join('');

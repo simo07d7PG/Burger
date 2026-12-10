@@ -1,4 +1,4 @@
-import { BALANCE, MENU, dayDef } from '../data';
+import { BALANCE, EVENTS, MENU, dayDef } from '../data';
 import type { Transport } from '../net/transport';
 import { entryName, kindName, kindRole, sellingMenus } from '../shared/orders';
 import type { Item, Order, SharedState } from '../shared/types';
@@ -449,10 +449,10 @@ export class CounterView {
 
     // 손님 창: 맨 앞 손님 얼굴(기다림 표정)과 말풍선. 말풍선의 줄을 POS로 끌어 입력합니다.
     const cust = shared.line[0];
-    const patience = BALANCE.line.patience;
+    const patience = BALANCE.line.patience * (cust?.kind === 'rush' ? EVENTS.customers.rush.patienceMult : 1);
     const queue = shared.line
       .slice(1)
-      .map((q, i) => `<span class="head small" style="--hair:${HAIR[q.id % HAIR.length]};--skin:${SKIN[q.id % SKIN.length]};--i:${i}"><i class="eyes"></i><i class="mouth"></i></span>`)
+      .map((q, i) => `<span class="head small ${q.kind ? `k-${q.kind}` : ''}" style="--hair:${HAIR[q.id % HAIR.length]};--skin:${SKIN[q.id % SKIN.length]};--i:${i}"><i class="eyes"></i><i class="mouth"></i>${q.kind ? '<i class="acc"></i>' : ''}</span>`)
       .join('');
     let front = '<div class="nobody">손님을 기다리는 중…</div>';
     if (cust) {
@@ -462,7 +462,10 @@ export class CounterView {
       const bubble = cust.request
         .map((e, i) => `<div class="req ${inPos(e) ? 'in' : ''}" data-src="req:${i}">${esc(entryName(e))}</div>`)
         .join('');
-      front = `<div class="cust ${mood}"><span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i></span><i class="body"></i>
+      const k = cust.kind;
+      const pals = k === 'group' ? [1, 2].map((n) => `<span class="head pal p${n}" style="--hair:${HAIR[(cust.id + n) % HAIR.length]};--skin:${SKIN[(cust.id + n * 2) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span>`).join('') : '';
+      const tag = k ? `<b class="cust-tag">${k === 'rush' ? '급해요! 팁 두 배' : k === 'critic' ? '맛 평론가 · 빠르고 정확하면 평점 UP' : '단체 손님 · 팁 1.5배'}</b>` : '';
+      front = `<div class="cust ${mood} ${k ? `k-${k}` : ''}">${pals}<span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i>${k ? '<i class="acc"></i><i class="acc2"></i>' : ''}</span><i class="body"></i>${tag}
         <div class="patience"><i style="width:${Math.max(0, 100 - (wait / patience) * 100)}%"></i></div></div>
         <div class="bubble"><div class="reqs">${bubble}</div><div class="req ch ${s.pos.length && s.posChannel === cust.channel ? 'in' : ''}" data-src="req:ch">${cust.channel === 'dine' ? '여기서 먹을게요' : '포장해 주세요'}</div></div>`;
     }

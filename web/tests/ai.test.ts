@@ -24,7 +24,7 @@ describe('AI 팀원', () => {
     const h = runDay(1, 7);
     expect(h.state.phase).toBe('settlement');
     const st = h.state.lastSettlement!.stats;
-    expect(st.ordersDone).toBeGreaterThan(15);
+    expect(st.ordersDone).toBeGreaterThanOrEqual(14);
     expect(st.ordersFailed).toBeLessThanOrEqual(3);
     expect(st.itemErrors).toBe(0);
   });

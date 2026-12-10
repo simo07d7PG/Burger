@@ -10,6 +10,7 @@ import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { shopItem, shopItems, type ShopItem } from '../shared/economy';
+import { eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
 import { computeShortage, sharedBags } from '../shared/coverage';
@@ -205,7 +206,8 @@ export class App {
       const o = s.orders[e.orderId];
       const r = o.result!;
       const err = r.errors.length ? ` <span class="bad">오류 ${r.errors.length}</span>` : '';
-      this.log.push(`<i class="dot z-${r.zone}"></i>${o.id} ${CHANNEL_NAME[o.channel]} <b>+${won(r.revenue + r.tip + r.freshBonus)}</b>${err}`);
+      const critic = o.kind === 'critic' ? (r.zone === 'green' && !r.errors.length ? ' <span class="good">평론가 만족 ★</span>' : ' <span class="bad">평론가 불만</span>') : '';
+      this.log.push(`<i class="dot z-${r.zone}"></i>${o.id} ${CHANNEL_NAME[o.channel]} <b>+${won(r.revenue + r.tip + r.freshBonus)}</b>${err}${critic}`);
       play('ding');
     } else if (e.type === 'order.failed') {
       this.log.push(`<i class="dot z-over"></i><span class="bad">${e.orderId} 시간 초과</span>`);
@@ -599,7 +601,8 @@ export class App {
         ${this.idleLine()}</div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
-      html = `<div class="banner">오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · 토스터에 번을 미리 구워 두세요 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
+      const ev = eventDef(s.event);
+      html = `<div class="banner">${ev ? `<span class="ev-tag">오늘: ${esc(ev.name)}</span> ${esc(ev.desc)} · ` : ''}오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · ${ev ? '' : '토스터에 번을 미리 구워 두세요 '}<button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
     } else if (online && this.t.online?.status === 'closed' && this.roomCode) {
       html = `<div class="banner small-banner">연결이 끊겼어요 · 다시 연결하는 중… (그동안 AI가 대신 일해요)</div>`;
     } else if (s.phase === 'closing') {

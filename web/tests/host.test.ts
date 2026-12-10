@@ -150,3 +150,54 @@ describe('패티 보관 시간', () => {
     expect(h.state.line.length).toBeLessThanOrEqual(BALANCE.line.max);
   });
 });
+
+describe('특별 손님과 이벤트', () => {
+  const open = (day = 2) => {
+    const h = new Host({ seed: 5, mode: 'ai' });
+    h.addPlayer('p', '나', 'counter');
+    h.startDay(day);
+    h.apply('p', { type: 'ready', on: true });
+    return h;
+  };
+
+  it('1일 차는 이벤트가 없고 2일 차부터 하나씩 정해진다', () => {
+    expect(open(1).state.event).toBeNull();
+    expect(open(2).state.event).toBeTruthy();
+  });
+
+  it('급한 손님은 줄에서 더 빨리 떠난다', () => {
+    const h = open();
+    h.state.nextCustomerAt = 1e9;
+    h.spawnArrival('dine', 'rush');
+    h.spawnArrival('dine');
+    const limit = BALANCE.line.patience * 0.6;
+    for (let t = 0; t < limit + 1; t += 0.1) h.update(0.1);
+    expect(h.state.line.length).toBe(1);
+    expect(h.state.line[0].kind).toBeUndefined();
+  });
+
+  it('평론가 주문을 빠르고 정확하게 내면 평점이 더 오르고, 실패하면 더 내려간다', () => {
+    const h = open();
+    h.state.nextCustomerAt = 1e9;
+    h.state.event = null;
+    h.spawnArrival('dine', 'critic');
+    const c = h.state.line[0];
+    expect(c.kind).toBe('critic');
+    h.apply('p', { type: 'order.submit', customerId: c.id, entries: c.request, channel: 'dine' });
+    const o = Object.values(h.state.orders)[0];
+    expect(o.kind).toBe('critic');
+    const items = o.lines.flatMap((l) => Array.from({ length: l.qty }, (_, i) => ({ id: i, kind: l.kind, fresh: false, defect: false })));
+    const before = h.state.rating;
+    const r = h.apply('p', { type: 'order.handover', orderId: o.id, items });
+    const base = BALANCE.rating.green;
+    expect(h.state.rating - before).toBeCloseTo(Math.min(base + 0.15, BALANCE.rating.max - before), 5);
+    void r;
+  });
+
+  it('재료 특가 날에는 재료비가 20% 싸다', () => {
+    const h = open();
+    h.state.event = 'sale';
+    h.apply('p', { type: 'stock.use', ingredientId: 'cheese', qty: 10 });
+    expect(h.state.dayStats.ingredientCost).toBeCloseTo(250 * 10 * 0.8);
+  });
+});

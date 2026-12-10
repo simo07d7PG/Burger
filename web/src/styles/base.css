@@ -135,3 +135,5 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .rc-btns { display: flex; gap: 10px; align-items: center; justify-content: center; }
 .rc-btns .arcade.small { padding: 6px 12px; font-size: 13px; }
 .rc-idle { margin-top: 6px; font-size: 12px; color: #8a7a6a; text-align: center; }
+.ev-tag { background: var(--ketchup); color: #fff; border-radius: 8px; padding: 1px 8px; margin-right: 4px; }
+.good { color: #9cf08a; }

@@ -4,6 +4,7 @@ import balanceRaw from './balance.json';
 import daysRaw from './days.json';
 import shopRaw from './shop.json';
 import keymapRaw from './keymap.json';
+import eventsRaw from './events.json';
 
 export interface Ingredient { name: string; cost: number; emoji: string }
 export interface BurgerDef { id: string; name: string; price: number; weight: number; unlock: string; shopPrice?: number; recipe: string[]; /** 이색 메뉴(세계 특이 버거 조사에서 가져옴, 지우기 쉽게 표시) */ special?: boolean }
@@ -62,6 +63,18 @@ export const MENU = menuRaw as Menu;
 export const BALANCE: Balance = balanceRaw;
 export const DAYS = daysRaw as DayDef[];
 export const SHOP = shopRaw;
+
+/** 특별 손님과 하루 이벤트(2회차 추가) */
+export type CustKind = 'normal' | 'rush' | 'critic' | 'group';
+export interface DayEvent { id: string; name: string; desc: string; weight: number; rateMult: number; delivMult: number; dineMult: number; costMult: number; tipMult: number; criticMult?: number }
+export const EVENTS = eventsRaw as {
+  customers: { rush: { name: string; patienceMult: number; tipMult: number }; critic: { name: string; ratingGood: number; ratingBad: number }; group: { name: string; extraRequests: number; tipMult: number } };
+  mixByDay: { rush: number; critic: number; group: number }[];
+  events: DayEvent[];
+};
+export function eventDef(id: string | null | undefined): DayEvent | undefined {
+  return id ? EVENTS.events.find((e) => e.id === id) : undefined;
+}
 export const KEYMAP = keymapRaw as {
   board: Record<string, string>;
   ping: Record<string, string>;

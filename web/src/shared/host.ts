@@ -1,4 +1,4 @@
-import { BALANCE, INGREDIENTS, DAYS, dayDef, type Balance } from '../data';
+import { BALANCE, INGREDIENTS, DAYS, EVENTS, dayDef, eventDef, type Balance } from '../data';
 import type { Customer, Order, SharedState, Role } from './types';
 import type { Op, Reply } from './ops';
 import { Rng } from './rng';
@@ -38,6 +38,7 @@ export function createSharedState(opts: HostOptions = {}): SharedState {
     drivers: [],
     nextDriverId: 1,
     deliveryPaused: false,
+    event: null,
     money: bal.economy.startMoney,
     rating: bal.rating.start,
     owned: { menus: [], upgrades: {} },
@@ -122,6 +123,21 @@ export class Host {
     s.phu = Array.from({ length: this.bal.phu.slots + (s.owned.upgrades.phuSlot ?? 0) }, () => ({ type: null, patties: [] }));
     s.dayStats = emptyStats(s.rating);
     s.players.forEach((p) => (p.ready = false));
+    // 2일 차부터 날마다 이벤트 하나
+    s.event = day >= 2 ? this.rng((r) => r.weighted(EVENTS.events.map((e) => [e.id, e.weight] as [string, number]))) : null;
+  }
+
+  /** 특별 손님 종류: 날짜별 비율(이벤트가 평론가 비율을 키우기도 함) */
+  private pickKind(): Customer['kind'] {
+    const s = this.state;
+    const mix = EVENTS.mixByDay[Math.min(s.day, EVENTS.mixByDay.length) - 1];
+    const ev = eventDef(s.event);
+    const critic = mix.critic * (ev?.criticMult ?? 1);
+    const x = this.rng((r) => r.next());
+    if (x < mix.rush) return 'rush';
+    if (x < mix.rush + critic) return 'critic';
+    if (x < mix.rush + critic + mix.group) return 'group';
+    return undefined;
   }
 
   private openShop(): void {
@@ -134,7 +150,7 @@ export class Host {
 
   private meanInterval(): number {
     const s = this.state;
-    return meanInterval(s.clock, { day: s.day, rating: s.rating, boughtMenus: s.owned.menus.length, solo: this.solo }, this.bal);
+    return meanInterval(s.clock, { day: s.day, rating: s.rating, boughtMenus: s.owned.menus.length, solo: this.solo }, this.bal) / (eventDef(s.event)?.rateMult ?? 1);
   }
 
   private finishDay(): void {
@@ -191,7 +207,7 @@ export class Host {
       for (const c of [...s.line]) {
         if (s.time - c.arrivedAt >= 3) {
           s.line = s.line.filter((x) => x !== c);
-          this.createOrder(c.channel, c.request);
+          this.createOrder(c.channel, c.request, c.kind);
         }
       }
     }
@@ -212,7 +228,7 @@ export class Host {
     // 줄 인내심
     const patience = this.bal.line.patience;
     for (const c of [...s.line]) {
-      if (s.time - c.arrivedAt > patience) {
+      if (s.time - c.arrivedAt > patience * (c.kind === 'rush' ? EVENTS.customers.rush.patienceMult : 1)) {
         s.line = s.line.filter((x) => x !== c);
         s.dayStats.customersLeft++;
         s.rating = clampRating(s.rating + this.bal.rating.leave, this.bal);
@@ -244,9 +260,9 @@ export class Host {
   }
 
   /** 손님 한 명(또는 배달 주문 하나) 생성. 디버그의 "주문 즉시 생성"도 이것을 씁니다. */
-  spawnArrival(forceChannel?: Customer['channel'] | 'deliv'): void {
+  spawnArrival(forceChannel?: Customer['channel'] | 'deliv', forceKind?: Customer['kind']): void {
     const s = this.state;
-    const channel = forceChannel ?? this.rng((r) => pickChannel(s.day, r));
+    const channel = forceChannel ?? this.rng((r) => pickChannel(s.day, r, eventDef(s.event)));
     const selling = sellingMenus(s.day, s.owned.menus);
     if (channel === 'deliv') {
       if (s.deliveryPaused) return;
@@ -257,20 +273,24 @@ export class Host {
       s.drivers.push({ id: s.nextDriverId++, orderId: order.id, arrivedAt: s.time + wait });
       return;
     }
-    const request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance));
+    const kind = forceKind ?? this.pickKind();
+    let request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance));
+    if (kind === 'group') {
+      for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance))];
+    }
     // 키오스크: 매장·포장 손님의 절반은 직접 주문해 줄을 서지 않습니다.
     if (s.owned.upgrades.kiosk && this.rng((r) => r.next()) < 0.5) {
-      this.createOrder(channel, request);
+      this.createOrder(channel, request, kind);
       return;
     }
     if (s.line.length >= this.bal.line.max) return;
-    s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time });
+    s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time, ...(kind ? { kind } : {}) });
   }
 
-  private createOrder(channel: Order['channel'], entries: Customer['request']): Order {
+  private createOrder(channel: Order['channel'], entries: Customer['request'], kind?: Customer['kind']): Order {
     const s = this.state;
     const { lines, price } = expandEntries(entries);
-    const order: Order = { id: s.nextOrderId++, channel, lines, price, createdAt: s.time, state: 'open' };
+    const order: Order = { id: s.nextOrderId++, channel, lines, price, createdAt: s.time, state: 'open', ...(kind ? { kind } : {}) };
     s.orders[order.id] = order;
     this.emit({ type: 'order.created', orderId: order.id });
     return order;
@@ -282,7 +302,7 @@ export class Host {
     o.closedAt = s.time;
     delete s.bags[o.id];
     s.dayStats.ordersFailed++;
-    s.rating = clampRating(s.rating + this.bal.rating.fail, this.bal);
+    s.rating = clampRating(s.rating + this.bal.rating.fail + (o.kind === 'critic' ? EVENTS.customers.critic.ratingBad : 0), this.bal);
     s.drivers = s.drivers.filter((d) => d.orderId !== o.id);
     this.emit({ type: 'order.failed', orderId: o.id });
   }
@@ -304,7 +324,7 @@ export class Host {
         if (!c) return { ok: false, error: 'no-customer' };
         if (!sameRequest(c.request, op.entries) || c.channel !== op.channel) return { ok: false, error: 'mismatch' };
         s.line = s.line.filter((x) => x !== c);
-        const order = this.createOrder(c.channel, c.request);
+        const order = this.createOrder(c.channel, c.request, c.kind);
         return { ok: true, data: order.id };
       }
       case 'pass.take': {
@@ -330,6 +350,10 @@ export class Host {
         const o = s.orders[op.orderId];
         if (!o || o.state !== 'open') return { ok: false, error: 'no-order' };
         const result = judgeOrder(o, op.items, s.time, bal);
+        // 특별 손님·이벤트 보정
+        const C = EVENTS.customers;
+        result.tip = Math.round(result.tip * (eventDef(s.event)?.tipMult ?? 1) * (o.kind === 'rush' ? C.rush.tipMult : o.kind === 'group' ? C.group.tipMult : 1));
+        if (o.kind === 'critic') result.ratingDelta += result.zone === 'green' && result.errors.length === 0 ? C.critic.ratingGood : C.critic.ratingBad;
         o.state = 'done';
         o.closedAt = s.time;
         o.result = result;
@@ -393,7 +417,7 @@ export class Host {
       case 'stock.use': {
         const ing = INGREDIENTS[op.ingredientId];
         if (!ing) return { ok: false, error: 'unknown-ingredient' };
-        s.dayStats.ingredientCost += ing.cost * op.qty;
+        s.dayStats.ingredientCost += ing.cost * op.qty * (eventDef(s.event)?.costMult ?? 1);
         return { ok: true };
       }
       case 'stat.waste':

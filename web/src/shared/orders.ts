@@ -1,4 +1,4 @@
-import { BALANCE, DAYS, INGREDIENTS, MENU, dayDef, type Balance, type Menu } from '../data';
+import { BALANCE, DAYS, INGREDIENTS, MENU, dayDef, type Balance, type DayEvent, type Menu } from '../data';
 import type { Channel, OrderLine, RequestEntry } from './types';
 import type { Rng } from './rng';
 
@@ -67,9 +67,10 @@ function pickFlavor(rng: Rng): string {
   return rng.weighted(MENU.drinks.flavors.map((f) => [f.id, f.weight] as [string, number]));
 }
 
-export function pickChannel(day: number, rng: Rng): Channel {
+export function pickChannel(day: number, rng: Rng, ev?: DayEvent): Channel {
   const c = dayDef(day).channels;
-  return rng.weighted<Channel>([['dine', c.dine], ['take', c.take], ['deliv', c.deliv]]);
+  const deliv = c.deliv * (ev?.delivMult ?? 1);
+  return rng.weighted<Channel>([['dine', c.dine * (ev?.dineMult ?? 1)], ['take', c.take], ['deliv', deliv]]);
 }
 
 /** 3.2절 순서대로 주문 내용(손님 요청 단위)을 만듭니다. */

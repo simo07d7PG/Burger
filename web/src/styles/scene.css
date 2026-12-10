@@ -139,3 +139,7 @@
 .mod.minus { background: #ff5a45; color: #fff; }
 .mod.plus { background: var(--mustard); color: var(--brown); }
 .ticket li.done .mod { opacity: .6; }
+.chalk-ev { margin-left: 8px; font-size: 13px; padding: 1px 6px; border: 1.5px solid #ffe08a; border-radius: 6px; color: #ffe08a; vertical-align: middle; }
+.ticket .kind { margin-left: 4px; font-size: 10px; padding: 0 5px; border-radius: 5px; background: #ffd23a; color: #2b1810; }
+.ticket .kind.k-rush { background: #ff4a3a; color: #fff; }
+.ticket .kind.k-critic { background: #b48cff; color: #1b1030; }

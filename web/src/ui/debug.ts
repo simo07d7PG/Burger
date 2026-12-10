@@ -36,7 +36,10 @@ export class DebugPanel {
         h.debugSetClock(Number(v));
         break;
       case 'spawn':
-        if (h.state.phase === 'open' || h.state.phase === 'closing') h.spawnArrival(v as 'dine' | 'take' | 'deliv');
+        if (h.state.phase === 'open' || h.state.phase === 'closing') {
+          const [ch, kind] = v.split('.');
+          h.spawnArrival(ch as 'dine' | 'take' | 'deliv', kind as 'rush' | 'critic' | 'group' | undefined);
+        }
         break;
       case 'money':
         h.state.money += Number(v);
@@ -74,6 +77,7 @@ export class DebugPanel {
        <div class="row">배속 ${BALANCE.debug.speeds.map((x) => btn(`speed:${x}`, `×${x}`, t.speed === x)).join('')} ${btn('pause', t.paused ? '▶ 재개' : '⏸ 정지', t.paused)}</div>
        <div class="row">시각 ${btn(`jump:${BALANCE.debug.rushJumps[0]}`, '점심 러시 직전')}${btn(`jump:${BALANCE.debug.rushJumps[1]}`, '저녁 러시 직전')}${btn(`jump:${BALANCE.phase.openSeconds - 5}`, '마감 직전')}</div>
        <div class="row">주문 ${btn('spawn:dine', '+매장')}${btn('spawn:take', '+포장')}${btn('spawn:deliv', '+배달')}</div>
+       <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}</div>
        <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
        <div class="row">날짜 ${[1, 2, 3].map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
        <div class="row">화면 ${roles.map((r) => btn(`view:${r}`, ROLE_NAME[r], this.api.view() === r)).join('')}</div>

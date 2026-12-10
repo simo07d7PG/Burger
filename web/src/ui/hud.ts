@@ -1,6 +1,6 @@
-import { BALANCE, KEYMAP } from '../data';
+import { BALANCE, KEYMAP, eventDef } from '../data';
 import type { Role, SharedState } from '../shared/types';
-import { setHtml } from './dom';
+import { esc, setHtml } from './dom';
 import { gameClock, ROLE_NAME } from './format';
 
 const PHASE_NAME: Record<SharedState['phase'], string> = {
@@ -14,7 +14,7 @@ export function renderChalk(root: HTMLElement, s: SharedState): void {
   const stars = Array.from({ length: 5 }, (_, i) => `<span class="star"><i style="width:${Math.max(0, Math.min(1, s.rating - i)) * 100}%"></i></span>`).join('');
   setHtml(
     root,
-    `<div class=.chalk-day">${s.day}일 차</div>
+    `<div class="chalk-day">${s.day}일 차${eventDef(s.event) ? `<span class="chalk-ev">${esc(eventDef(s.event)!.name)}</span>` : ''}</div>
      <div class="chalk-row"><span>금고</span><b>${Math.round(s.money).toLocaleString('ko-KR')}원</b></div>
      <div class="chalk-row"><span>오늘</span><b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : ''}${Math.round(net).toLocaleString('ko-KR')}</b></div>
      <div class="chalk-stars">${stars}<small>${s.rating.toFixed(2)}</small></div>`,
