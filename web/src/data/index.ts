@@ -21,6 +21,8 @@ export interface DayDef {
   day: number; rateMult: number; fixedCost: number;
   channels: { dine: number; take: number; deliv: number };
   autoUnlock: string[]; packingAssist: boolean;
+  /** 버거 하나가 변형 주문(빼기·추가)이 될 확률 */
+  modChance: number;
 }
 export type Balance = typeof balanceRaw;
 

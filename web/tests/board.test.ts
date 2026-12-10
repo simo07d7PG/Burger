@@ -66,7 +66,6 @@ describe('보드', () => {
   it('불량 버거: 내보내면 가장 비슷한 레시피 + defect', () => {
     let { s } = apply(withBun(), [
       { type: 'patty.add', pattyType: 'patty_beef', enteredAt: 0 },
-      { type: 'add', ingredient: 'ketchup' },
       { type: 'crown' },
       { type: 'wrap' },
     ]);

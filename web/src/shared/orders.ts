@@ -1,4 +1,4 @@
-import { BALANCE, DAYS, MENU, dayDef, type Balance, type Menu } from '../data';
+import { BALANCE, DAYS, INGREDIENTS, MENU, dayDef, type Balance, type Menu } from '../data';
 import type { Channel, OrderLine, RequestEntry } from './types';
 import type { Rng } from './rng';
 
@@ -15,7 +15,31 @@ export function sellingMenus(day: number, ownedMenus: string[], menu: Menu = MEN
 }
 
 export function burgerDef(id: string) {
-  return MENU.burgers.find((b) => b.id === id);
+  const base = id.split('|')[0];
+  return MENU.burgers.find((b) => b.id === base);
+}
+
+const PATTIES = new Set(['patty_beef', 'patty_big', 'patty_chicken', 'patty_shrimp']);
+
+/** 버거 품목 종류에서 변형 주문 부분('-pickle' 등) */
+export function kindMod(kind: string): string | undefined {
+  return kind.split('|')[1];
+}
+
+export function modName(mod: string): string {
+  const ing = (INGREDIENTS as Record<string, { name: string }>)[mod.slice(1)]?.name ?? mod.slice(1);
+  return mod[0] === '-' ? `${ing} 빼기` : `${ing} 추가`;
+}
+
+/** 변형 주문을 적용한 재료 목록(아래→위). 빼기는 해당 재료 하나를 빼고, 추가는 위 번 바로 아래에 넣습니다. */
+export function recipeWithMod(recipe: string[], mod?: string): string[] {
+  if (!mod) return recipe;
+  const ing = mod.slice(1);
+  if (mod[0] === '-') {
+    const i = recipe.lastIndexOf(ing);
+    return i < 0 ? recipe : [...recipe.slice(0, i), ...recipe.slice(i + 1)];
+  }
+  return [...recipe.slice(0, -1), ing, recipe[recipe.length - 1]];
 }
 
 /** 영업 경과 초에 따른 기본 손님 간격 */
@@ -49,7 +73,7 @@ export function pickChannel(day: number, rng: Rng): Channel {
 }
 
 /** 3.2절 순서대로 주문 내용(손님 요청 단위)을 만듭니다. */
-export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng, bal: Balance = BALANCE): RequestEntry[] {
+export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng, bal: Balance = BALANCE, modChance = 0): RequestEntry[] {
   const g = bal.orderGen;
   const deliv = channel === 'deliv';
   const count = rng.weighted((deliv ? g.burgerCount.deliv : g.burgerCount.walk) as [number, number][]);
@@ -57,12 +81,18 @@ export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng
   const raw: RequestEntry[] = [];
   for (let i = 0; i < count; i++) {
     const b = rng.weighted(burgers.map((x) => [x, x.weight] as [typeof x, number]));
+    let mod: string | undefined;
+    if (modChance > 0 && rng.chance(modChance)) {
+      const toppings = [...new Set(b.recipe.slice(1, -1).filter((r) => !PATTIES.has(r)))];
+      if (toppings.length && rng.chance(g.modRemoveShare)) mod = `-${rng.pick(toppings)}`;
+      else mod = `+${rng.pick(g.modAdd)}`;
+    }
     const isSet = rng.chance(deliv ? g.setChanceDeliv : g.setChance);
     if (isSet) {
       const large = rng.chance(g.largeShare);
-      raw.push({ menuId: b.id, set: large ? 'large' : 'set', flavor: pickFlavor(rng), qty: 1 });
+      raw.push({ menuId: b.id, set: large ? 'large' : 'set', flavor: pickFlavor(rng), mod, qty: 1 });
     } else {
-      raw.push({ menuId: b.id, set: 'none', qty: 1 });
+      raw.push({ menuId: b.id, set: 'none', mod, qty: 1 });
       if (rng.chance(g.loneDrinkChance)) raw.push({ menuId: 'drink:M', set: 'none', flavor: pickFlavor(rng), qty: 1 });
     }
   }
@@ -81,7 +111,7 @@ export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng
 }
 
 export function entryKey(e: RequestEntry): string {
-  return `${e.menuId}|${e.set}|${e.flavor ?? ''}`;
+  return `${e.menuId}|${e.set}|${e.flavor ?? ''}|${e.mod ?? ''}`;
 }
 
 /** 같은 항목을 묶어 수량으로 합칩니다(처음 나온 순서 유지). */
@@ -100,9 +130,9 @@ export function mergeEntries(entries: RequestEntry[]): RequestEntry[] {
 }
 
 /** 단일 메뉴 id의 품목 종류와 단가 */
-export function unitOf(menuId: string, flavor?: string): { kind: string; price: number } {
+export function unitOf(menuId: string, flavor?: string, mod?: string): { kind: string; price: number } {
   const b = burgerDef(menuId);
-  if (b) return { kind: b.id, price: b.price };
+  if (b) return { kind: mod ? `${b.id}|${mod}` : b.id, price: b.price };
   if (menuId.startsWith('fries:')) {
     const size = menuId.slice(6);
     const fries = MENU.sides.find((s) => s.sizes)!;
@@ -128,7 +158,7 @@ export function expandEntries(entries: RequestEntry[]): { lines: OrderLine[]; pr
     else lines.push({ kind, qty, unitPrice });
   };
   for (const e of entries) {
-    const u = unitOf(e.menuId, e.flavor);
+    const u = unitOf(e.menuId, e.flavor, e.mod);
     add(u.kind, e.qty, u.price);
     if (e.set !== 'none') {
       const s = MENU.sets[e.set];
@@ -157,7 +187,10 @@ const FLAVOR_NAME: Record<string, string> = Object.fromEntries([
 
 export function kindName(kind: string): string {
   const b = burgerDef(kind);
-  if (b) return b.name;
+  if (b) {
+    const mod = kindMod(kind);
+    return mod ? `${b.name} (${modName(mod)})` : b.name;
+  }
   const parts = kind.split(':');
   if (parts[0] === 'fries') return `감자튀김 ${parts[1]}`;
   if (parts[0] === 'drink') return `${FLAVOR_NAME[parts[1]] ?? parts[1]} ${parts[2]}`;
@@ -172,7 +205,7 @@ export function kindName(kind: string): string {
 export function entryName(e: RequestEntry): string {
   let base: string;
   if (e.menuId.startsWith('drink:')) base = `${FLAVOR_NAME[e.flavor ?? 'cola']} ${e.menuId.slice(6)}`;
-  else base = kindName(unitOf(e.menuId, e.flavor).kind);
+  else base = kindName(unitOf(e.menuId, e.flavor, e.mod).kind);
   if (e.set !== 'none') base += ` ${MENU.sets[e.set].name}(${FLAVOR_NAME[e.flavor ?? 'cola']})`;
   return `${base} ${e.qty}`;
 }

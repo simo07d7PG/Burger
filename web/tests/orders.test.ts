@@ -68,3 +68,22 @@ describe('주문 생성', () => {
     expect(sameRequest(a, b.slice(1))).toBe(false);
   });
 });
+
+describe('변형 주문', () => {
+  it('확률에 따라 버거에 빼기·추가가 붙고 품목 종류에 반영', async () => {
+    const { generateRequest, expandEntries, sellingMenus } = await import('../src/shared/orders');
+    const { Rng } = await import('../src/shared/rng');
+    const rng = new Rng(3);
+    let mods = 0;
+    for (let i = 0; i < 200; i++) {
+      const req = generateRequest('dine', sellingMenus(1, []), rng, undefined, 1);
+      for (const e of req) if (e.menuId.startsWith('burger:')) {
+        expect(e.mod).toMatch(/^[+-]/);
+        mods++;
+      }
+      const { lines } = expandEntries(req);
+      for (const l of lines) if (l.kind.startsWith('burger:')) expect(l.kind).toContain('|');
+    }
+    expect(mods).toBeGreaterThan(0);
+  });
+});

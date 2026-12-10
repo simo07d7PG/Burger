@@ -111,3 +111,13 @@ describe('정산', () => {
     expect(h.state.phase).toBe('gameover');
   });
 });
+
+describe('패티 보관 시간', () => {
+  it('보관 시간을 넘긴 패티는 폐기', () => {
+    const h = openHost();
+    h.apply('fry', { type: 'phu.put', pattyType: 'patty_beef', count: 2 });
+    run(h, BALANCE.phu.holdSeconds + 0.5);
+    expect(h.state.phu.every((p) => p.patties.length === 0 && p.type === null)).toBe(true);
+    expect(h.state.dayStats.wasted).toBeGreaterThanOrEqual(2);
+  });
+});

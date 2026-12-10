@@ -2,13 +2,14 @@ export type Role = 'board' | 'fry' | 'counter';
 export type Channel = 'dine' | 'take' | 'deliv';
 export type Phase = 'lobby' | 'prep' | 'open' | 'closing' | 'settlement' | 'shop' | 'gameover' | 'clear';
 
-/** 품목 종류 문자열: 'burger:cheese' | 'fries:M' | 'side:nugget' | 'drink:cola:M' | 'dessert:cone' | 'dessert:sundae:choco' */
+/** 품목 종류 문자열: 'burger:cheese' | 'burger:cheese|-pickle' | 'fries:M' | 'side:nugget' | 'drink:cola:M' | 'dessert:cone' | 'dessert:sundae:choco' */
 export type ItemKind = string;
 
 export interface OrderLine { kind: ItemKind; qty: number; unitPrice: number }
 
 /** POS 입력과 손님 말풍선에 쓰는 단위 */
-export interface RequestEntry { menuId: string; set: 'none' | 'set' | 'large'; flavor?: string; qty: number }
+/** mod: 버거 변형 주문. '-pickle' = 피클 빼기, '+cheese' = 치즈 추가 */
+export interface RequestEntry { menuId: string; set: 'none' | 'set' | 'large'; flavor?: string; mod?: string; qty: number }
 
 export interface Customer { id: number; channel: 'dine' | 'take'; request: RequestEntry[]; arrivedAt: number }
 

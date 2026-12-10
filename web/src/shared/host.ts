@@ -1,4 +1,4 @@
-import { BALANCE, INGREDIENTS, DAYS, type Balance } from '../data';
+import { BALANCE, INGREDIENTS, DAYS, dayDef, type Balance } from '../data';
 import type { Customer, Order, SharedState, Role } from './types';
 import type { Op, Reply } from './ops';
 import { Rng } from './rng';
@@ -167,6 +167,19 @@ export class Host {
       if (s.clock >= this.bal.phase.openSeconds) s.phase = 'closing';
     }
 
+    // 패티 보관 시간 초과 → 폐기
+    const hold = this.bal.phu.holdSeconds;
+    if (hold > 0) {
+      for (const slot of s.phu) {
+        const before = slot.patties.length;
+        slot.patties = slot.patties.filter((p) => s.time - p.enteredAt <= hold);
+        if (slot.patties.length < before) {
+          s.dayStats.wasted += before - slot.patties.length;
+          if (slot.patties.length === 0) slot.type = null;
+        }
+      }
+    }
+
     // 줄 인내심
     const patience = this.bal.line.patience;
     for (const c of [...s.line]) {
@@ -208,7 +221,7 @@ export class Host {
     const selling = sellingMenus(s.day, s.owned.menus);
     if (channel === 'deliv') {
       if (s.deliveryPaused) return;
-      const entries = this.rng((r) => generateRequest('deliv', selling, r, this.bal));
+      const entries = this.rng((r) => generateRequest('deliv', selling, r, this.bal, dayDef(s.day).modChance));
       const order = this.createOrder('deliv', entries);
       const d = this.bal.delivery;
       const wait = this.rng((r) => r.range(d.driverMin, d.driverMax));
@@ -216,7 +229,7 @@ export class Host {
       return;
     }
     if (s.line.length >= this.bal.line.max) return;
-    const request = this.rng((r) => generateRequest(channel, selling, r, this.bal));
+    const request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance));
     s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time });
   }
 

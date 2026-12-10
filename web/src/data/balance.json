@@ -18,15 +18,15 @@
       "deliv": [ [2, 40], [3, 35], [4, 25] ]
     },
     "setChance": 0.6, "setChanceDeliv": 0.7, "largeShare": 0.15,
-    "loneDrinkChance": 0.3, "sideChance": 0.35, "dessertChance": 0.2
+    "loneDrinkChance": 0.3, "modRemoveShare": 0.6, "modAdd": ["cheese", "bacon", "pickle", "onion"], "sideChance": 0.35, "dessertChance": 0.2
   },
   "sos": { "limit": 150, "green": 90, "yellow": 130 },
   "line": { "max": 5, "patience": 75 },
-  "board": { "toastSeconds": 8, "spillOffset": 60, "perfectOffset": 14, "toasterSlots": 2, "rackMax": 2, "spots": 2, "restockSeconds": 3,
+  "board": { "toastSeconds": 8, "perfectToastWindow": 2, "spillOffset": 60, "perfectOffset": 14, "toasterSlots": 2, "rackMax": 2, "spots": 2, "restockSeconds": 3,
              "bins": { "bun": 12, "cheese": 20, "lettuce": 15, "tomato": 12, "onion": 15, "pickle": 20,
                        "bacon": 10, "ketchup": 30, "mayo": 30, "bbq": 30 } },
   "broiler": { "seconds": 40, "lanes": 2, "laneGap": 4, "exitTray": 4 },
-  "phu": { "slots": 3, "capacity": 4, "freshSeconds": 45 },
+  "phu": { "slots": 3, "capacity": 4, "freshSeconds": 45, "warnSeconds": 90, "holdSeconds": 120 },
   "fryer": { "baskets": 3, "grace": 10, "shakeAt": 15, "shakeWindow": 5, "shakePenalty": 5,
              "binCapacity": 8, "freshSeconds": 60 },
   "counter": { "cupSlots": 2, "fillM": 3, "fillL": 4, "coneSeconds": 2.5, "coneMin": 0.8, "bags": 2,

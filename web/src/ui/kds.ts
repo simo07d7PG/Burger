@@ -1,10 +1,12 @@
 import { BALANCE } from '../data';
 import { computeCoverage, computeShortage } from '../shared/coverage';
 import { sosZone } from '../shared/judge';
-import { kindName, kindRole } from '../shared/orders';
+import { baseInterval, kindMod, kindName, kindRole, modName } from '../shared/orders';
 import type { Role, SharedState } from '../shared/types';
 import { esc, setHtml } from './dom';
 import { CHANNEL_NAME } from './format';
+
+const RUSH = Math.min(...BALANCE.arrival.map((a) => a.interval));
 
 export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: string[]): void {
   const orders = Object.values(s.orders)
@@ -20,7 +22,10 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
     }</div>`;
   }
   const limit = BALANCE.sos.limit;
-  const tickets = orders
+  // 카운터만 주문 전체를 보고, 보드·프라이는 자기 포지션이 만들 품목만 봅니다.
+  const showAll = role === 'counter';
+  const visible = showAll ? orders : orders.filter((o) => o.lines.some((l) => kindRole(l.kind) === role));
+  const tickets = visible
     .map((o) => {
       const el = s.time - o.createdAt;
       const zone = sosZone(el);
@@ -28,9 +33,12 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
       const c = cov[o.id] ?? [];
       const lines = o.lines
         .map((l, i) => {
+          if (!showAll && kindRole(l.kind) !== role) return '';
           const mine = kindRole(l.kind) === role;
           const done = c[i] >= l.qty;
-          return `<li class="${mine ? 'mine' : ''} ${done ? 'done' : ''}"><span>${esc(kindName(l.kind))} <b class="q">×${l.qty}</b></span><span class="chk">${done ? '✓' : c[i] > 0 ? `${c[i]}/${l.qty}` : ''}</span></li>`;
+          const mod = kindMod(l.kind);
+          const nm = mod ? kindName(l.kind.split('|')[0]) : kindName(l.kind);
+          return `<li class="${mine ? 'mine' : ''} ${done ? 'done' : ''}"><span>${esc(nm)} <b class="q">×${l.qty}</b>${mod ? `<em class="mod ${mod[0] === '-' ? 'minus' : 'plus'}">${esc(modName(mod))}</em>` : ''}</span><span class="chk">${done ? '✓' : c[i] > 0 ? `${c[i]}/${l.qty}` : ''}</span></li>`;
         })
         .join('');
       return `<div class="ticket z-${zone}"><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span><span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
@@ -39,7 +47,7 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
     .join('');
   setHtml(
     root,
-    `<div class="screen"><div class="kds-head"><span>KITCHEN</span><b>${orders.length}</b><span class="pass">전달대 ${s.pass.length}</span></div>${short}
+    `<div class="screen"><div class="kds-head"><span>KITCHEN</span><b>${visible.length}</b>${s.phase === 'open' && baseInterval(s.clock) <= RUSH ? '<span class="rush">러시!</span>' : ''}<span class="pass">전달대 ${s.pass.length}</span></div>${short}
      <div class="tickets">${tickets || '<div class="empty">아직 주문이 없어요</div>'}</div>
      <div class="log">${log.slice(-2).map((l) => `<div>${l}</div>`).join('')}</div></div><div class="stand"></div>`,
   );

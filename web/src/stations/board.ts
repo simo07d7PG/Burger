@@ -11,6 +11,8 @@ export interface BoardState {
   toaster: (number | null)[];
   /** 받침에 대기 중인 구운 번 */
   rack: number;
+  /** 받침에 올라온 시각(토스트 타이밍 판정용) */
+  rackAt: number[];
   spots: Layer[][];
   selected: number;
   bins: Record<string, number>;
@@ -48,6 +50,7 @@ export function createBoard(bal: Balance = BALANCE, toasterSlots = bal.board.toa
   return {
     toaster: Array(toasterSlots).fill(null),
     rack: 0,
+    rackAt: [],
     spots: Array.from({ length: bal.board.spots }, () => []),
     selected: 0,
     bins: { ...bal.board.bins },
@@ -61,6 +64,7 @@ function clone(s: BoardState): BoardState {
   return {
     ...s,
     toaster: [...s.toaster],
+    rackAt: [...s.rackAt],
     spots: s.spots.map((sp) => sp.map((l) => ({ ...l }))),
     bins: { ...s.bins },
     defect: s.defect ? { ...s.defect } : null,
@@ -76,6 +80,7 @@ export function updateBoard(s: BoardState, now: number, bal: Balance = BALANCE):
     if (t !== null && now >= t && next.rack < bal.board.rackMax) {
       next.toaster[i] = null;
       next.rack++;
+      next.rackAt.push(Math.max(t, now - 0.1));
       changed = true;
     }
   }
@@ -144,6 +149,7 @@ export function boardCommand(s0: BoardState, cmd: BoardCommand, ctx: BoardCtx): 
       if (spot.length > 0) return fail('작업대가 비어 있지 않음');
       if (s.rack <= 0) return fail('구운 번이 없음');
       s.rack--;
+      s.rackAt.shift();
       spot.push({ ing: 'bun_bottom' });
       return { state: s, ok: true, ops, sfx: 'place' };
     }
@@ -177,6 +183,7 @@ export function boardCommand(s0: BoardState, cmd: BoardCommand, ctx: BoardCtx): 
       if (top.ing === 'bun_bottom') {
         if (s.rack >= bal.board.rackMax) return fail('받침이 가득 참');
         s.rack++;
+        s.rackAt.unshift(now);
       } else if (PATTY_TYPES.includes(top.ing)) {
         ops.push({ type: 'phu.return', pattyType: top.ing, enteredAt: top.enteredAt ?? now });
       } else if (top.ing !== 'bun_top') {

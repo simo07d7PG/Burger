@@ -133,11 +133,11 @@ export class App {
           <div class="sub">보드 포지션 · 프로토타입</div>
           <button class="arcade red huge" data-act="ready">영업 시작</button>
           <div class="howto">
-            <div>1. 토스터를 눌러 번을 굽고, 구운 번을 도마로 끌어와요</div>
-            <div>2. 패티와 재료를 집어 버거 위에 떨어뜨려요. 삐뚤면 떨어져요!</div>
-            <div>3. 소스 병을 들고 버거 위를 쓱쓱 그어 짜요</div>
-            <div>4. 뚜껑을 덮고, 버거를 포장지로 끌어가면 완성</div>
-            <div class="dim">끌어도 되고, 한 번 눌러 집은 뒤 놓을 곳을 눌러도 돼요. 오른쪽 클릭은 내려놓기.</div>
+            <div>1. 왼쪽 토스터를 눌러 번을 굽고, 구운 번을 포장지로 끌어와요</div>
+            <div>2. 오른쪽 보관함에서 패티를 끌어와 올려요. 오래된 패티(빨강)는 곧 버려져요</div>
+            <div>3. 앞쪽 레일을 누른 채 쓱 훑어 토핑을 한 줌 쥐고 버거에 떨어뜨려요</div>
+            <div>4. 소스 병을 들고 버거 위를 그어 짜고, 옆의 뚜껑을 눌러 덮어요</div>
+            <div>5. 버거를 오른쪽 끝 슈트로 밀어 보내면 끝! 주문표의 빨강·노랑 스티커는 빼기·추가</div>
           </div>
         </div></div>`;
     } else if (s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
