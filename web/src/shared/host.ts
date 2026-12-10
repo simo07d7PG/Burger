@@ -160,7 +160,7 @@ export class Host {
     s.lastSettlement = result;
     s.money = result.moneyAfter;
     if (s.money < 0) s.phase = 'gameover';
-    else if (s.day >= DAYS.length) s.phase = 'clear';
+    else if (s.day >= DAYS.length && !s.endless) s.phase = 'clear';
     else s.phase = 'settlement';
     s.players.forEach((p) => (p.ready = false));
   }
@@ -438,6 +438,13 @@ export class Host {
         }
         return { ok: true };
       }
+      case 'endless':
+        if (s.phase !== 'clear') return { ok: false, error: 'not-now' };
+        // 정산(상점) 화면으로 돌아가 장비를 사고 6일 차를 시작합니다.
+        s.endless = true;
+        s.phase = 'settlement';
+        s.players.forEach((p) => (p.ready = false));
+        return { ok: true };
       case 'shop.buy': {
         if (s.phase !== 'settlement') return { ok: false, error: 'not-now' };
         const item = shopItem(op.id);

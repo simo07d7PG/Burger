@@ -145,3 +145,6 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .si-rec { position: absolute; left: 8px; top: -10px; font-size: 10px; background: var(--mustard); color: var(--brown); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
 .rc-btns .arcade { margin: 16px 0 0; }
 .rc-hl { margin-top: 8px; font-size: 13px; color: var(--brown); text-align: center; background: #fff3c4; border-radius: 8px; padding: 4px 8px; }
+/* 최고 기록 */
+.rc-best { margin: 6px auto 0; text-align: center; font-weight: 800; color: #fff; background: var(--ketchup); border-radius: 10px; padding: 4px 12px; width: fit-content; animation: rushIn .45s cubic-bezier(.2, 1.6, .4, 1); }
+.best-line { margin-top: 12px; display: inline-block; background: var(--mustard); color: var(--brown); font-weight: 800; border-radius: 10px; padding: 4px 12px; font-size: 15px; }

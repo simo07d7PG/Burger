@@ -1,3 +1,4 @@
+import { dayDef } from '../src/data';
 import { describe, expect, it } from 'vitest';
 import { Host } from '../src/shared/host';
 import { AiTeam } from '../src/bots/ai';
@@ -66,5 +67,27 @@ describe('5일 캠페인', () => {
     expect(runDay(3, 21).state.phase).toBe('settlement');
     const h = runDay(5, 22);
     expect(['clear', 'gameover']).toContain(h.state.phase);
+  });
+
+  it('통과 뒤 무한 영업: 상점을 거쳐 6일 차, 손님 +5%, 6일 차 뒤에도 정산', () => {
+    const h = runDay(5, 22);
+    expect(h.state.phase).toBe('clear');
+    expect(h.apply('p', { type: 'endless' }).ok).toBe(true);
+    expect(h.state.phase).toBe('settlement');
+    expect(h.state.endless).toBe(true);
+    h.apply('p', { type: 'ready', on: true });
+    expect(h.state.day).toBe(6);
+    expect(dayDef(6).rateMult).toBeCloseTo(dayDef(5).rateMult * 1.05);
+    expect(dayDef(7).title).toContain('2일째');
+    const team = new AiTeam(h, 'pro');
+    for (const r of ['board', 'fry', 'counter'] as Role[]) team.enabled[r] = true;
+    h.apply('p', { type: 'ready', on: true });
+    for (let i = 0; i < 20000 && h.state.phase !== 'settlement'; i++) {
+      h.update(0.1);
+      team.tick(0.1);
+    }
+    expect(h.state.phase).toBe('settlement');
+    // 무한 영업이 아니면 통과 화면에서만 쓸 수 있습니다.
+    expect(h.apply('p', { type: 'endless' }).ok).toBe(false);
   });
 });

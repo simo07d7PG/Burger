@@ -85,6 +85,11 @@ export const KEYMAP = keymapRaw as {
 
 validate(INGREDIENTS, MENU, DAYS);
 
+/** 무한 영업(캠페인 이후): 마지막 날을 바탕으로 하루마다 손님 +5%, 고정비(임대료) +8% */
+export const ENDLESS_RATE_STEP = 0.05;
 export function dayDef(day: number): DayDef {
-  return DAYS[Math.min(day, DAYS.length) - 1];
+  const last = DAYS[DAYS.length - 1];
+  if (day <= DAYS.length) return DAYS[Math.max(1, day) - 1];
+  const extra = day - DAYS.length;
+  return { ...last, day, rateMult: +(last.rateMult * (1 + ENDLESS_RATE_STEP * extra)).toFixed(3), fixedCost: Math.round(last.fixedCost * (1 + 0.08 * extra)), title: `무한 영업 ${extra}일째 · 손님 +${Math.round(ENDLESS_RATE_STEP * extra * 100)}%` };
 }

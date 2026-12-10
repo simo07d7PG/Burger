@@ -86,6 +86,8 @@ export interface SharedState {
   clock: number;
   prepEndsAt: number;
   mode: 'stub' | 'solo' | 'ai' | 'online';
+  /** 캠페인을 통과하고 무한 영업 중 */
+  endless?: boolean;
   line: Customer[];
   nextCustomerId: number;
   nextCustomerAt: number;

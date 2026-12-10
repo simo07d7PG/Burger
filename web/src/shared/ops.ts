@@ -17,6 +17,8 @@ export type Op =
   | { type: 'stat.waste'; ingredientId: string; qty: number }
   | { type: 'ping'; kind: string }
   | { type: 'ready'; on: boolean }
+  /** 캠페인 통과 화면에서 무한 영업으로 이어하기 */
+  | { type: 'endless' }
   | { type: 'shop.buy'; id: string }
   | { type: 'role.select'; role: Role };
 

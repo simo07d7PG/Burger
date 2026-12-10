@@ -10,7 +10,7 @@ import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { shopItem, shopItems, type ShopItem } from '../shared/economy';
-import { BALANCE, DAYS, eventDef } from '../data';
+import { BALANCE, DAYS, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
 import { boardHint, counterHint, fryHint } from './coach';
@@ -260,6 +260,9 @@ export class App {
       void this.t.send({ type: 'ready', on: this.mode === 'online' && s.phase !== 'prep' ? !me?.ready : true });
     } else if (act === 'log') {
       this.downloadLog();
+    } else if (act === 'endless') {
+      this.shopMsg = '';
+      void this.t.send({ type: 'endless' }).then((r) => play(r.ok ? 'fanfare' : 'error'));
     } else if (act.startsWith('buy:')) {
       void this.t.send({ type: 'shop.buy', id: act.slice(4) }).then((r) => {
         play(r.ok ? 'wrap' : 'error');
@@ -396,9 +399,34 @@ export class App {
     i.last = s.time;
   }
 
+  /** 이 기기의 최고 기록(가장 멀리 간 날, 하루 최고 순이익) */
+  private best: { day: number; net: number } = (() => {
+    try {
+      return { day: 0, net: 0, ...JSON.parse(localStorage.getItem('bt.best') ?? '{}') };
+    } catch {
+      return { day: 0, net: 0 };
+    }
+  })();
+  private newBest = '';
+
   private recordDay(s: SharedState): void {
     const r = s.lastSettlement;
     if (!r) return;
+    // 살아남은 날만 '도달한 날'로 셉니다.
+    this.newBest = '';
+    if (s.phase !== 'gameover' && r.day > this.best.day) {
+      this.best.day = r.day;
+      if (r.day > DAYS.length) this.newBest = `신기록! ${r.day}일 차까지 버텼어요`;
+    }
+    if (r.net > this.best.net) {
+      this.best.net = r.net;
+      this.newBest = this.newBest || `신기록! 하루 순이익 ${won(r.net)}`;
+    }
+    try {
+      localStorage.setItem('bt.best', JSON.stringify(this.best));
+    } catch {
+      /* 저장 못 해도 괜찮음 */
+    }
     const st = r.stats;
     const n = st.ordersDone || 1;
     this.playLog.push({
@@ -725,6 +753,7 @@ export class App {
             .map((r) => `<button class="pick ${this.view === r ? 'on' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span></button>`)
             .join('')}</div>
           <button class="arcade red huge" data-act="ready">영업 시작</button>`}
+          ${this.best.day > 0 ? `<div class="best-line">최고 기록 · ${this.best.day}일 차까지${this.best.net > 0 ? ` · 하루 최고 순이익 ${won(this.best.net)}` : ''}</div>` : ''}
           <div class="howto">${HOWTO[this.view].map((h, i) => `<div>${i + 1}. ${h}</div>`).join('')}</div>
         </div></div>`;
     } else if (s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
@@ -732,7 +761,7 @@ export class App {
       const st = r.stats;
       const total = st.ordersDone;
       const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
-      const title = s.phase === 'gameover' ? '게임 오버 — 자금이 바닥났어요' : s.phase === 'clear' ? `${DAYS.length}일 캠페인 통과!` : `${r.day}일 차 정산`;
+      const title = s.phase === 'gameover' ? (s.endless ? `무한 영업 종료 — ${r.day}일 차에서 문을 닫았어요` : '게임 오버 — 자금이 바닥났어요') : s.phase === 'clear' ? `${DAYS.length}일 캠페인 통과!` : `${r.day}일 차 정산`;
       const btn = s.phase === 'settlement' ? `${r.day + 1}일 차 시작` : '1일 차부터 다시';
       html = `<div class="card settle receipt">
         <div class="rc-shop">BURGER TOWN</div>
@@ -756,13 +785,14 @@ export class App {
             <tr><th>자금</th><td>${won(r.moneyBefore)} → <b>${won(r.moneyAfter)}</b></td></tr>
           </table>
         </div>
-        <div class="rc-btns"><button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
+        ${this.newBest ? `<div class="rc-best">★ ${esc(this.newBest)}</div>` : ''}
+        <div class="rc-btns">${s.phase === 'clear' ? '<button class="arcade yellow big" data-act="endless" title="장비를 사고 6일 차부터 계속. 하루마다 손님 +5%">무한 영업 이어하기</button>' : ''}<button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
           <button class="arcade yellow small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
         ${this.highlightLine()}${this.idleLine()}</div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
       const ev = eventDef(s.event);
-      const dt = DAYS.find((d) => d.day === s.day)?.title;
+      const dt = dayDef(s.day).title;
       html = `<div class="banner">${dt ? `<b>${s.day}일 차</b> ${esc(dt)} · ` : ''}${ev ? `<span class="ev-tag">오늘: ${esc(ev.name)}</span> ${esc(ev.desc)} · ` : ''}오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초${ev ? '' : ' · 토스터에 번을 미리 구워 두세요'} <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
     } else if (online && this.t.online?.status === 'closed' && this.roomCode) {
       html = `<div class="banner small-banner">연결이 끊겼어요 · 다시 연결하는 중… (그동안 AI가 대신 일해요)</div>`;
