@@ -41,6 +41,10 @@ function runDay(seed: number) {
   h.state.owned.menus.push(...MENUS);
   for (const u of UP) h.state.owned.upgrades[u] = (h.state.owned.upgrades[u] ?? 0) + 1;
   h.startDay(DAY);
+  const exp: Record<string, number> = {};
+  h.on((e) => {
+    if (e.type === 'phu.expired') exp[e.pattyType] = (exp[e.pattyType] ?? 0) + e.n;
+  });
   h.apply('ai', { type: 'ready', on: true });
   const dt = BALANCE.tickMs / 1000;
   let guard = 0;
@@ -83,6 +87,7 @@ function runDay(seed: number) {
     actF: team.workers.fry.actions,
     actC: team.workers.counter.actions,
     stallB: JSON.stringify(team.workers.board.stalls),
+    expired: Object.entries(exp).map(([k, v]) => `${k.replace('patty_', '')}:${v}`).join(' '),
   };
 }
 

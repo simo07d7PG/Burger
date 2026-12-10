@@ -269,6 +269,11 @@ export class FryAI extends Worker<FryState> {
     return Math.round((n / 60) * 40);
   }
 
+  /** 주문에 필요한데 보관함에 자리가 없는 패티 종류가 있나 */
+  private slotJam(need: Record<string, number>): boolean {
+    return Object.entries(need).some(([t, n]) => n > this.havePatty(t) && this.room(t) === 0);
+  }
+
   private havePatty(type: string): number {
     const st = this.host.state;
     const s = this.state;
@@ -337,7 +342,9 @@ export class FryAI extends Worker<FryState> {
       if (![...selling].some((id) => burgerDef(id)?.recipe.includes(t))) continue;
       // 보관함 칸은 종류끼리 다툽니다. 칸이 있는 종류만 여유 1장을 둡니다.
       const hasSlot = st.phu.some((p) => p.type === t);
-      const base = (need[t] ?? 0) + Math.max(hasSlot || (need[t] ?? 0) > 0 ? 1 : 0, this.forecast(t));
+      // 보관함 칸이 막혀 다른 종류가 못 들어가면 여유분 없이 주문 몫만 굽습니다(남은 칸에서 상해 버려지는 걸 막음).
+      const buffer = this.slotJam(need) ? 0 : Math.max(hasSlot || (need[t] ?? 0) > 0 ? 1 : 0, this.forecast(t));
+      const base = (need[t] ?? 0) + buffer;
       const target = Math.min(base, BALANCE.phu.capacity + 2);
       if (this.havePatty(t) < target && (s.freezer[t] ?? 0) > 0 && this.room(t) > 0) {
         for (let lane = 0; lane < s.lanes.length; lane++) if (this.run({ type: 'broiler.load', lane, patty: t })) return true;
@@ -356,7 +363,8 @@ export class FryAI extends Worker<FryState> {
     for (const t of ['patty_chicken', 'patty_shrimp'] as FryItem[]) {
       if (![...selling].some((id) => burgerDef(id)?.recipe.includes(t))) continue;
       const hasSlot = st.phu.some((p) => p.type === t);
-      const target = Math.min((need[t] ?? 0) + Math.max(hasSlot ? 1 : 0, Math.min(2, this.forecast(t))), BALANCE.phu.capacity);
+      const buffer = this.slotJam(need) ? 0 : Math.max(hasSlot ? 1 : 0, Math.min(2, this.forecast(t)));
+      const target = Math.min((need[t] ?? 0) + buffer, BALANCE.phu.capacity);
       const have = this.havePatty(t);
       const qty = Math.min(2, target - have);
       if (qty > 0 && this.room(t) >= qty) return { item: t, qty };
