@@ -50,6 +50,10 @@ export class FryView {
   private els: Record<string, HTMLElement> = {};
   private carry: Carry | null = null;
   private msg: { text: string; until: number } | null = null;
+  /** 안내 말이 떠 있는 동안(코치 말풍선이 가리지 않게) */
+  get talking(): boolean {
+    return !!this.msg && performance.now() < this.msg.until;
+  }
   private combo = 0;
   /** 바스켓별로 완료 알림을 낸 doneAt */
   private beeped: number[] = [];

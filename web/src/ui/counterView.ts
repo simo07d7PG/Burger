@@ -2,7 +2,8 @@ import { BALANCE, EVENTS, MENU, dayDef } from '../data';
 import type { Transport } from '../net/transport';
 import { entryName, kindName, kindRole, sellingMenus } from '../shared/orders';
 import type { Item, Order, SharedState } from '../shared/types';
-import { counterCommand, createCounter, GOOD_FILL, PERFECT_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
+import { packMissing } from './coach';
+import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD_FILL, PERFECT_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
 import { chip } from './art';
@@ -53,7 +54,13 @@ export class CounterView {
   private els: Record<string, HTMLElement> = {};
   private carry: Carry | null = null;
   private msg: { text: string; until: number } | null = null;
+  /** 안내 말이 떠 있는 동안(코치 말풍선이 가리지 않게) */
+  get talking(): boolean {
+    return !!this.msg && performance.now() < this.msg.until;
+  }
   private lastFrame = performance.now();
+  /** 덜 담긴 용기를 건네려 할 때 한 번 더 확인 */
+  private confirmGive: { spot: number; until: number } | null = null;
   private combo = 0;
   /** 오늘 최고 콤보(정산 하이라이트) */
   bestCombo = 0;
@@ -202,6 +209,17 @@ export class CounterView {
   private handover(spot: number, cx: number, cy: number): void {
     const p = this.state.packs[spot];
     if (!p) return;
+    const ord = this.t.state().orders[p.orderId];
+    const miss = ord ? packMissing(p.items, ord) : [];
+    if (miss.length && p.items.length && !(this.confirmGive?.spot === spot && performance.now() < this.confirmGive.until)) {
+      this.confirmGive = { spot, until: performance.now() + 4000 };
+      play('error');
+      this.kit.shake();
+      const names = [...new Set(miss)].map((k) => kindName(k)).join(', ');
+      this.say(`아직 빠졌어요: ${names} · 그래도 건네려면 한 번 더 끌어요`);
+      return;
+    }
+    this.confirmGive = null;
     const r = this.run({ type: 'pack.close', spot });
     if (!r) return;
     const o = this.t.state().orders[p.orderId];
@@ -413,12 +431,16 @@ export class CounterView {
       return;
     }
     if (kind === 'drink') {
+      const cup = this.state.cups[Number(arg)];
+      if (tk === 'pack' && cup?.lid && this.notNeeded(Number(tv), cupKind(cup), cx, cy)) return;
       if (tk === 'pack' && this.run({ type: 'pack.take.cup', spot: Number(tv), slot: Number(arg) })) this.kit.land(cx, cy, '#d8241a', 4);
       else if (tk === 'trash') this.run({ type: 'cup.trash', slot: Number(arg) });
       else if (tk !== 'pack') this.kit.pop('쟁반·봉투에 담아요', cx, cy, 'dim');
       return;
     }
     if (kind === 'dessert') {
+      const cone = this.state.cone;
+      if (tk === 'pack' && dessertReady(cone) && cone && this.notNeeded(Number(tv), dessertKind(cone), cx, cy)) return;
       if (tk === 'pack' && this.run({ type: 'pack.take.cone', spot: Number(tv) })) this.kit.land(cx, cy, '#fff6d8', 4);
       return;
     }
@@ -438,8 +460,20 @@ export class CounterView {
     }
   }
 
+  /** 이 용기의 주문에 필요 없는 품목이면 막고 알려 줍니다. */
+  private notNeeded(spot: number, kind: string, cx: number, cy: number): boolean {
+    const p = this.state.packs[spot];
+    const o = p && this.t.state().orders[p.orderId];
+    if (!p || !o) return false;
+    if (packMissing(p.items, o).includes(kind)) return false;
+    play('error');
+    this.kit.pop(o.lines.some((l) => l.kind === kind) ? '이미 다 담았어요' : `${o.id}번 주문엔 없어요`, cx, cy, 'bad');
+    return true;
+  }
+
   private async packFromPass(spot: number, kind: string, cx: number, cy: number): Promise<void> {
     if (!this.state.packs[spot]) return void this.say('먼저 주문표를 눌러 용기를 놓으세요');
+    if (this.notNeeded(spot, kind, cx, cy)) return;
     const s = this.t.state();
     const cand = s.pass.filter((p) => p.kind === kind).sort((a, b) => Number(a.defect) - Number(b.defect) || Number(b.fresh) - Number(a.fresh));
     if (!cand.length) return;

@@ -86,6 +86,18 @@ export function fryHint(f: FryState, s: SharedState, now: number): Hint | null {
 }
 
 /** 카운터: 주문 받기 → 결제 → 담기 → 건네기 */
+/** 주문에서 아직 용기에 안 담긴 품목 종류(수량만큼 반복) */
+export function packMissing(items: { kind: string }[], o: { lines: { kind: string; qty: number }[] }): string[] {
+  const have = items.map((x) => x.kind);
+  const missing: string[] = [];
+  for (const l of o.lines) for (let k = 0; k < l.qty; k++) {
+    const j = have.indexOf(l.kind);
+    if (j >= 0) have.splice(j, 1);
+    else missing.push(l.kind);
+  }
+  return missing;
+}
+
 export function counterHint(c: CounterState, s: SharedState): Hint | null {
   // 완성된 용기부터 건네기
   for (let i = 0; i < c.packs.length; i++) {
@@ -93,13 +105,7 @@ export function counterHint(c: CounterState, s: SharedState): Hint | null {
     if (!p) continue;
     const o = s.orders[p.orderId];
     if (!o) continue;
-    const have = p.items.map((x) => x.kind);
-    const missing: string[] = [];
-    for (const l of o.lines) for (let k = 0; k < l.qty; k++) {
-      const j = have.indexOf(l.kind);
-      if (j >= 0) have.splice(j, 1);
-      else missing.push(l.kind);
-    }
+    const missing = packMissing(p.items, o);
     if (!missing.length) return { sel: `[data-src="pack:${i}"]`, text: o.channel === 'deliv' ? '봉투를 배달 선반으로 끌어요' : '다 담았어요! 손님 창으로 끌어 건네요' };
     const inPass = missing.find((k) => s.pass.some((x) => x.kind === k));
     if (inPass) return { sel: `[data-src="pass:${inPass}"]`, text: '전달대의 물건을 쟁반·봉투로 끌어 담아요' };

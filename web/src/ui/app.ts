@@ -772,7 +772,8 @@ export class App {
     setHtml(this.els.muteBtn, isMuted() ? '🔇' : '🔊');
     this.els.muteBtn.title = isMuted() ? '소리 켜기' : '소리 끄기';
     let hint = null;
-    if (allowed && this.coachOn) {
+    const talking = this.view === 'board' ? this.board.talking : this.view === 'fry' ? this.fry.talking : this.counter.talking;
+    if (allowed && this.coachOn && !talking) {
       hint = this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
     }
     const root = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;

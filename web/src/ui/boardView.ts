@@ -53,6 +53,10 @@ function canAddLayerOn(s: BoardState, spot: number, now: number): boolean {
 export class BoardView {
   state: BoardState = createBoard();
   private msg: { text: string; until: number } | null = null;
+  /** 안내 말이 떠 있는 동안(코치 말풍선이 가리지 않게) */
+  get talking(): boolean {
+    return !!this.msg && performance.now() < this.msg.until;
+  }
   private els: Record<string, HTMLElement> = {};
   private busy = false;
   private hand: HTMLElement;
