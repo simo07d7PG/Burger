@@ -19,6 +19,8 @@ interface Carry {
   pourAt: string | null;
   /** 끌지 않고 떼면 실행할 버튼 동작 */
   tapAct: string | null;
+  /** 말풍선 주문 줄을 쓸어 담은 목록(req의 인덱스 또는 'ch') */
+  reqs?: string[];
 }
 
 const FLAVORS = MENU.drinks.flavors.map((f) => f.id);
@@ -246,7 +248,7 @@ export class CounterView {
       if (this.state.cone.kind === 'sundae' && !this.state.cone.syrup) return void this.say('시럽을 먼저 골라요');
       src = 'dessert';
     }
-    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct };
+    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct, ...(kind === 'req' ? { reqs: [arg] } : {}) };
     this.kit.hold(this.ghostHtml(src), `carry-fry carry-ct`);
     play('place');
     this.kit.follow(ev.clientX, ev.clientY);
@@ -261,7 +263,10 @@ export class CounterView {
   private ghostHtml(src: string): string {
     const kind = src.split(':')[0];
     const arg = src.slice(kind.length + 1);
-    if (kind === 'req') return `<div class="g-req">${this.reqLabel(src)}</div>`;
+    if (kind === 'req') {
+      const list = this.carry?.reqs ?? [src.slice(4)];
+      return `<div class="g-reqs">${list.map((a, i) => `<div class="g-req" style="--i:${i}">${this.reqLabel(`req:${a}`)}</div>`).join('')}${list.length > 1 ? `<b class="g-count">×${list.length}</b>` : ''}</div>`;
+    }
     if (kind === 'pass') return `<div class="g-item">${itemIcon(arg)}</div>`;
     if (kind === 'cup' || kind === 'drink') return `<div class="g-item">${this.cupArt(Number(arg))}</div>`;
     if (kind === 'cone' || kind === 'dessert') return `<div class="g-item">${this.coneArt()}</div>`;
@@ -305,6 +310,16 @@ export class CounterView {
     if (!c || !this.active) return;
     if (Math.hypot(ev.clientX - c.startX, ev.clientY - c.startY) > 8) c.moved = true;
     this.kit.follow(ev.clientX, ev.clientY);
+    // 말풍선 위를 누른 채 쓸면 지나간 주문 줄이 손에 한 줌씩 모입니다.
+    if (c.held && c.reqs) {
+      const over = this.kit.attrAt(ev.clientX, ev.clientY, 'src', this.root);
+      if (over?.startsWith('req:') && !c.reqs.includes(over.slice(4))) {
+        c.reqs.push(over.slice(4));
+        this.kit.hold(this.ghostHtml(c.src), 'carry-fry carry-ct');
+        this.root.querySelector(`[data-src="${over}"]`)?.classList.add('swept');
+        play('place');
+      }
+    }
     if (c.held && this.isPourable()) {
       const at = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root);
       c.pourAt = at && (at.startsWith('nozzle:') || at === 'softserve') ? at : null;
@@ -361,13 +376,18 @@ export class CounterView {
       if (tk !== 'pos') return void this.kit.pop('POS에 놓아요', cx, cy, 'dim');
       const cust = this.t.state().line[0];
       if (!cust) return;
-      if (arg === 'ch') {
-        this.run({ type: 'pos.channel', channel: cust.channel });
-        this.kit.pop(cust.channel === 'dine' ? '매장' : '포장', cx, cy, 'hot');
-        return;
+      let n = 0;
+      for (const a of c.reqs ?? [arg]) {
+        if (a === 'ch') {
+          if (this.run({ type: 'pos.channel', channel: cust.channel })) n++;
+          continue;
+        }
+        const e = cust.request[Number(a)];
+        const already = (c.reqs?.length ?? 1) > 1 && this.state.pos.some((x) => x.menuId === e?.menuId && x.set === e?.set && x.flavor === e?.flavor && x.mod === e?.mod && x.qty >= e.qty);
+        if (e && !already && this.run({ type: 'pos.add', entry: e })) n++;
       }
-      const e = cust.request[Number(arg)];
-      if (e && this.run({ type: 'pos.add', entry: e })) this.kit.pop('삑!', cx, cy, 'hot');
+      if (n > 1) this.kit.pop(`삑삑! ×${n}`, cx, cy, n >= 3 ? 'gold' : 'hot');
+      else if (n === 1) this.kit.pop('삑!', cx, cy, 'hot');
       return;
     }
     if (kind === 'pass') {

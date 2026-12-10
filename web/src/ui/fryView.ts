@@ -26,6 +26,8 @@ interface Carry {
   /** 감자튀김 상자: 통 위에 댄 시간(초) */
   fill: number;
   over: boolean;
+  /** 냉동 패티를 든 채 지나가며 넣은 브로일러 레인 */
+  lanes?: number[];
 }
 
 const SHAKES = 3;
@@ -239,6 +241,16 @@ export class FryView {
     // 냉동고 재료를 바스켓 위에 대고 있으면 계속 부어집니다.
     if (kind === 'frz') {
       const target = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root);
+      // 냉동 패티를 든 채 레인들을 훑으면 지나간 레인마다 한 장씩 들어갑니다.
+      if (target?.startsWith('lane:')) {
+        const li = Number(target.slice(5));
+        c.lanes ??= [];
+        if (!c.lanes.includes(li) && this.dispatch({ type: 'broiler.load', lane: li, patty: arg }, true)) {
+          c.lanes.push(li);
+          this.kit.land(ev.clientX, ev.clientY, '#8a4f2c', 4);
+          if (c.lanes.length >= 2) this.kit.pop(`쓱! ×${c.lanes.length}`, ev.clientX, ev.clientY - 40, 'gold');
+        }
+      }
       const bi = target?.startsWith('basket:') ? Number(target.slice(7)) : null;
       if (bi === null) c.pour = null;
       else if (!c.pour || c.pour.basket !== bi) {
@@ -312,6 +324,7 @@ export class FryView {
     const [tk, tv] = target.split(':');
     if (kind === 'frz') {
       if (tk === 'lane') {
+        if (c.lanes?.includes(Number(tv))) return; // 지나가며 이미 넣음
         if (this.dispatch({ type: 'broiler.load', lane: Number(tv), patty: arg })) this.kit.land(cx, cy, '#8a4f2c', 4);
       } else if (tk === 'basket') {
         this.pourOne(Number(tv), cx, cy);
