@@ -220,3 +220,14 @@
 .g-count { position: absolute; right: -14px; top: -14px; background: var(--ketchup); color: #fff; border-radius: 12px; padding: 1px 7px; font-size: 14px; }
 .req.swept { animation: swept .3s ease-out; }
 @keyframes swept { 0% { transform: scale(1.15); background: #ffe28a; } 100% { transform: scale(1); } }
+.leaving.k-rush { animation: rushout 1.6s cubic-bezier(.6, 0, .9, .5) forwards; }
+@keyframes rushout { 0%, 35% { transform: none; opacity: 1; } 40% { transform: translateY(-8px); } 100% { transform: translateX(-520px); opacity: 0; } }
+.leaving.k-group.happy { animation: cheer 1.6s ease-in forwards; }
+@keyframes cheer { 0%, 10%, 30% { transform: translateY(0); } 20%, 40% { transform: translateY(-14px); } 55% { transform: none; opacity: 1; } 100% { transform: translateX(-260px); opacity: 0; } }
+.leaving .pal-leave { position: absolute; width: 92px; height: 104px; top: 30px; }
+.leaving .pal-leave.p1 { left: -70px; } .leaving .pal-leave.p2 { left: 100px; }
+.critic-card { position: absolute; left: 150px; top: 30px; background: #fffdf4; border: 2px solid #3b2a5a; border-radius: 8px; padding: 4px 10px; transform: rotate(-6deg); box-shadow: 0 4px 0 rgba(0, 0, 0, .15); display: flex; flex-direction: column; align-items: center; z-index: 4; animation: cardin .4s ease-out; }
+.critic-card small { font-size: 10px; color: #3b2a5a; }
+.critic-card span { font-size: 20px; color: #f0a800; letter-spacing: 1px; }
+.critic-card.s1 span, .critic-card.s2 span { color: #c9b9a6; }
+@keyframes cardin { from { transform: rotate(-30deg) scale(.4); opacity: 0; } to { transform: rotate(-6deg); opacity: 1; } }

@@ -58,7 +58,7 @@ export class CounterView {
   /** 오늘 최고 콤보(정산 하이라이트) */
   bestCombo = 0;
   /** 방금 건넨 주문: 손님 반응 연출 */
-  private served: { at: number; ok: boolean; channel: string } | null = null;
+  private served: { at: number; ok: boolean; channel: string; kind?: string; zone?: string } | null = null;
   active = false;
   /** 솔로 간소: 포장 도움 표시 켬(접수는 호스트가 자동) */
   solo = false;
@@ -196,7 +196,7 @@ export class CounterView {
     const o = this.t.state().orders[p.orderId];
     const res = o?.result;
     if (!res) return;
-    if (o.channel !== 'deliv') this.served = { at: performance.now(), ok: res.errors.length === 0, channel: o.channel };
+    if (o.channel !== 'deliv') this.served = { at: performance.now(), ok: res.errors.length === 0, channel: o.channel, kind: o.kind, zone: res.zone };
     if (res.errors.length) {
       this.combo = 0;
       this.kit.shake();
@@ -498,8 +498,21 @@ export class CounterView {
     let leaving = '';
     if (this.served && performance.now() - this.served.at < 1600) {
       const sv = this.served;
-      leaving = `<div class="leaving ${sv.ok ? 'happy' : 'angry'}"><span class="head big" style="--hair:#6b3a1e;--skin:#f6d2b0"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i></span>
-        <span class="${sv.channel === 'dine' ? 'tray-red' : 'bag-paper'} mini-held"></span><b>${sv.ok ? '고마워요!' : '이거 빠졌잖아요!'}</b></div>`;
+      const good = sv.ok && (sv.zone === 'green' || sv.zone === 'yellow');
+      // 특별 손님은 반응이 다릅니다: 평론가 별점 카드, 급한 손님은 달려 나감, 단체는 환호
+      let say = sv.ok ? '고마워요!' : '이거 빠졌잖아요!';
+      let extra = '';
+      if (sv.kind === 'critic') {
+        const stars = !sv.ok ? 1 : sv.zone === 'green' ? 5 : sv.zone === 'yellow' ? 3 : 2;
+        say = stars >= 5 ? '훌륭하군요. 기사에 쓰겠어요' : stars >= 3 ? '음… 나쁘지 않네요' : '실망스럽군요';
+        extra = `<div class="critic-card s${stars}"><small>평론가 노트</small><span>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>`;
+      } else if (sv.kind === 'rush') say = good ? '딱 맞췄다! 고마워요!' : '늦었잖아요! 뛰어야 해!';
+      else if (sv.kind === 'group') {
+        say = good ? '와아! 잘 먹겠습니다!' : '하나 빠졌어요…';
+        extra = [1, 2].map((n) => `<span class="head pal-leave p${n}" style="--hair:${HAIR[n % HAIR.length]};--skin:${SKIN[(n * 2) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span>`).join('');
+      }
+      leaving = `<div class="leaving ${sv.ok ? 'happy' : 'angry'} ${sv.kind ? `k-${sv.kind}` : ''}">${extra}<span class="head big" style="--hair:#6b3a1e;--skin:#f6d2b0"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i></span>
+        <span class="${sv.channel === 'dine' ? 'tray-red' : 'bag-paper'} mini-held"></span><b>${say}</b></div>`;
     }
     const ready = Object.values(shared.orders).filter((o) => o.state === 'open').length;
     setHtml(
