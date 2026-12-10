@@ -37,6 +37,7 @@ describe('호스트', () => {
     const before = h.state.rating;
     run(h, BALANCE.line.patience + 0.5);
     expect(h.state.dayStats.customersLeft).toBeGreaterThanOrEqual(1);
+    expect(h.state.dayStats.lostLeft).toBeGreaterThan(0);
     expect(h.state.rating).toBeLessThan(before);
   });
 
@@ -60,6 +61,7 @@ describe('호스트', () => {
     run(h, BALANCE.sos.limit + 0.5);
     expect(h.state.orders[101].state).toBe('failed');
     expect(h.state.dayStats.ordersFailed).toBe(1);
+    expect(h.state.dayStats.lostFailed).toBe(h.state.orders[101].price);
     expect(h.state.rating).toBeLessThanOrEqual(before - 0.1 + 1e-9);
   });
 

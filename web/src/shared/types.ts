@@ -54,6 +54,10 @@ export interface DayStats {
   freshBonus: number;
   ingredientCost: number;
   ratingStart: number;
+  /** 실패한 주문 금액 합 */
+  lostFailed?: number;
+  /** 줄에서 떠난 손님이 냈을 금액 합 */
+  lostLeft?: number;
 }
 
 export interface Player { id: string; name: string; role: Role | null; bot: boolean; ready: boolean }

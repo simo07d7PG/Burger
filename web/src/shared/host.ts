@@ -249,6 +249,7 @@ export class Host {
       if (s.time - c.arrivedAt > patience * (c.kind === 'rush' ? EVENTS.customers.rush.patienceMult : c.kind === 'kid' ? EVENTS.customers.kid.patienceMult : 1)) {
         s.line = s.line.filter((x) => x !== c);
         s.dayStats.customersLeft++;
+        s.dayStats.lostLeft = (s.dayStats.lostLeft ?? 0) + expandEntries(c.request).price;
         s.rating = clampRating(s.rating + this.bal.rating.leave, this.bal);
         this.emit({ type: 'customer.left', customerId: c.id });
       }
@@ -329,6 +330,7 @@ export class Host {
     o.closedAt = s.time;
     delete s.bags[o.id];
     s.dayStats.ordersFailed++;
+    s.dayStats.lostFailed = (s.dayStats.lostFailed ?? 0) + o.price;
     s.rating = clampRating(s.rating + this.bal.rating.fail + (o.kind === 'critic' ? EVENTS.customers.critic.ratingBad : 0), this.bal);
     s.drivers = s.drivers.filter((d) => d.orderId !== o.id);
     this.emit({ type: 'order.failed', orderId: o.id });

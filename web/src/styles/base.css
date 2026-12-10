@@ -184,3 +184,5 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 .pause-card h1 { margin: 8px 0 6px; }
 .pause-card .sub { opacity: .8; margin-bottom: 16px; }
 @keyframes pausePulse { 50% { transform: scale(.9); opacity: .6; } }
+.rc-cause { margin: 4px 0 10px; font-size: 13px; color: var(--brown); border-top: 2px dashed rgba(58, 36, 20, .35); padding-top: 6px; display: grid; gap: 3px; }
+.rc-cause b { display: inline-block; min-width: 64px; color: var(--ketchup); }

@@ -2,7 +2,7 @@ import { LocalTransport } from '../net/local';
 import { SwitchTransport } from '../net/switch';
 import { WsTransport } from '../net/ws';
 import type { CampaignSave, HostEvent } from '../shared/host';
-import type { Role, SharedState } from '../shared/types';
+import type { Role, Settlement, SharedState } from '../shared/types';
 import { BoardView } from './boardView';
 import { FryView } from './fryView';
 import { CounterView } from './counterView';
@@ -848,6 +848,27 @@ export class App {
     return parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '';
   }
 
+  /** 영수증 하단: 오늘 돈이 샌 곳 한 줄 + 내일 팁 한 줄 */
+  private causeLine(r: Settlement): string {
+    const st = r.stats;
+    const leaks: [number, string][] = [];
+    if (st.lostFailed) leaks.push([st.lostFailed, `실패 주문 ${st.ordersFailed}개 −${won(st.lostFailed)}`]);
+    if (st.lostLeft) leaks.push([st.lostLeft, `줄에서 떠난 손님 ${st.customersLeft}명 −${won(st.lostLeft)}`]);
+    if (r.fixedCost > r.revenue + r.tips) leaks.push([r.fixedCost - r.revenue - r.tips, `매출이 고정비(${won(r.fixedCost)})보다 적었어요`]);
+    leaks.sort((a, b) => b[0] - a[0]);
+    const total = st.ordersDone;
+    const tips: [number, string][] = [
+      [st.customersLeft * 3, '줄이 길어지면 손님이 떠나요. 카운터에서 주문부터 먼저 받아 두세요'],
+      [st.ordersFailed * 3, '늦어지는 주문은 화면 맨 위부터, 무전기로 동료에게 급하다고 알려요'],
+      [total ? (st.zones.red / total) * 8 : 0, '늦은 주문이 많았어요. 준비 시간에 번·패티·감자를 미리 해 두세요'],
+      [st.itemErrors * 1.5, '빠진 것·잘못 담긴 것이 있었어요. 전달 전에 영수증을 한 번 더 봐요'],
+      [st.wasted * 0.6, '버린 음식이 많았어요. 주문 화면을 보고 필요한 만큼만 만들어요'],
+    ];
+    tips.sort((a, b) => b[0] - a[0]);
+    const tip = total === 0 && st.ordersFailed > 0 ? `주문이 하나도 나가지 못했어요. 손가락 안내를 따라 ${this.solo ? '무전기 탭을 오가며' : `내 자리(${ROLE_NAME[this.view]}) 음식부터`} 만들어 보세요` : tips[0][0] >= 3 ? tips[0][1] : r.net >= 0 ? '좋았어요! 돈이 모이면 상점에서 장비를 늘려 보세요' : '상점의 "추천" 장비가 내일을 편하게 해 줘요';
+    return `<div class="rc-cause">${leaks.length ? `<div><b>돈이 샌 곳</b> ${leaks.slice(0, 2).map((l) => l[1]).join(' · ')}</div>` : ''}<div><b>내일 팁</b> ${tip}</div></div>`;
+  }
+
   private idleLine(): string {
     const last = this.playLog[this.playLog.length - 1] as { idleMaxSec?: number; idleOver20?: number } | undefined;
     if (!last || last.idleMaxSec === undefined) return '';
@@ -956,6 +977,7 @@ export class App {
             <tr><th>자금</th><td>${won(r.moneyBefore)} → <b>${won(r.moneyAfter)}</b></td></tr>
           </table>
         </div>
+        ${this.causeLine(r)}
         ${this.newBest ? `<div class="rc-best">★ ${esc(this.newBest)}</div>` : ''}
         <div class="rc-btns">${s.phase === 'clear' ? '<button class="arcade yellow big" data-act="endless" title="장비를 사고 6일 차부터 계속. 하루마다 손님 +5%">무한 영업 이어하기</button>' : ''}<button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
           <button class="arcade yellow small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
