@@ -111,6 +111,10 @@ export class App {
   private lastPhase = '';
   private pendingResume: { role: Role; state: unknown } | null = null;
   private dbgBtn: HTMLElement;
+  /** M7 플레이 기록: 하루마다 한 줄. 정산 화면에서 내려받습니다. */
+  private playLog: Record<string, unknown>[] = [];
+  /** 내가 마지막으로 조작한 게임 시각과 '할 일 없음' 통계(영업 중) */
+  private idle = { last: -1, max: 0, over20: 0, over20Sec: 0 };
   private view: Role = 'board';
   private board: BoardView;
   private fry: FryView;
@@ -136,6 +140,7 @@ export class App {
     this.els.radio = el('div', 'radio', this.els.scene);
     this.els.overlay = el('div', 'overlay', stage);
     const kit = new Kit(stage);
+    stage.addEventListener('pointerdown', () => this.touch(), true);
     this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
     this.fry = new FryView(this.els.fryRoot, this.t, kit);
     this.counter = new CounterView(this.els.counterRoot, this.t, kit);
@@ -233,6 +238,8 @@ export class App {
       const me = s.players.find((p) => p.id === this.t.playerId);
       // 온라인 로비·정산에서는 다시 누르면 준비를 취소합니다.
       void this.t.send({ type: 'ready', on: this.mode === 'online' && s.phase !== 'prep' ? !me?.ready : true });
+    } else if (act === 'log') {
+      this.downloadLog();
     } else if (act.startsWith('buy:')) {
       void this.t.send({ type: 'shop.buy', id: act.slice(4) }).then((r) => {
         play(r.ok ? 'wrap' : 'error');
@@ -353,6 +360,69 @@ export class App {
     }
   }
 
+  /** 조작 간격 기록: PLAN M7 기준 '할 일 없음 20초 초과' 구간을 셉니다. */
+  private touch(): void {
+    const s = this.t.state();
+    if (s.phase !== 'open' && s.phase !== 'closing') return;
+    const i = this.idle;
+    if (i.last >= 0) {
+      const gap = s.time - i.last;
+      i.max = Math.max(i.max, gap);
+      if (gap > 20) {
+        i.over20++;
+        i.over20Sec += gap;
+      }
+    }
+    i.last = s.time;
+  }
+
+  private recordDay(s: SharedState): void {
+    const r = s.lastSettlement;
+    if (!r) return;
+    const st = r.stats;
+    const n = st.ordersDone || 1;
+    this.playLog.push({
+      at: new Date().toISOString(),
+      mode: this.mode,
+      role: this.solo ? 'all' : this.view,
+      teammates: this.mode === 'ai' ? this.local.bots.workers.board.skill : this.mode === 'online' ? s.players.filter((p) => !p.bot).length + '명' : '-',
+      day: r.day,
+      result: s.phase,
+      ordersDone: st.ordersDone,
+      ordersFailed: st.ordersFailed,
+      failRate: Math.round((st.ordersFailed / Math.max(1, st.ordersDone + st.ordersFailed)) * 1000) / 10,
+      customersLeft: st.customersLeft,
+      avgSos: Math.round(st.sosTotal / n),
+      greenPct: Math.round((st.zones.green / n) * 100),
+      itemErrors: st.itemErrors,
+      wasted: st.wasted,
+      revenue: r.revenue,
+      net: r.net,
+      money: r.moneyAfter,
+      rating: Math.round(r.ratingAfter * 100) / 100,
+      idleMaxSec: Math.round(this.idle.max),
+      idleOver20: this.idle.over20,
+      idleOver20Sec: Math.round(this.idle.over20Sec),
+    });
+    this.idle = { last: -1, max: 0, over20: 0, over20Sec: 0 };
+  }
+
+  private downloadLog(): void {
+    const text = JSON.stringify(this.playLog, null, 2);
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = `burger-town-play-${new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '')}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      this.shopMsg = '플레이 기록을 내려받았어요';
+    } catch {
+      void navigator.clipboard?.writeText(text);
+      this.shopMsg = '플레이 기록을 복사했어요';
+    }
+  }
+
   private viewState(r: Role): unknown {
     return r === 'board' ? this.board.state : r === 'fry' ? this.fry.state : this.counter.state;
   }
@@ -373,6 +443,8 @@ export class App {
     this.netTick(s);
     // 새 하루(준비)마다 작업대를 새로 차립니다. 다시 접속했다면 맡겨 둔 상태로 되돌립니다.
     if (s.phase !== this.lastPhase) {
+      if ((s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') && this.lastPhase && this.lastPhase !== 'lobby') this.recordDay(s);
+      if (s.phase === 'open') this.idle.last = s.time;
       if (s.phase === 'prep') {
         this.board.reset();
         this.fry.reset();
@@ -420,6 +492,12 @@ export class App {
       fry: n('fry') + this.fry.alerts(s.time),
       counter: open.filter((o) => !s.bags[o.id]).length + this.counter.alerts(),
     };
+  }
+
+  private idleLine(): string {
+    const last = this.playLog[this.playLog.length - 1] as { idleMaxSec?: number; idleOver20?: number } | undefined;
+    if (!last || last.idleMaxSec === undefined) return '';
+    return `<div class="rc-idle">가장 길게 손 놓은 시간 ${last.idleMaxSec}초 · 20초 넘게 쉰 구간 ${last.idleOver20}번</div>`;
   }
 
   /** 온라인 준비 버튼: 누가 기다리는지 함께 */
@@ -516,7 +594,9 @@ export class App {
             <tr><th>자금</th><td>${won(r.moneyBefore)} → <b>${won(r.moneyAfter)}</b></td></tr>
           </table>
         </div>
-        <button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button></div>`;
+        <div class="rc-btns"><button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
+          <button class="arcade grey small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
+        ${this.idleLine()}</div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (s.phase === 'prep') {
       html = `<div class="banner">오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초 · 토스터에 번을 미리 구워 두세요 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;

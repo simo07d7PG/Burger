@@ -132,3 +132,6 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .net-msg { margin-top: 8px; color: var(--ketchup); font-size: 15px; font-weight: 700; }
 .dbg-open.hidden { display: none; }
 .room-head .arcade { padding: 4px 12px; font-size: 14px; }
+.rc-btns { display: flex; gap: 10px; align-items: center; justify-content: center; }
+.rc-btns .arcade.small { padding: 6px 12px; font-size: 13px; }
+.rc-idle { margin-top: 6px; font-size: 12px; color: #8a7a6a; text-align: center; }

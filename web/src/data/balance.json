@@ -26,7 +26,7 @@
              "bins": { "bun": 12, "cheese": 20, "lettuce": 15, "tomato": 12, "onion": 15, "pickle": 20,
                        "bacon": 10, "ketchup": 30, "mayo": 30, "bbq": 30, "egg": 10, "ice": 20 } },
   "broiler": { "seconds": 40, "lanes": 2, "laneGap": 4, "exitTray": 4 },
-  "phu": { "slots": 3, "capacity": 4, "freshSeconds": 45, "warnSeconds": 90, "holdSeconds": 120 },
+  "phu": { "slots": 3, "capacity": 4, "freshSeconds": 45, "warnSeconds": 135, "holdSeconds": 180 },
   "fryer": { "baskets": 3, "grace": 10, "shakeAt": 15, "shakeWindow": 5, "shakePenalty": 5,
              "binCapacity": 8, "freshSeconds": 60, "pourEvery": 0.35,
              "items": {

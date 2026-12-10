@@ -13,7 +13,7 @@ import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, type
  * 매 동작마다 우선순위 목록에서 처음 가능한 일을 합니다.
  */
 export type Skill = 'rookie' | 'pro';
-export const SKILL_INTERVAL: Record<Skill, number> = { rookie: 1.6, pro: 0.9 };
+export const SKILL_INTERVAL: Record<Skill, number> = { rookie: 1.3, pro: 0.9 };
 
 abstract class Worker<S> {
   state!: S;
