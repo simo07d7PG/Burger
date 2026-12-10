@@ -2,9 +2,11 @@ import { LocalTransport } from '../net/local';
 import type { HostEvent } from '../shared/host';
 import type { Role, SharedState } from '../shared/types';
 import { BoardView } from './boardView';
+import { FryView } from './fryView';
+import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, setHtml, won } from './dom';
-import { CHANNEL_NAME } from './format';
+import { CHANNEL_NAME, ROLE_NAME } from './format';
 import { renderKds } from './kds';
 import { renderOther } from './otherView';
 import { renderChalk, renderClock, renderRadio } from './hud';
@@ -13,10 +15,35 @@ import { play } from './sfx';
 
 const ME = 'p1';
 
+const PICK_DESC: Record<Role, string> = {
+  board: '버거 조립',
+  fry: '패티·감자튀김·사이드',
+  counter: '주문·포장 (자동)',
+};
+
+const HOWTO: Record<Role, string[]> = {
+  board: [
+    '왼쪽 토스터를 눌러 번을 굽고, 구운 번을 포장지로 끌어와요',
+    '오른쪽 보관함에서 패티를 끌어와 올려요. 오래된 패티(빨강)는 곧 버려져요',
+    '앞쪽 레일을 누른 채 쓱 훑어 토핑을 한 줌 쥐고 버거에 떨어뜨려요',
+    '소스 병을 들고 버거 위를 그어 짜고, 옆의 뚜껑을 눌러 덮어요',
+    '버거를 오른쪽 끝 슈트로 밀어 보내면 끝! 주문표의 빨강·노랑 스티커는 빼기·추가',
+  ],
+  fry: [
+    '냉동 패티를 브로일러 레인에 끌어 넣어요. 40초 뒤 출구 팬에 떨어져요',
+    '출구 팬의 패티를 패티 보관함으로 옮겨요. 벽의 패티 현황이 빨가면 보드가 기다리는 중',
+    '냉동 감자·너겟 봉지를 바스켓 위에 대고 있으면 부어져요. 바스켓을 기름으로 끌어 내려요',
+    '"흔들어!"가 뜨면 바스켓을 잡고 좌우로 흔들고, 황금빛이 되면 통·받침대로 건져요',
+    '소금통을 통 위에서 흔들고, 상자를 통에 대어 채운 뒤 슈트로 보내요',
+  ],
+  counter: ['카운터 화면은 다음 단계(M3)에서 만들어요. 지금은 동료가 자동으로 처리해요'],
+};
+
 export class App {
   private t: LocalTransport;
   private view: Role = 'board';
   private board: BoardView;
+  private fry: FryView;
   private debug: DebugPanel;
   private log: string[] = [];
   private els: Record<string, HTMLElement> = {};
@@ -32,10 +59,13 @@ export class App {
     this.els.clock = el('div', 'wall-clock', this.els.scene);
     this.els.kds = el('div', 'monitor', this.els.scene);
     this.els.boardRoot = el('div', 'station-root', this.els.scene);
+    this.els.fryRoot = el('div', 'station-root hidden', this.els.scene);
     this.els.otherRoot = el('div', 'station-root other-root hidden', this.els.scene);
     this.els.radio = el('div', 'radio', this.els.scene);
     this.els.overlay = el('div', 'overlay', stage);
-    this.board = new BoardView(this.els.boardRoot, this.t, stage);
+    const kit = new Kit(stage);
+    this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
+    this.fry = new FryView(this.els.fryRoot, this.t, kit);
     this.debug = new DebugPanel(stage, this.t, { view: () => this.view, setView: (r) => this.setView(r) });
     const dbg = el('button', 'dbg-open', stage);
     dbg.textContent = '개발자 도구';
@@ -64,10 +94,15 @@ export class App {
     stage.style.transform = `scale(${scale})`;
   }
 
+  /** 내가 맡을 포지션. 나머지 포지션은 자동 처리(스텁)가 맡습니다. */
   private setView(r: Role): void {
     this.view = r;
     this.els.boardRoot.classList.toggle('hidden', r !== 'board');
-    this.els.otherRoot.classList.toggle('hidden', r === 'board');
+    this.els.fryRoot.classList.toggle('hidden', r !== 'fry');
+    this.els.otherRoot.classList.toggle('hidden', r !== 'counter');
+    this.fry.active = r === 'fry';
+    for (const x of ['board', 'fry', 'counter'] as Role[]) this.t.stubs.enabled[x] = x !== r;
+    void this.t.send({ type: 'role.select', role: r });
   }
 
   private onEvent(e: HostEvent): void {
@@ -105,8 +140,13 @@ export class App {
   private overlayAct(act: string): void {
     const s = this.t.state();
     if (act === 'ready') {
-      if (s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') this.board.reset();
+      if (s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
+        this.board.reset();
+        this.fry.reset();
+      }
       void this.t.send({ type: 'ready', on: true });
+    } else if (act.startsWith('pick:')) {
+      this.setView(act.slice(5) as Role);
     }
   }
 
@@ -117,6 +157,7 @@ export class App {
     renderRadio(this.els.radio, s, ME, this.t.stubs.enabled);
     renderKds(this.els.kds, s, this.view, this.log);
     if (this.view === 'board') this.board.render(s);
+    else if (this.view === 'fry') this.fry.render(s);
     else renderOther(this.els.otherRoot, s, this.view, this.t.stubs.enabled[this.view]);
     this.renderOverlay(s);
     this.debug.render();
@@ -130,15 +171,12 @@ export class App {
         <div class="title-burger">${burger(['bun_bottom', 'patty_big', 'cheese', 'bacon', 'tomato', 'lettuce', 'bun_top'])}</div>
         <div class="title-text">
           <div class="logo">버거<br>타운</div>
-          <div class="sub">보드 포지션 · 프로토타입</div>
+          <div class="sub">포지션을 고르세요 · 나머지는 동료가 맡아요</div>
+          <div class="picks">${(['board', 'fry', 'counter'] as Role[])
+            .map((r) => `<button class="pick ${this.view === r ? 'on' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span></button>`)
+            .join('')}</div>
           <button class="arcade red huge" data-act="ready">영업 시작</button>
-          <div class="howto">
-            <div>1. 왼쪽 토스터를 눌러 번을 굽고, 구운 번을 포장지로 끌어와요</div>
-            <div>2. 오른쪽 보관함에서 패티를 끌어와 올려요. 오래된 패티(빨강)는 곧 버려져요</div>
-            <div>3. 앞쪽 레일을 누른 채 쓱 훑어 토핑을 한 줌 쥐고 버거에 떨어뜨려요</div>
-            <div>4. 소스 병을 들고 버거 위를 그어 짜고, 옆의 뚜껑을 눌러 덮어요</div>
-            <div>5. 버거를 오른쪽 끝 슈트로 밀어 보내면 끝! 주문표의 빨강·노랑 스티커는 빼기·추가</div>
-          </div>
+          <div class="howto">${HOWTO[this.view].map((h, i) => `<div>${i + 1}. ${h}</div>`).join('')}</div>
         </div></div>`;
     } else if (s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear') {
       const r = s.lastSettlement!;

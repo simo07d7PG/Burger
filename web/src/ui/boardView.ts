@@ -7,6 +7,7 @@ import { delegate, el, esc, setHtml } from './dom';
 import { ingName } from './format';
 import { chip, layer } from './art';
 import { play } from './sfx';
+import type { Kit } from './kit';
 
 interface Carry {
   src: string;
@@ -49,7 +50,7 @@ export class BoardView {
   private carry: Carry | null = null;
   private combo = 0;
 
-  constructor(private root: HTMLElement, private t: Transport, private stage: HTMLElement) {
+  constructor(private root: HTMLElement, private t: Transport, private stage: HTMLElement, kit: Kit) {
     root.classList.add('board');
     for (const name of ['phu', 'toaster', 'spot0', 'spot1', 'chute', 'recipe', 'bins']) this.els[name] = el('div', `obj obj-${name}`, root);
     // 도마는 다시 그리는 내용과, 소스 자국을 그리는 고정 레이어를 따로 둡니다.
@@ -60,7 +61,7 @@ export class BoardView {
       this.trails[i].setAttribute('class', 'trail');
       box.appendChild(this.trails[i]);
     }
-    this.ghost = el('div', 'carry hidden', stage);
+    this.ghost = kit.ghost;
     root.addEventListener('pointerdown', (ev) => this.onDown(ev), true);
     window.addEventListener('pointermove', (ev) => this.onMove(ev));
     window.addEventListener('pointerup', (ev) => this.onUp(ev));
@@ -71,8 +72,7 @@ export class BoardView {
       }
     });
     this.els.msg = el('div', 'board-msg', root);
-    this.hand = el('div', 'hand idle', stage);
-    this.hand.innerHTML = '<div class="glove"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="thumb"></i><i class="cuff"></i></div>';
+    this.hand = kit.hand;
     delegate(root, (act, target) => {
       this.reach(target);
       this.act(act);

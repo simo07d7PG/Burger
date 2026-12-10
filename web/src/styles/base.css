@@ -51,7 +51,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .title-burger { position: relative; transform: scale(1.7); margin-right: 40px; filter: drop-shadow(0 16px 0 rgba(90, 40, 0, .3)); animation: bob 2.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: scale(1.7) translateY(-8px); } }
 .title-text { position: relative; width: 520px; }
-.logo { font-family: var(--display); font-size: 104px; line-height: .92; color: #fff; -webkit-text-stroke: 4px var(--brown); paint-order: stroke fill;
+.logo { font-family: var(--display); font-size: 84px; line-height: .92; color: #fff; -webkit-text-stroke: 4px var(--brown); paint-order: stroke fill;
   text-shadow: 0 8px 0 var(--brown); transform: rotate(-4deg); margin-bottom: 14px; }
 .sub { font-size: 20px; color: var(--brown); margin-bottom: 22px; }
 .howto { margin-top: 22px; background: rgba(43, 24, 16, .88); color: var(--cream); border-radius: 16px; padding: 12px 16px; font-size: 15px; line-height: 1.9; }
