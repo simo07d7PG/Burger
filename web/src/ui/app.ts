@@ -70,8 +70,9 @@ const SHOP_DESC: Record<string, string> = {
   dispenser: '음료 컵 자리 2 → 4개',
   kiosk: '매장·포장 손님 절반이 직접 주문',
   packStation: '포장 자리 2 → 3개',
-  'burger:ice': '이색 · 일본 아이스 와퍼풍 (빙수 얼음 한 층)',
-  'burger:haejang': '이색 · 한국 해장 와퍼풍 (반숙 에그)',
+  'burger:ice': '이색 · 빙수 얼음 한 층을 올린 시원한 버거',
+  'burger:haejang': '이색 · 반숙 에그를 올린 든든한 해장 버거',
+  'burger:bulgogi': '새 메뉴 · 달콤 짭짤한 불고기 소스, 손님 +4%',
 };
 
 const HOWTO: Record<Role, string[]> = {
@@ -99,7 +100,7 @@ const HOWTO: Record<Role, string[]> = {
 };
 
 /** 타이틀 화면 '새로 생긴 것' 카드. 내용을 바꾸면 NEWS_VER도 올려 다시 펼쳐지게 합니다. */
-const NEWS_VER = '2026-12-11';
+const NEWS_VER = '2026-12-11b';
 const NEWS: [string, string][] = [
   ['특별 손님·날씨 이벤트', '2일 차부터 급한 손님·평론가·단체 손님과 비·축제·특가 날이 와요'],
   ['5일 캠페인 + 무한 영업', '5일을 버티면 손님이 날마다 늘어나는 무한 영업으로 이어져요'],
@@ -109,6 +110,7 @@ const NEWS: [string, string][] = [
   ['솔로 알림', '혼자 할 때 다른 자리가 급하면 무전기 탭이 깜빡여요'],
   ['AI 동료 무전', '신입·숙련 동료가 무전기로 한마디씩 건네요'],
   ['태블릿·휴대폰', '가로 화면에서 손가락으로 끌어서 할 수 있어요'],
+  ['새 메뉴 불고기 버거', '상점에서 사면 레일에 불고기 소스 병이 생겨요'],
 ];
 const CHATTER = {
   patty: { rookie: ['패, 패티 올렸어요…!', '보관함 채웠어요! 맞죠?'], pro: ['패티 채웠어. 걱정 마!', '보관함 꽉 찼다~'] },

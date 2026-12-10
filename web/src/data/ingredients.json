@@ -17,6 +17,7 @@
   "bbq": { "name": "바비큐", "cost": 50, "emoji": "🟠" },
   "egg": { "name": "반숙 에그", "cost": 300, "emoji": "🍳" },
   "ice": { "name": "빙수 얼음", "cost": 30, "emoji": "🧊" },
+  "bulgogi": { "name": "불고기 소스", "cost": 60, "emoji": "🟤" },
   "wrap": { "name": "포장지", "cost": 50, "emoji": "📄" },
   "fries": { "name": "감자튀김 1인분", "cost": 600, "emoji": "🍟" },
   "nugget": { "name": "너겟 1인분", "cost": 900, "emoji": "🍗" },

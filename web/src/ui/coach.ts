@@ -9,7 +9,7 @@ import { cupKind, type CounterState } from '../stations/counter';
 /** 첫 플레이 안내: 지금 손댈 물건(선택자)과 한 줄 설명 */
 export interface Hint { sel: string; text: string }
 
-const SAUCES = new Set(['ketchup', 'mayo', 'bbq']);
+const SAUCES = new Set(['ketchup', 'mayo', 'bbq', 'bulgogi']);
 
 function openOrders(s: SharedState) {
   return Object.values(s.orders).filter((o) => o.state === 'open');

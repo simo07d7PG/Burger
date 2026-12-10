@@ -46,6 +46,13 @@ describe('이색 메뉴', () => {
     expect(kinds.some((k) => k === 'burger:ice' || k === 'burger:haejang')).toBe(true);
     expect(h.state.lastSettlement!.stats.itemErrors).toBe(0);
   });
+
+  it('불고기 버거를 사면 불고기 소스로 AI가 만들어 낸다', () => {
+    const h = runDay(3, 12, ['burger:bulgogi']);
+    const done = Object.values(h.state.orders).filter((o) => o.state === 'done');
+    expect(done.some((o) => o.lines.some((l) => l.kind.split('|')[0] === 'burger:bulgogi'))).toBe(true);
+    expect(h.state.lastSettlement!.stats.itemErrors).toBe(0);
+  });
 });
 
 describe('솔로 간소 모드', () => {

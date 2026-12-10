@@ -126,6 +126,7 @@
 .bottle.c-ketchup { background: linear-gradient(90deg, #b51a12, #ff5a48 40%, #c4241a); }
 .bottle.c-mayo { background: linear-gradient(90deg, #e6dcb8, #fffdf0 40%, #efe6c6); }
 .bottle.c-bbq { background: linear-gradient(90deg, #4a1a08, #9b4a22 40%, #5a2410); }
+.bottle.c-bulgogi { background: linear-gradient(90deg, #3a1e0c, #8a5a2e 40%, #4a2812); }
 .bin-lip { position: absolute; left: -2px; right: -2px; top: 92px; height: 34px; border-radius: 0 0 8px 8px; background: linear-gradient(#f2f5f7, #aab4bc);
   box-shadow: 0 6px 8px rgba(0, 0, 0, .3); display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 14px; color: var(--brown); }
 .bin-lip b { font-family: var(--display); font-weight: 400; font-size: 16px; }

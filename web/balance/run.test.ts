@@ -14,6 +14,8 @@ const DAY = Number(env.DAY ?? 1);
 const SKILL = (env.SKILL ?? 'pro') as Skill;
 /** 산 장비(쉼표 구분, 예: UP=phuSlot,fryerBasket,broilerLane) */
 const UP = (env.UP ?? '').split(',').filter(Boolean);
+/** 산 메뉴(쉼표 구분, 예: MENUS=burger:bulgogi) */
+const MENUS = (env.MENUS ?? '').split(',').filter(Boolean);
 /** 느린 사람 흉내: HUMAN=board|fry|counter 자리만 HUMAN_SEC 간격(기본 2초). PLAY=solo면 세 자리를 한 사람이 번갈아(간격×3) */
 const HUMAN = env.HUMAN as Role | undefined;
 const HUMAN_SEC = Number(env.HUMAN_SEC ?? 2);
@@ -36,6 +38,7 @@ function runDay(seed: number) {
   let hand = 0;
   let turn = 0;
   h.state.money = 1e9;
+  h.state.owned.menus.push(...MENUS);
   for (const u of UP) h.state.owned.upgrades[u] = (h.state.owned.upgrades[u] ?? 0) + 1;
   h.startDay(DAY);
   h.apply('ai', { type: 'ready', on: true });

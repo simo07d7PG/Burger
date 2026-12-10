@@ -53,11 +53,13 @@
   radial-gradient(ellipse 18px 5px at 82% 50%, #6c9e2e 85%, transparent 92%); }
 .ly-bacon { height: 14px; width: 206px; border-radius: 4px; background:
   repeating-linear-gradient(90deg, #c2372a 0 10px, #f2a38e 10px 14px, #a32a1f 14px 24px); clip-path: polygon(0 20%, 10% 0, 20% 20%, 30% 0, 40% 20%, 50% 0, 60% 20%, 70% 0, 80% 20%, 90% 0, 100% 20%, 100% 100%, 0 100%); }
-.ly-ketchup, .ly-mayo, .ly-bbq { height: 7px; width: 170px; border-radius: 6px; }
+.ly-ketchup, .ly-mayo, .ly-bbq, .ly-bulgogi { height: 7px; width: 170px; border-radius: 6px; }
 .ly-ketchup { background: #d8241a; }
 .ly-mayo { background: #fff6d8; box-shadow: 0 0 0 1px #e5dcc0; }
 .ly-bbq { background: #6e2a10; }
-.ly-ketchup > i, .ly-mayo > i, .ly-bbq > i { top: 5px; height: 8px; background: inherit; border-radius: 0 0 6px 6px;
+.ly-bulgogi { background: linear-gradient(90deg, #5a3318, #7a4a22, #5a3318); }
+.ly-bulgogi::after { content: ''; position: absolute; inset: 1px 20px; background: radial-gradient(circle, #f3e6c8 0 1.5px, transparent 2px) 0 0 / 12px 6px; }
+.ly-ketchup > i, .ly-mayo > i, .ly-bbq > i, .ly-bulgogi > i { top: 5px; height: 8px; background: inherit; border-radius: 0 0 6px 6px;
   clip-path: polygon(10% 0, 14% 100%, 18% 0, 40% 0, 43% 80%, 46% 0, 70% 0, 74% 100%, 78% 0); }
 
 /* ---------- 아이콘 ---------- */
@@ -83,6 +85,7 @@
 .c-ketchup { background: radial-gradient(circle at 35% 30%, #ff7a6b 0 12%, #d8241a 30%); }
 .c-mayo { background: radial-gradient(circle at 35% 30%, #fff 0 14%, #fff1c4 40%, #e8d79c); }
 .c-bbq { background: radial-gradient(circle at 35% 30%, #b7562a 0 12%, #6e2a10 40%); }
+.c-bulgogi { background: radial-gradient(circle at 35% 30%, #a8743e 0 12%, #5a3318 40%); }
 .c-bun, .c-bun_bottom, .c-bun_top { background: radial-gradient(circle at 35% 30%, #ffd99a 0 15%, #e39b47 45%, #b96a20); }
 
 /* 이색 메뉴 재료 */

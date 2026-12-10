@@ -26,13 +26,13 @@ interface Carry {
 const SQUEEZE_LEN = 150;
 /** 레일에서 옆 통을 집으려면 그 위에 머무를 시간 */
 const DWELL_MS = 90;
-const BIN_ORDER = ['cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'bacon', 'egg', 'ice', 'ketchup', 'mayo', 'bbq'];
+const BIN_ORDER = ['cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'bacon', 'egg', 'ice', 'ketchup', 'mayo', 'bbq', 'bulgogi'];
 /** 이색 메뉴 전용 재료: 그 메뉴를 팔 때만 레일에 놓습니다. */
-const EXTRA_BINS = new Set(['egg', 'ice']);
+const EXTRA_BINS = new Set(['egg', 'ice', 'bulgogi']);
 const JITTER = 6;
-const SAUCES = new Set(['ketchup', 'mayo', 'bbq']);
+const SAUCES = new Set(['ketchup', 'mayo', 'bbq', 'bulgogi']);
 const CRUMB: Record<string, string> = {
-  cheese: '#ffc928', lettuce: '#7fcf4a', tomato: '#e8392b', onion: '#efe3f5', pickle: '#6c9e2e', bacon: '#c2372a', egg: '#ffd23a', ice: '#dff4ff', ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10',
+  cheese: '#ffc928', lettuce: '#7fcf4a', tomato: '#e8392b', onion: '#efe3f5', pickle: '#6c9e2e', bacon: '#c2372a', egg: '#ffd23a', ice: '#dff4ff', ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10', bulgogi: '#5a3318',
 };
 
 /** 버거 품목 이름(변형 포함): '클래식 버거 (양파 추가)' */
@@ -361,7 +361,7 @@ export class BoardView {
     q.sumDx += lx - box.width / p.scale / 2;
     q.n++;
     q.pts.push(`${lx.toFixed(0)},${ly.toFixed(0)}`);
-    const color = { ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10' }[c.src.slice(6)] ?? '#d8241a';
+    const color = { ketchup: '#d8241a', mayo: '#fff6d8', bbq: '#6e2a10', bulgogi: '#5a3318' }[c.src.slice(6)] ?? '#d8241a';
     this.trails[spot].innerHTML = `<polyline points="${q.pts.join(' ')}" stroke="${color}" />`;
     this.trails[spot].style.setProperty('--fill', `${Math.min(1, q.len / SQUEEZE_LEN)}`);
     if (q.len >= SQUEEZE_LEN) {

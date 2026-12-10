@@ -84,7 +84,7 @@ export function playSweep(n: number): void {
 const LAYER: [RegExp, Note[]][] = [
   [/^patty/, [[95, 0.12, 'sawtooth'], [65, 0.14, 'sine', 0.02]]],
   [/^(lettuce|onion|pickle|tomato)$/, [[1900, 0.03, 'square'], [2500, 0.03, 'square', 0.035]]],
-  [/^(ketchup|mayo|bbq)$/, [[190, 0.08, 'sine'], [130, 0.1, 'sine', 0.05]]],
+  [/^(ketchup|mayo|bbq|bulgogi)$/, [[190, 0.08, 'sine'], [130, 0.1, 'sine', 0.05]]],
   [/^cheese$/, [[330, 0.07, 'sine']]],
   [/^bacon$/, [[210, 0.07, 'sawtooth'], [260, 0.05, 'sawtooth', 0.04]]],
   [/^egg$/, [[520, 0.09, 'sine']]],
