@@ -13,7 +13,7 @@ const RUSH = Math.min(...BALANCE.arrival.map((a) => a.interval));
 
 
 /** 특별 손님 표시 */
-const KIND_TAG: Record<string, string> = { rush: '급함', critic: '평론가', group: '단체', kid: '어린이' };
+const KIND_TAG: Record<string, string> = { rush: '급함', critic: '평론가', group: '단체', kid: '어린이', regular: '단골' };
 
 export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: string[], bags: Bag[] = []): void {
   const orders = Object.values(s.orders)

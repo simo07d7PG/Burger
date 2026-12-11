@@ -1,6 +1,6 @@
 import { BALANCE, DAYS, SHOP } from '../data';
 import type { LocalTransport } from '../net/local';
-import type { Role } from '../shared/types';
+import type { Role, SpecialKind } from '../shared/types';
 import { delegate, el, setHtml } from './dom';
 import { ROLE_NAME } from './format';
 
@@ -38,7 +38,7 @@ export class DebugPanel {
       case 'spawn':
         if (h.state.phase === 'open' || h.state.phase === 'closing') {
           const [ch, kind] = v.split('.');
-          h.spawnArrival(ch as 'dine' | 'take' | 'deliv', kind as 'rush' | 'critic' | 'group' | 'kid' | undefined);
+          h.spawnArrival(ch as 'dine' | 'take' | 'deliv', kind as SpecialKind | undefined);
         }
         break;
       case 'money':
@@ -83,7 +83,7 @@ export class DebugPanel {
        <div class="row">배속 ${BALANCE.debug.speeds.map((x) => btn(`speed:${x}`, `×${x}`, t.speed === x)).join('')} ${btn('pause', t.paused ? '▶ 재개' : '⏸ 정지', t.paused)}</div>
        <div class="row">시각 ${btn(`jump:${BALANCE.debug.rushJumps[0]}`, '점심 러시 직전')}${btn(`jump:${BALANCE.debug.rushJumps[1]}`, '저녁 러시 직전')}${btn(`jump:${BALANCE.phase.openSeconds - 5}`, '마감 직전')}</div>
        <div class="row">주문 ${btn('spawn:dine', '+매장')}${btn('spawn:take', '+포장')}${btn('spawn:deliv', '+배달')}</div>
-       <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}${btn('spawn:dine.kid', '+어린이')}</div>
+       <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}${btn('spawn:dine.kid', '+어린이')}${btn('spawn:dine.regular', '+단골')}</div>
        <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
        <div class="row">날짜 ${DAYS.map((x) => x.day).map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
        <div class="row">무한 ${[6, 8, 11].map((d) => btn(`day:${d}`, `${d}일 차${d % 3 === 2 ? '(주말)' : ''}`, s.day === d)).join('')}</div>

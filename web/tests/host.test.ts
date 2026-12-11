@@ -192,6 +192,28 @@ describe('특별 손님과 이벤트', () => {
     expect(h.state.line[0].kind).toBe('kid');
   });
 
+  it('단골은 첫 방문 주문이 늘 먹던 것이 되고, 다음 방문부터 같은 주문을 하며 저장에도 남는다', () => {
+    const h = open(3);
+    h.state.nextCustomerAt = 1e9;
+    h.state.owned.upgrades = {};
+    h.spawnArrival('dine', 'regular');
+    const first = h.state.line[0];
+    expect(first.kind).toBe('regular');
+    expect(first.usual).toBeUndefined();
+    expect(h.state.regular).toEqual(first.request);
+    h.spawnArrival('take', 'regular');
+    const second = h.state.line[1];
+    expect(second.usual).toBe(true);
+    expect(second.request).toEqual(first.request);
+    // 저장·불러오기 뒤에도 유지
+    h.state.phase = 'settlement';
+    h.state.lastSettlement = { day: 3 } as never;
+    const save = h.saveData()!;
+    expect(save.regular).toEqual(first.request);
+    h.loadSave(save);
+    expect(h.state.regular).toEqual(first.request);
+  });
+
   it('평론가 주문을 빠르고 정확하게 내면 평점이 더 오르고, 실패하면 더 내려간다', () => {
     const h = open();
     h.state.nextCustomerAt = 1e9;

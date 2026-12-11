@@ -15,7 +15,7 @@ export type HostEvent =
   | { type: 'ping'; from: string; kind: string }
   | { type: 'phu.expired'; pattyType: string; n: number };
 
-export interface CampaignSave { v: 1; day: number; money: number; rating: number; owned: SharedState['owned']; endless: boolean; lastSettlement: NonNullable<SharedState['lastSettlement']> }
+export interface CampaignSave { v: 1; day: number; money: number; rating: number; owned: SharedState['owned']; endless: boolean; lastSettlement: NonNullable<SharedState['lastSettlement']>; regular?: SharedState['regular'] }
 
 export interface HostOptions { seed?: number; mode?: SharedState['mode']; balance?: Balance }
 
@@ -87,7 +87,7 @@ export class Host {
   saveData(): CampaignSave | null {
     const s = this.state;
     if (s.phase !== 'settlement' || !s.lastSettlement) return null;
-    return { v: 1, day: s.day, money: s.money, rating: s.rating, owned: structuredClone(s.owned), endless: !!s.endless, lastSettlement: structuredClone(s.lastSettlement) };
+    return { v: 1, day: s.day, money: s.money, rating: s.rating, owned: structuredClone(s.owned), endless: !!s.endless, lastSettlement: structuredClone(s.lastSettlement), ...(s.regular ? { regular: structuredClone(s.regular) } : {}) };
   }
 
   /** 저장한 정산 화면으로 돌아갑니다. 준비를 누르면 다음 날이 시작됩니다. */
@@ -95,7 +95,7 @@ export class Host {
     const keepPlayers = this.state.players;
     this.state = createSharedState({ seed: this.state.rngState, mode: this.state.mode, balance: this.bal });
     this.state.players = keepPlayers.map((p) => ({ ...p, ready: false }));
-    Object.assign(this.state, { day: d.day, money: d.money, rating: d.rating, owned: structuredClone(d.owned), endless: d.endless, lastSettlement: structuredClone(d.lastSettlement), phase: 'settlement' });
+    Object.assign(this.state, { day: d.day, money: d.money, rating: d.rating, owned: structuredClone(d.owned), endless: d.endless, lastSettlement: structuredClone(d.lastSettlement), phase: 'settlement', regular: d.regular ? structuredClone(d.regular) : undefined });
   }
 
   setMode(mode: SharedState['mode']): void {
@@ -157,6 +157,7 @@ export class Host {
     if (x < mix.rush + critic) return 'critic';
     if (x < mix.rush + critic + group) return 'group';
     if (x < mix.rush + critic + group + (mix.kid ?? 0)) return 'kid';
+    if (x < mix.rush + critic + group + (mix.kid ?? 0) + (mix.regular ?? 0)) return 'regular';
     return undefined;
   }
 
@@ -249,7 +250,7 @@ export class Host {
     // 줄 인내심
     const patience = this.bal.line.patience;
     for (const c of [...s.line]) {
-      if (s.time - c.arrivedAt > patience * (c.kind === 'rush' ? EVENTS.customers.rush.patienceMult : c.kind === 'kid' ? EVENTS.customers.kid.patienceMult : 1)) {
+      if (s.time - c.arrivedAt > patience * (c.kind === 'rush' ? EVENTS.customers.rush.patienceMult : c.kind === 'kid' ? EVENTS.customers.kid.patienceMult : c.kind === 'regular' ? EVENTS.customers.regular.patienceMult : 1)) {
         s.line = s.line.filter((x) => x !== c);
         s.dayStats.customersLeft++;
         s.dayStats.lostLeft = (s.dayStats.lostLeft ?? 0) + expandEntries(c.request).price;
@@ -306,6 +307,14 @@ export class Host {
         { menuId: 'dessert:cone', set: 'none', qty: 1 },
       ];
     }
+    // 단골: 첫 방문의 주문이 '늘 먹던 것'이 되고, 다음부터는 그대로 주문(아직 파는 메뉴일 때)
+    let usual = false;
+    if (kind === 'regular') {
+      if (s.regular && s.regular.every((e) => selling.has(e.menuId))) {
+        request = structuredClone(s.regular);
+        usual = true;
+      } else s.regular = structuredClone(request);
+    }
     if (kind === 'group') {
       for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo))];
     }
@@ -315,7 +324,7 @@ export class Host {
       return;
     }
     if (s.line.length >= this.bal.line.max) return;
-    s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time, ...(kind ? { kind } : {}) });
+    s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time, ...(kind ? { kind } : {}), ...(usual ? { usual } : {}) });
   }
 
   private createOrder(channel: Order['channel'], entries: Customer['request'], kind?: Customer['kind']): Order {
@@ -384,7 +393,7 @@ export class Host {
         const result = judgeOrder(o, op.items, s.time, bal);
         // 특별 손님·이벤트 보정
         const C = EVENTS.customers;
-        result.tip = Math.round(result.tip * (eventDef(s.event)?.tipMult ?? 1) * (o.kind === 'rush' ? C.rush.tipMult : o.kind === 'group' ? C.group.tipMult : o.kind === 'kid' ? C.kid.tipMult : 1));
+        result.tip = Math.round(result.tip * (eventDef(s.event)?.tipMult ?? 1) * (o.kind === 'rush' ? C.rush.tipMult : o.kind === 'group' ? C.group.tipMult : o.kind === 'kid' ? C.kid.tipMult : o.kind === 'regular' ? C.regular.tipMult : 1));
         if (o.kind === 'critic') result.ratingDelta += result.zone === 'green' && result.errors.length === 0 ? C.critic.ratingGood : C.critic.ratingBad;
         o.state = 'done';
         o.closedAt = s.time;

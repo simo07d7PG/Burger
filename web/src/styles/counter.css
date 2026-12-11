@@ -265,3 +265,12 @@
 .syrup-bottle b { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; color: var(--brown); background: #fff8e6; border-radius: 4px; }
 .syrup-bottle:hover i { filter: brightness(1.15); }
 @keyframes syrupBob { 50% { translate: 0 -3px; } }
+
+/* 단골 손님: 파란 야구 모자, '늘 먹던 것'은 폴라로이드 사진 카드 */
+.cust.k-regular .acc { position: absolute; left: 2%; right: 6%; top: -8%; height: 32%; border-radius: 50% 50% 20% 20%; background: #2f6fd0; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .2); }
+.cust.k-regular .acc2 { position: absolute; right: -14%; top: 14%; width: 40%; height: 9%; border-radius: 0 8px 8px 0; background: #2459a8; }
+.head.small.k-regular .acc { position: absolute; left: 2%; right: 6%; top: -10%; height: 30%; border-radius: 50% 50% 20% 20%; background: #2f6fd0; }
+.usual-say { font-family: var(--hand); font-size: 15px; color: var(--brown); margin-bottom: 4px; }
+.reqs.polaroid { background: #fff; padding: 6px 6px 18px; border-radius: 3px; box-shadow: 0 3px 6px rgba(0, 0, 0, .3); transform: rotate(-2deg); position: relative; }
+.reqs.polaroid::after { content: '늘 먹던 것 ♥'; position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-family: var(--hand); font-size: 11px; color: #8a7a68; }
+.leaving.k-regular.happy { animation: cheer 1.6s ease-in forwards; }

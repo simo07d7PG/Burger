@@ -11,7 +11,10 @@ export interface OrderLine { kind: ItemKind; qty: number; unitPrice: number }
 /** mod: 버거 변형 주문. '-pickle' = 피클 빼기, '+cheese' = 치즈 추가 */
 export interface RequestEntry { menuId: string; set: 'none' | 'set' | 'large'; flavor?: string; mod?: string; qty: number }
 
-export interface Customer { id: number; channel: 'dine' | 'take'; request: RequestEntry[]; arrivedAt: number; /** 특별 손님 종류(없으면 보통) */ kind?: 'rush' | 'critic' | 'group' | 'kid' }
+/** 특별 손님 종류 */
+export type SpecialKind = 'rush' | 'critic' | 'group' | 'kid' | 'regular';
+
+export interface Customer { id: number; channel: 'dine' | 'take'; request: RequestEntry[]; arrivedAt: number; /** 특별 손님 종류(없으면 보통) */ kind?: SpecialKind; /** 단골이 '늘 먹던 걸로' 주문함 */ usual?: boolean }
 
 export interface OrderResult {
   revenue: number;
@@ -32,7 +35,7 @@ export interface Order {
   price: number;
   createdAt: number;
   state: 'open' | 'done' | 'failed';
-  kind?: 'rush' | 'critic' | 'group' | 'kid';
+  kind?: SpecialKind;
   closedAt?: number;
   result?: OrderResult;
 }
@@ -96,6 +99,8 @@ export interface SharedState {
   mode: 'stub' | 'solo' | 'ai' | 'online';
   /** 캠페인을 통과하고 무한 영업 중 */
   endless?: boolean;
+  /** 단골 손님의 '늘 먹던 것'(첫 방문 때 정해지고 캠페인 내내 유지) */
+  regular?: RequestEntry[];
   line: Customer[];
   nextCustomerId: number;
   nextCustomerAt: number;
