@@ -60,6 +60,11 @@ export function itemIcon(kind: string): string {
  */
 export class CounterView {
   state: CounterState = createCounter();
+  /** 전달대에서 이미 본 물건 id(새로 넘어온 것 연출용) */
+  private passSeen = new Set<number>();
+  private passNew: Record<string, number> = {};
+  private passWanted: Record<string, number> = {};
+  private passInit = false;
   private els: Record<string, HTMLElement> = {};
   private carry: Carry | null = null;
   private msg: { text: string; until: number } | null = null;
@@ -746,10 +751,29 @@ export class CounterView {
     // 펼친 쟁반·봉투에 아직 없는 것부터 앞에(전달대가 넘쳐도 필요한 것이 보이게)
     const want = new Set(s.packs.flatMap((p) => (p && shared.orders[p.orderId] ? packMissing(p.items, shared.orders[p.orderId]) : [])));
     const passList = [...groups.entries()].sort((a, b) => Number(want.has(b[0])) - Number(want.has(a[0])));
+    // 새로 넘어온 물건: 펼친 쟁반·봉투가 기다리던 것이면 "왔어요!" + 딩 + 금빛으로 통통, 아니면 살짝 미끄러져 들어와요.
+    const nowMs = performance.now();
+    if (shared.phase === 'open' || shared.phase === 'closing') {
+      let called = false;
+      for (const it of shared.pass) {
+        if (this.passSeen.has(it.id)) continue;
+        this.passNew[it.kind] = nowMs;
+        if (want.has(it.kind) && !called && this.passInit) {
+          called = true;
+          this.passWanted[it.kind] = nowMs;
+          play('ding');
+          const r = this.els.pass.getBoundingClientRect();
+          if (r.width > 0) this.kit.pop(`${kindName(it.kind)} 왔어요!`, r.left + r.width / 2, r.top + 10, 'gold');
+        }
+      }
+    }
+    this.passSeen = new Set(shared.pass.map((it) => it.id));
+    this.passInit = true;
+    const fx = (k: string) => (nowMs - (this.passWanted[k] ?? -1e9) < 700 ? 'arrived' : nowMs - (this.passNew[k] ?? -1e9) < 400 ? 'new' : '');
     setHtml(
       this.els.pass,
       `<div class="pass-shelf"><div class="ps-label">전달대</div>${passList
-        .map(([k, list]) => `<div class="pass-grp" data-src="pass:${k}" title="${esc(kindName(k))}">${itemIcon(k)}<span>${esc(kindName(k))}</span><b>${list.length}</b></div>`)
+        .map(([k, list]) => `<div class="pass-grp ${fx(k)}" data-src="pass:${k}" title="${esc(kindName(k))}">${itemIcon(k)}<span>${esc(kindName(k))}</span><b>${list.length}</b></div>`)
         .join('') || '<span class="hint">주방에서 만든 것이 여기로 와요</span>'}</div>`,
     );
 

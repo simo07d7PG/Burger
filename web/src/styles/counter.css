@@ -303,3 +303,8 @@
 .carry.carry-ct > * { translate: -50% -78%; }
 .carry.carry-ct .shake::before { background: rgba(255, 255, 255, .85); }
 .carry.carry-ct .g-shake .shake-meter { box-shadow: 0 0 0 2px #fff; }
+/* 전달대: 새로 넘어온 물건은 위에서 톡, 기다리던 것은 금빛으로 통통 */
+.pass-grp.new { animation: pass-in .35s ease-out; }
+@keyframes pass-in { from { transform: translateY(-14px); opacity: .3; } }
+.pass-grp.arrived { background: var(--mustard); box-shadow: 0 0 0 3px #fff3, 0 0 14px rgba(255, 210, 60, .8); animation: tray-hop2 .35s ease-out 2; }
+@keyframes tray-hop2 { 40% { transform: translateY(-6px) scale(1.06); } }
