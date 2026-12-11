@@ -211,3 +211,21 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 @media (prefers-reduced-motion: reduce) {
   .receipt.anim .rc-stamp, .receipt.anim .rc-stars i, .receipt.anim tr.sum td, .rc-best { animation: none; }
 }
+
+/* 타이틀: 간판이 떨어지며 등장, 네온 OPEN, 포지션 카드 그림 */
+.logo { position: relative; animation: logoDrop .7s cubic-bezier(.3, 1.5, .5, 1) both, logoSway 4s 1s ease-in-out infinite; transform-origin: 30% 0; }
+@keyframes logoDrop { from { transform: translateY(-260px) rotate(-14deg); opacity: 0; } to { transform: rotate(-4deg); opacity: 1; } }
+@keyframes logoSway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(-2deg); } }
+.open-sign { position: absolute; left: 150px; top: 112px; font-size: 22px; letter-spacing: 3px; padding: 2px 10px; border-radius: 10px; -webkit-text-stroke: 0;
+  color: #ff5a4a; border: 3px solid #ff5a4a; background: rgba(43, 24, 16, .85); text-shadow: 0 0 8px #ff3b2b, 0 0 2px #fff; box-shadow: 0 0 12px rgba(255, 70, 50, .7);
+  transform: rotate(8deg); animation: neon 3s 1s steps(1) infinite; }
+@keyframes neon { 0%, 100% { opacity: 1; } 91% { opacity: .35; } 93% { opacity: 1; } 95% { opacity: .5; } }
+.pick { align-items: center; }
+.pick-art { display: flex; align-items: flex-end; justify-content: center; height: 46px; margin-bottom: 2px; pointer-events: none; }
+.pick-art .burger-art { zoom: .3; }
+.pick-art .fbox.mini, .pick-art .cup.mini { transform: scale(1.5); transform-origin: 50% 100%; }
+.pick:hover .pick-art, .pick.on .pick-art { animation: pickHop .5s ease-out; }
+@keyframes pickHop { 40% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sunburst, .title-burger, .logo, .open-sign, .pick:hover .pick-art, .pick.on .pick-art { animation: none; }
+}

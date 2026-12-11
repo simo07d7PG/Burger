@@ -5,7 +5,7 @@ import type { CampaignSave, HostEvent } from '../shared/host';
 import type { Role, Settlement, SharedState } from '../shared/types';
 import { BoardView } from './boardView';
 import { FryView } from './fryView';
-import { CounterView } from './counterView';
+import { CounterView, itemIcon } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
@@ -125,21 +125,20 @@ const HOWTO: Record<Role, string[]> = {
 };
 
 /** 타이틀 화면 '새로 생긴 것' 카드. 내용을 바꾸면 NEWS_VER도 올려 다시 펼쳐지게 합니다. */
-const NEWS_VER = '2026-12-11j';
+const NEWS_VER = '2026-12-11k';
 const NEWS: [string, string][] = [
+  ['영수증 연출', '정산 때 금액이 올라가고 흑자·적자 도장이 쿵! 별점도 차오르거나 줄어요'],
+  ['바쁜 날 모니터', '주문이 몰려도 주문표가 찌그러지지 않고, 아래로 밀린 주문 수를 알려 줘요'],
   ['무한 영업 주말 특수', '5일 뒤 무한 영업은 3일마다 배달·단체 손님이 몰리는 주말 특수가 와요'],
   ['완벽한 쟁반', '빠르게(초록), 빠짐없이, 갓 만든 버거·감자로 건네면 반짝! 작은 팁 보너스'],
-  ['사이드 제 모양', '카운터 쟁반·전달대에서도 너겟·어니언링·치즈스틱이 제 모양으로 보여요 (어니언링·치즈스틱은 상점에서)'],
   ['잠깐 쉬기', '벽시계를 누르거나 다른 탭으로 가면 게임이 멈춰요 (혼자·AI 모드)'],
-  ['영수증의 내일 팁', '정산 영수증에 돈이 샌 곳과 내일 해 볼 한 가지가 적혀요'],
-  ['실수 방지', '주문에 없는 음료는 쟁반에 안 담기고, 덜 담긴 쟁반은 한 번 더 확인해요'],
-  ['만드는 중 꼬리표', '보드에서 쌓는 버거가 어떤 주문(피클 빼기 등)인지, 남은 재료가 몇 개인지 보여 줘요'],
-  ['패티 폐기 예고', '보관함 패티가 상하기 20초 전부터 깜빡이고, 버려지면 알려 줘요'],
-  ['첫 배달 안내', '2일 차 첫 배달은 봉투→선반→기사님 순서를 짚어 줘요'],
-  ['더 든든한 AI 동료', '번을 미리 굽고 패티를 주문만큼 구워요'],
-  ['혼자 모드 완화', '혼자일 때 날마다 오르는 고정비가 덜 올라요'],
-  ['지난 소식', '특별 손님·날씨 이벤트, 5일 캠페인과 무한 영업, 불고기 버거, 어린이 손님, 저장·이어하기'],
+  ['지난 소식', '영수증의 내일 팁, 실수 방지, 만드는 중 꼬리표, 패티 폐기 예고, 첫 배달 안내, 더 든든한 AI 동료, 사이드 제 모양, 특별 손님·날씨, 5일 캠페인, 불고기 버거, 저장·이어하기'],
 ];
+/** 포지션 카드의 작은 그림 */
+function pickArt(r: Role): string {
+  const art = r === 'board' ? burger(['bun_bottom', 'patty_beef', 'cheese', 'lettuce', 'bun_top']) : r === 'fry' ? itemIcon('fries:L') : itemIcon('drink:cola:L');
+  return `<span class="pick-art pa-${r}">${art}</span>`;
+}
 const CHATTER = {
   patty: { rookie: ['패, 패티 올렸어요…!', '보관함 채웠어요! 맞죠?'], pro: ['패티 채웠어. 걱정 마!', '보관함 꽉 찼다~'] },
   fries: { rookie: ['감자튀김 나가요! 아, 뜨거!', '사이드 보냈어요…!'], pro: ['감자 바삭하게 나간다!', '사이드 슈트로!'] },
@@ -946,7 +945,7 @@ export class App {
       const p = humans.find((x) => x.role === r);
       const mine = p?.id === ws.playerId;
       const who = !p ? '<span class="who ai">AI 동료</span>' : `<span class="who">${esc(p.name)}${mine ? ' (나)' : ''}${p.ready ? ' <i class="rdy">준비</i>' : ''}</span>`;
-      return `<button class="pick ${mine ? 'on' : ''} ${p && !mine ? 'taken' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span>${who}</button>`;
+      return `<button class="pick ${mine ? 'on' : ''} ${p && !mine ? 'taken' : ''}" data-act="pick:${r}">${pickArt(r)}<b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span>${who}</button>`;
     };
     return `<div class="room-head">방 코드 <b class="code">${esc(this.roomCode)}</b> <button class="arcade yellow small" data-act="room:copy">초대 링크 복사</button> <button class="arcade yellow small" data-act="room:leave">나가기</button></div>
       <div class="sub">빈 자리는 AI 동료가 맡아요 · 모두 준비하면 시작해요</div>
@@ -1011,12 +1010,12 @@ export class App {
         <div class="sunburst"></div>${online ? '' : this.newsHtml()}
         <div class="title-burger">${burger(['bun_bottom', 'patty_big', 'cheese', 'bacon', 'tomato', 'lettuce', 'bun_top'])}</div>
         <div class="title-text">
-          <div class="logo">버거<br>타운</div>
+          <div class="logo">버거<br>타운<span class="open-sign">OPEN</span></div>
           <div class="modes">${modeBtn('ai', 'AI 동료와 셋이서')}${modeBtn('solo', '혼자 세 포지션 (간소)')}${modeBtn('online', onlineLabel, !this.server)}
             ${this.mode === 'ai' ? `<span class="skill">동료 <button class="${this.local.bots.workers.board.skill === 'rookie' ? 'on' : ''}" data-act="skill:rookie">신입</button><button class="${this.local.bots.workers.board.skill === 'pro' ? 'on' : ''}" data-act="skill:pro">숙련</button></span>` : ''}</div>
           ${online ? this.onlineLobby(s) : `<div class="sub">${this.solo ? '시작할 포지션을 고르세요 · 무전기 탭으로 오가요' : '내 포지션을 고르세요 · 나머지는 AI 동료가 맡아요'}</div>
           <div class="picks">${(['board', 'fry', 'counter'] as Role[])
-            .map((r) => `<button class="pick ${this.view === r ? 'on' : ''}" data-act="pick:${r}"><b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span></button>`)
+            .map((r) => `<button class="pick ${this.view === r ? 'on' : ''}" data-act="pick:${r}">${pickArt(r)}<b>${ROLE_NAME[r]}</b><span>${PICK_DESC[r]}</span></button>`)
             .join('')}</div>
           <div class="start-row"><button class="arcade red huge" data-act="ready">${this.readSave() ? '새로 시작' : '영업 시작'}</button>${(() => {
             const sv = this.readSave();
