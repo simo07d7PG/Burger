@@ -262,6 +262,10 @@ export class BoardView {
   private pulledAt = -1e9;
   /** 4구 토스터가 번을 저절로 넣은 때(레버가 혼자 내려가고 AUTO 표시) */
   private autoAt = -1e9;
+  /** 보관함에 없어서 기다리던 패티 종류(도착 연출용) */
+  private waited = new Set<string>();
+  /** 기다리던 패티가 도착한 때(종류별, 트레이가 통통 튀어요) */
+  private arrivedAt: Record<string, number> = {};
   private onDown(ev: PointerEvent): void {
     if (ev.button !== 0) return;
     if (!this.carry && (ev.target as HTMLElement).closest('.lever') && this.canWork()) {
@@ -716,6 +720,19 @@ export class BoardView {
     const locked = isLocked(s, now);
     this.root.classList.toggle('locked', locked);
 
+    // 기다리던 패티가 보관함에 들어오면: "도착!" 팝 + 딩 + 트레이가 통통
+    if (shared.phase === 'open' || shared.phase === 'closing') {
+      const waitingNow = new Set(waitingPatties(shared).map((w) => w.type));
+      for (const t of this.waited) {
+        if (waitingNow.has(t) || !shared.phu.some((x) => x.type === t && x.patties.length > 0)) continue;
+        this.arrivedAt[t] = performance.now();
+        play('ding');
+        const r = this.els.phu.getBoundingClientRect();
+        if (r.width > 0) this.pop(`${ingName(t)} 도착!`, r.left + r.width / 2, r.top + 40, 'gold');
+      }
+      this.waited = waitingNow;
+    } else this.waited.clear();
+
     // 패티 보관함(UHC): 트레이마다 보관 시간 색 표시
     const ph = bal.phu;
     setHtml(
@@ -727,7 +744,8 @@ export class BoardView {
           const stage = !oldest ? '' : age <= ph.freshSeconds ? 'fresh' : age <= ph.warnSeconds ? 'warn' : 'old';
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
-          return `<div class="drawer ${slot.type ? 'has' : ''} ${stage}" ${slot.type ? `data-src="patty:${slot.type}"` : ''}>
+          const arrived = slot.type && performance.now() - (this.arrivedAt[slot.type] ?? -1e9) < 700 ? 'arrived' : '';
+          return `<div class="drawer ${slot.type ? 'has' : ''} ${stage} ${arrived}" ${slot.type ? `data-src="patty:${slot.type}"` : ''}>
             <div class="pile">${patties}</div>
             <div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
