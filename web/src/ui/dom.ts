@@ -1,8 +1,44 @@
-/** innerHTML을 바뀌었을 때만 교체합니다(애니메이션·포커스 보존). */
+type HtmlEl = HTMLElement & { _html?: string };
+let tpl: HTMLTemplateElement | null = null;
+
+/**
+ * innerHTML을 바뀌었을 때만 갱신합니다. 처음 한 번은 통째로 넣고, 그 뒤로는 같은 자리·같은 태그의 요소를
+ * 그대로 두고 속성과 글자만 고칩니다(morph). 매 프레임 바뀌는 화면에서도 요소가 살아 있어서
+ * CSS 애니메이션이 처음부터 다시 시작하지 않고(멈춰 보이던 문제), 포커스·누르기도 유지됩니다.
+ */
 export function setHtml(el: HTMLElement, html: string): void {
-  if ((el as HTMLElement & { _html?: string })._html === html) return;
-  (el as HTMLElement & { _html?: string })._html = html;
-  el.innerHTML = html;
+  const e = el as HtmlEl;
+  if (e._html === html) return;
+  const first = e._html === undefined;
+  e._html = html;
+  if (first || !el.firstChild) { el.innerHTML = html; return; }
+  tpl ??= document.createElement('template');
+  tpl.innerHTML = html;
+  morphChildren(el, tpl.content);
+}
+
+function morphChildren(a: Node, b: Node): void {
+  let an = a.firstChild;
+  let bn = b.firstChild;
+  while (bn) {
+    const next = bn.nextSibling;
+    if (!an) a.appendChild(bn);
+    else if (an.nodeType === bn.nodeType && an.nodeName === bn.nodeName) { morphNode(an, bn); an = an.nextSibling; }
+    else { const r = an.nextSibling; a.replaceChild(bn, an); an = r; }
+    bn = next;
+  }
+  while (an) { const r = an.nextSibling; a.removeChild(an); an = r; }
+}
+
+function morphNode(a: Node, b: Node): void {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  const ae = a as Element;
+  const be = b as Element;
+  for (const at of [...ae.attributes]) if (!be.hasAttribute(at.name)) ae.removeAttribute(at.name);
+  for (const at of be.attributes) if (ae.getAttribute(at.name) !== at.value) ae.setAttribute(at.name, at.value);
+  // 안쪽을 따로 setHtml하는 요소였다면 캐시를 지워 다음 그리기에서 다시 채우게 합니다.
+  if ((ae as HtmlEl)._html !== undefined) delete (ae as HtmlEl)._html;
+  morphChildren(ae, be);
 }
 
 export function esc(s: string): string {
