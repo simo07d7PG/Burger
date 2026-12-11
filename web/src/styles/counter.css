@@ -133,11 +133,14 @@
 
 /* 주문표 레일 */
 .obj-rail { left: 742px; top: 412px; width: 528px; height: 40px; }
-.ticket-rail { position: absolute; inset: 0; display: flex; gap: 5px; align-items: center; padding: 0 6px; border-radius: 6px; background: #8f99a1; box-shadow: inset 0 3px 4px rgba(0, 0, 0, .3); }
+.ticket-rail { position: absolute; inset: 0; display: flex; gap: 5px; align-items: center; padding: 0 6px; border-radius: 6px; background: #8f99a1; overflow: hidden; box-shadow: inset 0 3px 4px rgba(0, 0, 0, .3); }
 .slip { display: flex; gap: 4px; align-items: baseline; padding: 4px 8px; border-radius: 3px 3px 8px 8px; background: #fffdf6; color: var(--brown); font-size: 12px; cursor: pointer; box-shadow: 0 3px 3px rgba(0, 0, 0, .25); }
 .slip b { font-family: var(--display); font-weight: 400; font-size: 16px; }
 .slip span { color: #8a7a68; }
 .slip:hover { background: var(--mustard); }
+.slip-more { flex-shrink: 0; color: #fff; font-weight: 700; font-size: 13px; padding: 0 2px; }
+/* 주말처럼 주문표가 많으면 번호만 남기고 좁아집니다 */
+.slip { flex: 0 1 auto; min-width: 46px; overflow: hidden; white-space: nowrap; }
 .slip.ch-deliv { border-top: 3px solid #4f8fe0; } .slip.ch-take { border-top: 3px solid #f0b400; } .slip.ch-dine { border-top: 3px solid #3fbf6a; }
 .ticket-rail .hint { color: #eef; }
 

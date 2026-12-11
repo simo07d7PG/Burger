@@ -640,7 +640,7 @@ export class CounterView {
       `<div class="ticket-rail">${open
         .slice(0, 7)
         .map((o) => `<button class="slip ch-${o.channel}" data-act="open:${o.id}"><b>${o.id}</b>${CHANNEL_NAME[o.channel]}<span>${Math.max(0, Math.ceil(BALANCE.sos.limit - (now - o.createdAt)))}</span></button>`)
-        .join('') || '<span class="hint">열 주문표가 없어요</span>'}</div>`,
+        .join('') || '<span class="hint">열 주문표가 없어요</span>'}${open.length > 7 ? `<span class="slip-more">+${open.length - 7}</span>` : ''}</div>`,
     );
 
     // 포장 자리 2개

@@ -69,7 +69,9 @@
 .shortage .need { background: var(--brown); color: #fff; padding: 0 6px; border-radius: 8px; font-size: 12px; }
 .shortage .need b { color: var(--mustard); margin-left: 2px; font-weight: 400; }
 .shortage .ok { font-size: 12px; }
-.tickets { flex: 1; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; align-content: start; }
+.tk-more { font-size: 11px; color: #ffd76a; text-align: center; margin-top: -2px; flex-shrink: 0; }
+.shortage .more { font-size: 11px; font-weight: 700; }
+.tickets { flex: 1; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; align-content: start; grid-auto-rows: max-content; }
 .tickets .empty { grid-column: span 3; color: #5d6d78; text-align: center; margin-top: 30px; font-size: 14px; }
 .ticket { background: #1d252b; border-radius: 5px; overflow: hidden; font-size: 12px; line-height: 1.3; border-top: 4px solid #3fbf6a; }
 .ticket.z-yellow { border-top-color: #f0b400; } .ticket.z-red { border-top-color: #ff4a3a; animation: flash .6s infinite alternate; }

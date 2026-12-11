@@ -6,6 +6,9 @@ import type { Role, SharedState } from '../shared/types';
 import { esc, setHtml } from './dom';
 import { CHANNEL_NAME } from './format';
 
+/** 부족 칩 최대 개수(두 줄 안쪽) */
+const SHORT_MAX = 5;
+
 const RUSH = Math.min(...BALANCE.arrival.map((a) => a.interval));
 
 
@@ -20,9 +23,11 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
   let short = '';
   if (role !== 'counter') {
     const sh = computeShortage(orders, s.pass, bags, role);
-    const entries = Object.entries(sh);
+    // 바쁜 날엔 칩이 화면을 덮지 않게 많은 것부터 몇 개만 보여 줍니다.
+    const entries = Object.entries(sh).sort((a, b) => b[1] - a[1]);
+    const more = entries.length - SHORT_MAX;
     short = `<div class="shortage"><div class="lbl">지금 더 만들 것</div>${
-      entries.length === 0 ? '<span class="ok">충분해요</span>' : entries.map(([k, n]) => `<span class="need">${esc(kindName(k))}<b>×${n}</b></span>`).join('')
+      entries.length === 0 ? '<span class="ok">충분해요</span>' : entries.slice(0, SHORT_MAX).map(([k, n]) => `<span class="need">${esc(kindName(k))}<b>×${n}</b></span>`).join('') + (more > 0 ? `<span class="more">외 ${more}가지</span>` : '')
     }</div>`;
   }
   const limit = BALANCE.sos.limit;
@@ -55,4 +60,31 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
      <div class="tickets">${tickets || '<div class="empty">아직 주문이 없어요</div>'}</div>
      <div class="log">${log.slice(-2).map((l) => `<div>${l}</div>`).join('')}</div></div><div class="stand"></div>`,
   );
+  markHidden(root);
+}
+
+/** 화면 아래로 잘린 티켓 수를 아래쪽 띠에 표시합니다(바쁜 주말에 티켓이 넘칠 때). */
+function markHidden(root: HTMLElement): void {
+  const box = root.querySelector<HTMLElement>('.tickets');
+  if (!box) return;
+  let tag = root.querySelector<HTMLElement>('.tk-more');
+  const all = box.querySelectorAll<HTMLElement>('.ticket');
+  let n = 0;
+  if (all.length > 6) {
+    const bottom = box.getBoundingClientRect().bottom;
+    all.forEach((t) => {
+      if (t.getBoundingClientRect().top + 24 > bottom) n++;
+    });
+  }
+  if (n === 0) {
+    tag?.remove();
+    return;
+  }
+  if (!tag) {
+    tag = document.createElement('div');
+    tag.className = 'tk-more';
+    box.after(tag);
+  }
+  const txt = `▼ 아래 주문 ${n}장 더`;
+  if (tag.textContent !== txt) tag.textContent = txt;
 }
