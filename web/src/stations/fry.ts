@@ -50,6 +50,11 @@ export type FryCommand =
 
 export const BROIL_TYPES = ['patty_beef', 'patty_big'];
 
+/** 브로일러 굽는 시간 */
+export function broilerSeconds(_s: { lanes: unknown[] }, bal: Balance = BALANCE): number {
+  return bal.broiler.seconds;
+}
+
 export function createFry(bal: Balance = BALANCE, lanes = bal.broiler.lanes, baskets = bal.fryer.baskets): FryState {
   return {
     freezer: { ...bal.freezer.bins },
@@ -156,7 +161,7 @@ export function fryCommand(s: FryState, cmd: FryCommand, now: number, bal: Balan
       if (now - next.laneLast[cmd.lane] < bal.broiler.laneGap) return fail(s, '앞 패티와 너무 붙었어요');
       next.freezer[cmd.patty]--;
       next.laneLast[cmd.lane] = now;
-      next.lanes[cmd.lane].push({ type: cmd.patty, doneAt: now + bal.broiler.seconds });
+      next.lanes[cmd.lane].push({ type: cmd.patty, doneAt: now + broilerSeconds(next, bal) });
       return { state: next, ok: true, ops: [{ type: 'stock.use', ingredientId: cmd.patty, qty: 1 }], sfx: 'place' };
     }
     case 'pan.move': {

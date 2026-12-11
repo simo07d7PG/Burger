@@ -365,12 +365,15 @@ export class Host {
     if (kind === 'group') {
       for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo, this.featured()))];
     }
-    // 키오스크: 매장·포장 손님의 절반은 직접 주문해 줄을 서지 않습니다.
-    if (s.owned.upgrades.kiosk && this.rng((r) => r.next()) < 0.5) {
+    // 줄이 꽉 차면 손님은 그냥 갑니다(키오스크가 있어도 손님 수는 그대로).
+    if (s.line.length >= this.bal.line.max) return;
+    // 키오스크: 매장·포장 손님의 절반은 직접 주문해 줄을 서지 않습니다(카운터 주문 받기 일만 줄어듦).
+    // 주방에 열린 주문이 많으면 키오스크는 '잠시 후 주문'을 띄워 손님이 줄을 섭니다(주방 과부하 방지).
+    const busy = Object.values(s.orders).filter((o) => o.state === 'open').length >= this.bal.line.kioskMaxOpen;
+    if (s.owned.upgrades.kiosk && this.rng((r) => r.next()) < 0.5 && !busy) {
       this.createOrder(channel, request, kind);
       return;
     }
-    if (s.line.length >= this.bal.line.max) return;
     s.line.push({ id: s.nextCustomerId++, channel, request, arrivedAt: s.time, ...(kind ? { kind } : {}), ...(usual ? { usual } : {}) });
   }
 

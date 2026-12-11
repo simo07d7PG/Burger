@@ -5,7 +5,7 @@ import { burgerDef, sellingMenus } from '../shared/orders';
 import type { SharedState } from '../shared/types';
 import { PATTY_TYPES } from '../stations/board';
 import {
-  BROIL_TYPES, binAmount, createFry, fryCommand, isLocked, itemDef, shakeDue, sideSendPlan, updateFry,
+  BROIL_TYPES, binAmount, broilerSeconds, createFry, fryCommand, isLocked, itemDef, shakeDue, sideSendPlan, updateFry,
   type FryCommand, type FryItem, type FryState, type Size,
 } from '../stations/fry';
 import { delegate, el, esc, setHtml } from './dom';
@@ -563,7 +563,7 @@ export class FryView {
         const ready = now - s.laneLast[i] >= bal.broiler.laneGap;
         const ps = lane
           .map((p) => {
-            const prog = Math.min(1, 1 - (p.doneAt - now) / bal.broiler.seconds);
+            const prog = Math.min(1, 1 - (p.doneAt - now) / broilerSeconds(s, bal));
             return `<span class="bp-belt" style="left:${(prog * 88).toFixed(1)}%">${chip(p.type, 'm')}</span>`;
           })
           .join('');
@@ -577,7 +577,7 @@ export class FryView {
     const panFull = s.pan.length >= bal.broiler.exitTray;
     setHtml(
       this.els.broiler,
-      `<div class="broiler lanes-${s.lanes.length}"><div class="br-top">BROILER <span>${bal.broiler.seconds}초</span></div>${lanes}</div>
+      `<div class="broiler lanes-${s.lanes.length}"><div class="br-top">BROILER <span>${broilerSeconds(s, bal)}초</span></div>${lanes}</div>
        <div class="exit-pan ${panFull ? 'full' : ''}">${panGroups || '<span class="hint">출구 팬</span>'}${panFull ? '<div class="stop">벨트 멈춤!</div>' : ''}</div>`,
     );
 

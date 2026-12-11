@@ -128,9 +128,9 @@ describe('패티 보관 시간', () => {
     const h = openHost();
     expect(h.apply('p1', { type: 'shop.buy', id: 'kiosk' }).ok).toBe(false);
     h.state.phase = 'settlement';
-    h.state.money = 200000;
+    h.state.money = 100000;
     expect(h.apply('p1', { type: 'shop.buy', id: 'kiosk' }).ok).toBe(true);
-    expect(h.state.money).toBe(80000);
+    expect(h.state.money).toBe(40000);
     expect(h.apply('p1', { type: 'shop.buy', id: 'kiosk' }).error).toBe('owned');
     expect(h.apply('p1', { type: 'shop.buy', id: 'broilerLane' }).error).toBe('money');
     expect(h.apply('p1', { type: 'shop.buy', id: 'side:onionring' }).ok).toBe(true);
@@ -143,13 +143,15 @@ describe('패티 보관 시간', () => {
     expect(h.state.phu.length).toBe(BALANCE.phu.slots + 2);
   });
 
-  it('키오스크: 일부 손님은 줄 없이 바로 주문', () => {
+  it('키오스크: 일부 손님은 줄 없이 바로 주문, 주방이 밀리면 줄을 섬', () => {
     const h = openHost(3);
     h.state.owned.upgrades.kiosk = 1;
     for (let i = 0; i < 40; i++) h.spawnArrival('dine');
     const orders = Object.keys(h.state.orders).length;
-    expect(orders).toBeGreaterThan(5);
-    expect(h.state.line.length).toBeLessThanOrEqual(BALANCE.line.max);
+    expect(orders).toBeGreaterThan(0);
+    // 열린 주문이 kioskMaxOpen개가 되면 더는 키오스크 주문을 받지 않아요.
+    expect(orders).toBe(BALANCE.line.kioskMaxOpen);
+    expect(h.state.line.length).toBe(BALANCE.line.max);
   });
 });
 
