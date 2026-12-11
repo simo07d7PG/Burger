@@ -6,7 +6,7 @@ import type { SharedState } from '../shared/types';
 import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
 import { delegate, el, esc, setHtml } from './dom';
 import { ingName } from './format';
-import { boardTarget } from './coach';
+import { boardTarget, waitingPatties } from './coach';
 import { chip, layer } from './art';
 import { play, playLayer, playSweep } from './sfx';
 import type { Kit } from './kit';
@@ -185,10 +185,28 @@ export class BoardView {
     setTimeout(() => d.remove(), 650);
   }
 
+  /** 필요한데 보관함에 없는 패티: 무엇을 기다리는지 보여 주고 프라이에 바로 알릴 수 있게 합니다. */
+  private waitStrip(s: SharedState): string {
+    if (s.phase !== 'open' && s.phase !== 'closing') return '';
+    const w = waitingPatties(s);
+    if (!w.length) return '';
+    const names = w.slice(0, 2).map((x) => `${chip(x.type, 's')}${esc(ingName(x.type).replace(' 패티', ''))}${x.need > 1 ? ` ×${x.need}` : ''}`).join(' ');
+    const btn = s.mode === 'solo' ? '<em>프라이 탭에서</em>' : `<button class="wp-ping" data-act="ping:patty">${performance.now() - this.pingAt < 8000 ? '알렸어요 ✓' : '알리기'}</button>`;
+    return `<div class="wait-patty"><span title="보관함에 없는 패티">⏳ ${names}</span>${btn}</div>`;
+  }
+
+  private pingAt = -1e9;
+
   act(action: string): void {
     if (!this.canWork()) return;
     const [name, arg] = action.split(':');
     switch (name) {
+      case 'ping':
+        if (performance.now() - this.pingAt < 8000) break;
+        this.pingAt = performance.now();
+        void this.t.send({ type: 'ping', kind: arg as 'patty' });
+        play('ding');
+        break;
       case 'toaster':
         if (performance.now() - this.leverAt < 400) break; // 레버를 당긴 직후의 클릭은 무시
         this.dispatch({ type: 'toaster.load' });
@@ -682,7 +700,7 @@ export class BoardView {
     const ph = bal.phu;
     setHtml(
       this.els.phu,
-      `<div class="uhc"><div class="uhc-top">패티 보관함</div>${shared.phu
+      `<div class="uhc"><div class="uhc-top">패티 보관함</div>${this.waitStrip(shared)}${shared.phu
         .map((slot) => {
           const oldest = slot.patties[0];
           const age = oldest ? now - oldest.enteredAt : 0;

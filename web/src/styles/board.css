@@ -161,3 +161,12 @@
 .build-tag.off { background: #ffe1dc; border-color: var(--ketchup); color: var(--ketchup); }
 .expire-tag { position: absolute; left: 8px; bottom: 4px; background: var(--ketchup); color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 1px 6px; animation: expireBlink .8s steps(2) infinite; pointer-events: none; }
 @keyframes expireBlink { 50% { opacity: .45; } }
+.wait-patty { position: absolute; left: 6px; right: 6px; top: 1px; height: 23px; box-sizing: border-box; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 1px 2px 1px 6px; border-radius: 6px; background: #fff3d6; border: 1.5px solid #e8a33a; color: var(--brown); font-size: 12px; font-weight: 700;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .15); animation: waitpulse 1.6s ease-in-out infinite; }
+.wait-patty span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; overflow: hidden; }
+.wait-patty .chip { vertical-align: middle; }
+.wait-patty em { font-style: normal; font-size: 11px; opacity: .75; white-space: nowrap; }
+.wp-ping { flex: none; border: 0; border-radius: 8px; background: var(--ketchup); color: #fff; font: inherit; font-size: 11px; padding: 2px 7px; cursor: pointer; }
+@keyframes waitpulse { 50% { border-color: #d8241a; } }
+@media (prefers-reduced-motion: reduce) { .wait-patty { animation: none; } }

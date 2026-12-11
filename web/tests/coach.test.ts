@@ -32,3 +32,20 @@ describe('배달 첫 안내', () => {
     expect(deliveryHint(c, h.state)?.sel).toBe(`[data-src="bag:${o.id}"]`);
   });
 });
+
+describe('waitingPatties (보드: 기다리는 패티)', () => {
+  it('부족한 버거에 필요한데 보관함에 없는 패티만, 많이 필요한 순으로', async () => {
+    const { waitingPatties } = await import('../src/ui/coach');
+    const h = new Host({ seed: 3, mode: 'ai' });
+    const s = h.state;
+    s.orders = {
+      1: { id: 1, state: 'open', channel: 'dine', lines: [{ kind: 'burger:classic', qty: 2 }, { kind: 'burger:chicken', qty: 1 }] } as never,
+    };
+    s.pass = [];
+    s.bags = {};
+    s.phu = [{ type: 'patty_chicken', patties: [{ enteredAt: 0 }] }, { type: null, patties: [] }];
+    expect(waitingPatties(s)).toEqual([{ type: 'patty_beef', need: 2 }]);
+    s.phu[1] = { type: 'patty_beef', patties: [{ enteredAt: 0 }] };
+    expect(waitingPatties(s)).toEqual([]);
+  });
+});

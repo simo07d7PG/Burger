@@ -162,3 +162,18 @@ export function counterHint(c: CounterState, s: SharedState): Hint | null {
   if (waiting && c.packs.some((p) => !p)) return { sel: `[data-act="open:${waiting.id}"]`, text: '주문표를 눌러 쟁반·봉투를 놓아요' };
   return null;
 }
+
+/** 보드: 지금 만들 버거에 필요한데 보관함에 하나도 없는 패티 종류(많이 필요한 순). */
+export function waitingPatties(s: SharedState): { type: string; need: number }[] {
+  const need: Record<string, number> = {};
+  for (const [k, n] of Object.entries(computeShortage(openOrders(s), s.pass, sharedBags(s), 'board'))) {
+    const def = burgerDef(k);
+    if (!def) continue;
+    for (const r of recipeWithMod(def.recipe, kindMod(k))) if (PATTY_TYPES.includes(r)) need[r] = (need[r] ?? 0) + n;
+  }
+  const have = new Set(s.phu.filter((x) => x.type && x.patties.length > 0).map((x) => x.type!));
+  return Object.entries(need)
+    .filter(([t]) => !have.has(t))
+    .map(([type, n]) => ({ type, need: n }))
+    .sort((a, b) => b.need - a.need);
+}
