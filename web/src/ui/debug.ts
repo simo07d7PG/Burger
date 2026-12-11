@@ -1,4 +1,4 @@
-import { BALANCE, DAYS, MENU, SHOP } from '../data';
+import { BALANCE, DAYS, EVENTS, MENU, SHOP } from '../data';
 import type { LocalTransport } from '../net/local';
 import type { Role, SpecialKind } from '../shared/types';
 import { delegate, el, setHtml } from './dom';
@@ -40,6 +40,9 @@ export class DebugPanel {
           const [ch, kind] = v.split('.');
           h.spawnArrival(ch as 'dine' | 'take' | 'deliv', kind as SpecialKind | undefined);
         }
+        break;
+      case 'event':
+        h.forceEvent(v === 'none' ? null : v);
         break;
       case 'money':
         h.state.money += Number(v);
@@ -88,6 +91,7 @@ export class DebugPanel {
        <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}${btn('spawn:dine.kid', '+어린이')}${btn('spawn:dine.regular', '+단골')}</div>
        <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
        <div class="row">날짜 ${DAYS.map((x) => x.day).map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
+       <div class="row">이벤트 ${btn('event:none', '없음', !s.event)}${EVENTS.events.map((e) => btn(`event:${e.id}`, e.name, s.event === e.id)).join('')}</div>
        <div class="row">무한 ${[6, 8, 11].map((d) => btn(`day:${d}`, `${d}일 차${d % 3 === 2 ? '(주말)' : ''}`, s.day === d)).join('')}</div>
        <div class="row">화면 ${roles.map((r) => btn(`view:${r}`, ROLE_NAME[r], this.api.view() === r)).join('')}</div>
        <div class="row">AI ${roles.map((r) => btn(`stub:${r}`, `${ROLE_NAME[r]} ${t.bots.enabled[r] ? 'ON' : 'OFF'}`, t.bots.enabled[r])).join('')}</div>

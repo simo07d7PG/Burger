@@ -80,7 +80,7 @@ npm run server  # 빌드 후 온라인 서버(정적 파일 + WebSocket) http://
 
 ### 밸런스 실행기
 `npm run balance` (환경 변수 `DAY`, `SKILL=rookie|pro`, `RUNS`). AI 세 명으로 하루를 여러 번 돌려 주문 수, SOS, 실패, 폐기, 포지션별 동작 수, 순이익을 표로 냅니다.
-느린 사람 흉내: `HUMAN=board HUMAN_SEC=2`(그 자리만 2초에 한 동작), `PLAY=solo HUMAN_SEC=2`(한 사람이 2초마다 할 일 있는 자리에서 한 동작, 솔로 화면이 자동으로 하는 일은 손이 들지 않음). `UP=phuSlot` 등으로 장비를 산 상태로 돌립니다.
+느린 사람 흉내: `HUMAN=board HUMAN_SEC=2`(그 자리만 2초에 한 동작), `PLAY=solo HUMAN_SEC=2`(한 사람이 2초마다 할 일 있는 자리에서 한 동작, 솔로 화면이 자동으로 하는 일은 손이 들지 않음). `UP=phuSlot` 등으로 장비를 산 상태로 돌립니다. `MENUS=burger:bulgogi`로 상점 메뉴를 산 상태, `EVENT=tasting`(또는 `rain`·`festival`·`sale`·`critics`, `none`이면 이벤트 없음)으로 그날 이벤트를 고정합니다. 이벤트 비교는 같은 시드끼리 `EVENT=none`과 나란히 돌리세요(69라운드: 2일 차 신입 없음 +13.5k, 시식 +29k, 축제 +79k, 특가 +47k, 비 +3k). 게임 안에서는 개발자 도구의 '이벤트' 줄로 고를 수 있습니다.
 
 2026-12-11 재점검(6회 평균 순이익, 장비는 전날 산 것이 적용):
 

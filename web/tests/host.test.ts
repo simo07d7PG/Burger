@@ -309,3 +309,17 @@ describe('신메뉴 시식 이벤트', () => {
     expect(h!.state.featured).toBeNull();
   });
 });
+
+describe('개발자 도구 이벤트 고르기', () => {
+  it('forceEvent로 이벤트와 오늘의 버거가 바뀐다', () => {
+    const h = new Host({ seed: 5, mode: 'ai' });
+    h.addPlayer('p', 'P', 'board');
+    h.startDay(3);
+    h.forceEvent('tasting');
+    expect(h.state.event).toBe('tasting');
+    expect(h.state.featured).toBeTruthy();
+    h.forceEvent(null);
+    expect(h.state.event).toBeNull();
+    expect(h.state.featured).toBeNull();
+  });
+});

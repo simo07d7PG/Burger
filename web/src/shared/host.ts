@@ -144,7 +144,18 @@ export class Host {
     // 2일 차부터 날마다 이벤트 하나
     s.event = day >= 2 ? this.rng((r) => r.weighted(EVENTS.events.map((e) => [e.id, e.weight] as [string, number]))) : null;
     // 신메뉴 시식: 오늘 파는 버거 중 하나를 '오늘의 버거'로
-    s.featured = eventDef(s.event)?.featuredWeight ? this.rng((r) => r.pick(MENU.burgers.filter((b) => sellingMenus(day, s.owned.menus).has(b.id)).map((b) => b.id))) : null;
+    this.pickFeatured();
+  }
+
+  private pickFeatured(): void {
+    const s = this.state;
+    s.featured = eventDef(s.event)?.featuredWeight ? this.rng((r) => r.pick(MENU.burgers.filter((b) => sellingMenus(s.day, s.owned.menus).has(b.id)).map((b) => b.id))) : null;
+  }
+
+  /** 개발자 도구: 오늘의 이벤트를 바꿉니다(null = 없음). */
+  forceEvent(id: string | null): void {
+    this.state.event = id && eventDef(id) ? id : null;
+    this.pickFeatured();
   }
 
   /** 오늘의 버거(신메뉴 시식): 주문 생성 가중치와 추가 금액 */
