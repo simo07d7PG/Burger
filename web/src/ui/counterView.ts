@@ -28,6 +28,8 @@ interface Carry {
   picks?: string[];
   /** 셰이크를 좌우로 흔드는 중 */
   shake?: Wiggle;
+  /** 뚜껑 버튼을 누른 채 훑으며 덮은 컵 자리 */
+  lids?: number[];
 }
 
 const FLAVORS = MENU.drinks.flavors.map((f) => f.id);
@@ -171,16 +173,8 @@ export class CounterView {
         break;
       }
       case 'lid': {
-        const fill = this.state.cups[Number(arg)]?.fill ?? 0;
-        if (this.run({ type: 'cup.lid', slot: Number(arg) })) {
-          // 금색 눈금(93~100%) 안에서 덮으면 PERFECT·콤보
-          if (fill >= PERFECT_FILL) {
-            this.combo++;
-            this.bestCombo = Math.max(this.bestCombo, this.combo);
-            this.kit.pop('꾹! 찰랑 PERFECT', cx, cy - 10, 'gold');
-            if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
-          } else this.kit.pop('꾹!', cx, cy, 'hot');
-        }
+        // 누른 채 훑는 중이면 첫 컵은 여기서 덮이고, 나머지는 손이 지나갈 때 덮여요.
+        this.lidCup(Number(arg), cx, cy);
         break;
       }
       case 'unpack': {
@@ -302,6 +296,13 @@ export class CounterView {
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     // 물건 위의 버튼(뚜껑 등)은 버튼으로. 쟁반·봉투 안의 물건은 끌면 용기째, 누르면 꺼내기.
     const tapAct = btn && srcEl.contains(btn) ? btn.dataset.act! : null;
+    // 뚜껑 버튼: 누르면 그 컵이 덮이고(버튼 동작), 누른 채 다른 컵들 위로 훑으면 차례로 착착 덮여요.
+    if (tapAct?.startsWith('lid:')) {
+      this.carry = { src: 'lid', held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct: null, lids: [Number(tapAct.slice(4))] };
+      this.kit.hold('<span class="lid-ghost"></span>', 'carry-ct');
+      this.kit.follow(ev.clientX, ev.clientY);
+      return;
+    }
     if (tapAct && !srcEl.dataset.src!.startsWith('pack:')) return;
     ev.stopImmediatePropagation();
     ev.stopPropagation();
@@ -422,6 +423,15 @@ export class CounterView {
         playSweep(c.picks.length);
       }
     }
+    if (c.held && c.lids) {
+      const over = this.kit.attrAt(ev.clientX, ev.clientY, 'src', this.root);
+      const slot = over?.startsWith('cup:') ? Number(over.slice(4)) : -1;
+      if (slot >= 0 && !c.lids.includes(slot) && this.lidReady(slot) && this.lidCup(slot, ev.clientX, ev.clientY, true)) {
+        c.lids.push(slot);
+        playSweep(c.lids.length);
+        this.kit.land(ev.clientX, ev.clientY, '#ffffff', 3);
+      }
+    }
     if (c.held && c.shake && this.state.cone) {
       const amount = c.shake.feed(ev.clientX, ev.clientY) / BALANCE.counter.shakeFlips;
       if (amount > (this.state.cone.shake ?? 0) && this.run({ type: 'cone.shake', amount }, true)) {
@@ -446,6 +456,15 @@ export class CounterView {
     const c = this.carry;
     if (!c || !c.held || !this.active) return;
     c.held = false;
+    if (c.lids) {
+      const n = c.lids.length;
+      this.endCarry();
+      if (n > 1) {
+        this.kit.pop(`착착! 뚜껑 ×${n}`, ev.clientX, ev.clientY - 30, n >= 3 ? 'gold' : 'hot');
+        play('clink');
+      }
+      return;
+    }
     if (c.shake) {
       const r = this.run({ type: 'cone.shake', amount: this.state.cone?.shake ?? 0, end: true }, true);
       const done = (this.state.cone?.shake ?? 0) >= 1;
@@ -621,6 +640,24 @@ export class CounterView {
     this.combo = 0;
     this.kit.shake();
     this.kit.pop(text, cx, cy, 'bad');
+  }
+
+  /** 컵에 뚜껑 덮기(금색 눈금 93~100%면 PERFECT·콤보) */
+  private lidCup(slot: number, cx: number, cy: number, quiet = false): boolean {
+    const fill = this.state.cups[slot]?.fill ?? 0;
+    if (!this.run({ type: 'cup.lid', slot })) return false;
+    if (fill >= PERFECT_FILL) {
+      this.combo++;
+      this.bestCombo = Math.max(this.bestCombo, this.combo);
+      this.kit.pop('꾹! 찰랑 PERFECT', cx, cy - 10, 'gold');
+      if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
+    } else if (!quiet) this.kit.pop('꾹!', cx, cy, 'hot');
+    return true;
+  }
+
+  private lidReady(slot: number): boolean {
+    const cup = this.state.cups[slot];
+    return !!cup && !cup.lid && cup.fill >= GOOD_FILL && cup.fill <= 1;
   }
 
   private endCarry(): void {

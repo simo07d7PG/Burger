@@ -308,3 +308,5 @@
 @keyframes pass-in { from { transform: translateY(-14px); opacity: .3; } }
 .pass-grp.arrived { background: var(--mustard); box-shadow: 0 0 0 3px #fff3, 0 0 14px rgba(255, 210, 60, .8); animation: tray-hop2 .35s ease-out 2; }
 @keyframes tray-hop2 { 40% { transform: translateY(-6px) scale(1.06); } }
+/* 뚜껑 훑기: 손에 든 뚜껑 */
+.lid-ghost { display: block; width: 40px; height: 10px; border-radius: 5px 5px 2px 2px; background: #fff; border-bottom: 3px solid #c9ced2; box-shadow: 0 3px 6px rgba(0, 0, 0, .25); transform: translate(-20px, -26px) rotate(-8deg); }
