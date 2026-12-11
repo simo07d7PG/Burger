@@ -790,6 +790,7 @@ export class App {
     this.els.coach.classList.toggle('nudge', s.day > 1 && !delivLearn && !this.coachAll);
     this.els.coach.dataset.sel = hint.sel; // 자동 점검 스크립트가 가리키는 대상을 찾을 수 있게
     this.els.coach.dataset.to = hint.to ?? '';
+    this.els.coach.dataset.idle = hint.idle ? '1' : '';
     const st = this.stageEl.getBoundingClientRect();
     const scale = st.width / 1280;
     const toStage = (b: DOMRect) => ({ l: (b.left - st.left) / scale, t: (b.top - st.top) / scale, r: (b.right - st.left) / scale, b: (b.bottom - st.top) / scale });
