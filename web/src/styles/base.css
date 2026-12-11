@@ -289,3 +289,8 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 @keyframes tipSwipe { 0%, 100% { transform: translateX(-4px) rotate(-8deg); } 50% { transform: translateX(6px) rotate(8deg); } }
 @media (prefers-reduced-motion: reduce) { .tip-hand { animation: none; } }
 .pc-feat { display: block; margin-top: 4px; color: #ffe08a; font-size: 18px; }
+.pc-first { margin: 6px 0 8px; font-size: 15px; line-height: 1.45; }
+.pc-first .pf-goal { color: #ffe08a; font-size: 17px; margin-bottom: 4px; }
+.pc-first ol { margin: 0 0 4px 22px; padding: 0; }
+.pc-first li { margin: 1px 0; }
+.pc-first .pf-foot { font-size: 13px; opacity: .75; }

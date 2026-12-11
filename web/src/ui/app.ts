@@ -18,7 +18,7 @@ import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
-import { CHATTER, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, pickArt } from './copy';
+import { CHATTER, FIRST_DAY, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, pickArt } from './copy';
 import { isMuted, play, setMuted } from './sfx';
 
 /** 영수증 연출 길이와 도장 찍히는 시점(ms) */
@@ -565,6 +565,7 @@ export class App {
         play('bell');
       }
       if (s.phase === 'open' && this.lastPhase === 'prep' && this.dayTip?.shown) this.markTipSeen(this.dayTip.key);
+      if (s.phase === 'open' && this.lastPhase === 'prep' && this.firstTime()) this.markTipSeen(`intro:${this.view}`);
       if (s.phase === 'open' && this.lastPhase === 'prep') {
         this.openAt = performance.now();
         play('register');
@@ -940,6 +941,10 @@ export class App {
     this.dayTip = next ? { day, role: this.view, key: `${this.view}:${next[0]}`, text: next[1], shown: true } : null;
     return this.dayTip;
   }
+  /** 이 포지션을 처음 맡는 날(코치가 켜져 있을 때만): 준비 카드에 한눈에 보기 */
+  private firstTime(): boolean {
+    return this.coachOn && !this.solo && !this.tipsSeen().includes(`intro:${this.view}`);
+  }
   private tipsSeen(): string[] {
     try {
       return JSON.parse(localStorage.getItem('bt.tips') ?? '[]') as string[];
@@ -1074,9 +1079,10 @@ export class App {
       // 준비 시간: 칠판 카드가 내려오고, 마지막 3초는 큰 숫자 + 띵
       html = `<div class="prep-card${performance.now() - this.prepAt < 600 ? ' enter' : ''}">
           <div class="pc-day"><b>${s.day}일 차</b>${dt ? `<span>${esc(dt)}</span>` : ''}</div>
-          ${ev ? `<div class="pc-ev"><span class="ev-tag">오늘: ${esc(ev.name)}</span>${esc(ev.desc)}${s.featured ? `<b class="pc-feat">★ 오늘의 버거: ${esc(MENU.burgers.find((b) => b.id === s.featured)?.name ?? '')}</b>` : ''}</div>` : `<div class="pc-ev dim">${PREP_HINT[this.view]}</div>`}
+          ${ev ? `<div class="pc-ev"><span class="ev-tag">오늘: ${esc(ev.name)}</span>${esc(ev.desc)}${s.featured ? `<b class="pc-feat">★ 오늘의 버거: ${esc(MENU.burgers.find((b) => b.id === s.featured)?.name ?? '')}</b>` : ''}</div>` : this.firstTime() ? '' : `<div class="pc-ev dim">${PREP_HINT[this.view]}</div>`}
+          ${this.firstTime() ? `<div class="pc-first"><div class="pf-goal">처음이에요? ${esc(FIRST_DAY[this.view].goal)}</div><ol>${FIRST_DAY[this.view].steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol><div class="pf-foot">모르면 노란 말풍선이 다음 할 일을 짚어 줘요</div></div>` : ''}
           ${(() => {
-            const tip = this.coachOn ? this.skillTip(s.day) : null;
+            const tip = this.coachOn && !this.firstTime() ? this.skillTip(s.day) : null;
             return tip ? `<div class="pc-tip"><span class="tip-hand" aria-hidden="true">👆</span><b>손맛 팁</b> ${esc(tip.text)}</div>` : '';
           })()}
           <div class="pc-foot">오픈까지 <b>${left}</b>초 <button class="arcade yellow" data-act="ready">${online ? this.prepReadyLabel(s) : '바로 오픈'}</button></div>
