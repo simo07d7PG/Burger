@@ -24,6 +24,10 @@ describe('배달 첫 안내', () => {
     c.packs[0].items = o.lines.flatMap((l) => Array.from({ length: l.qty }, () => ({ id: -1, kind: l.kind, fresh: false, defect: false })));
     expect(packMissing(c.packs[0].items, o)).toEqual([]);
     expect(deliveryHint(c, h.state)?.sel).toBe('[data-src="pack:0"]');
+    const saved = h.state.drivers;
+    h.state.drivers = [{ id: 7, orderId: o.id, arrivedAt: h.state.time }];
+    expect(deliveryHint(c, h.state)?.text).toContain('기사님께 바로');
+    h.state.drivers = saved;
     c.packs[0] = null;
     h.state.drivers = h.state.drivers.map((d) => ({ ...d, arrivedAt: h.state.time + 60 }));
     h.state.deliveryShelf.push({ orderId: o.id } as never);

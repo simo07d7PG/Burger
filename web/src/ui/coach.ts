@@ -113,6 +113,11 @@ export function packMissing(items: { kind: string }[], o: { lines: { kind: strin
   return missing;
 }
 
+/** 이 주문의 기사님이 이미 도착해 기다리는 중 */
+export function driverHere(s: SharedState, orderId: number): boolean {
+  return s.drivers.some((d) => d.orderId === orderId && s.time >= d.arrivedAt);
+}
+
 /** 2일 차부터 처음 만나는 배달: 첫 배달을 마칠 때까지 배달 흐름만 짚어 줍니다. */
 export function deliveryHint(c: CounterState, s: SharedState): Hint | null {
   const d = s.drivers.find((x) => s.time >= x.arrivedAt && s.deliveryShelf.some((b) => b.orderId === x.orderId));
@@ -121,7 +126,10 @@ export function deliveryHint(c: CounterState, s: SharedState): Hint | null {
     const p = c.packs[i];
     const o = p && s.orders[p.orderId];
     if (!p || !o || o.channel !== 'deliv') continue;
-    if (!packMissing(p.items, o).length) return { sel: `[data-src="pack:${i}"]`, text: '배달 봉투 완성! 아래 배달 선반으로 끌어요' };
+    if (!packMissing(p.items, o).length) {
+      if (driverHere(s, o.id)) return { sel: `[data-src="pack:${i}"]`, text: '기사님이 와 계세요! 봉투를 기사님께 바로 끌어요' };
+      return { sel: `[data-src="pack:${i}"]`, text: '배달 봉투 완성! 아래 배달 선반으로 끌어요' };
+    }
     return null;
   }
   if (s.deliveryShelf.length) return { sel: '.bag-on-shelf', text: '선반에서 기사님을 기다려요. 오시면 봉투를 건네요' };
@@ -138,7 +146,7 @@ export function counterHint(c: CounterState, s: SharedState): Hint | null {
     const o = s.orders[p.orderId];
     if (!o) continue;
     const missing = packMissing(p.items, o);
-    if (!missing.length) return { sel: `[data-src="pack:${i}"]`, text: o.channel === 'deliv' ? '봉투를 배달 선반으로 끌어요' : '다 담았어요! 손님 창으로 끌어 건네요' };
+    if (!missing.length) return { sel: `[data-src="pack:${i}"]`, text: o.channel === 'deliv' ? (driverHere(s, o.id) ? '기사님께 봉투를 바로 끌어 건네요' : '봉투를 배달 선반으로 끌어요') : '다 담았어요! 손님 창으로 끌어 건네요' };
     const inPass = missing.find((k) => s.pass.some((x) => x.kind === k));
     if (inPass) return { sel: `[data-src="pass:${inPass}"]`, text: '전달대의 물건을 쟁반·봉투로 끌어 담아요' };
     const drink = missing.find((k) => k.startsWith('drink:'));

@@ -207,6 +207,27 @@ export class CounterView {
     play('register');
   }
 
+  /** 다 담은 배달 봉투를 기다리던 기사님께 바로: 선반에 올리고 곧장 건넵니다. */
+  private giveDirect(spot: number, orderId: number, driverId: number, cx: number, cy: number): void {
+    const d = this.t.state().drivers.find((x) => x.id === driverId);
+    if (d && d.orderId !== orderId) {
+      play('error');
+      return void this.say(`${d.orderId}번 기사님이에요 · 이 봉투는 ${orderId}번`);
+    }
+    this.handover(spot, cx, cy);
+    if (!this.t.state().deliveryShelf.some((b) => b.orderId === orderId)) return;
+    void this.t.send({ type: 'driver.give', driverId, orderId }).then((r) => {
+      if (!r.ok) return;
+      this.msg = null;
+      this.kit.pop('바로 출발!', cx, cy - 40, 'gold');
+      try {
+        localStorage.setItem('bt.deliv', '1');
+      } catch {
+        /* 저장 못 해도 괜찮음 */
+      }
+    });
+  }
+
   private handover(spot: number, cx: number, cy: number): void {
     const p = this.state.packs[spot];
     if (!p) return;
@@ -465,8 +486,13 @@ export class CounterView {
       return;
     }
     if (kind === 'pack') {
+      const po = this.state.packs[Number(arg)];
+      const deliv = !!po && this.t.state().orders[po.orderId]?.channel === 'deliv';
+      if (tk === 'driverzone' && !deliv) return void this.kit.pop('배달 봉투만 선반에 놓아요', cx, cy, 'dim');
       if (tk === 'handoff' || tk === 'driverzone') return this.handover(Number(arg), cx, cy);
-      return void this.kit.pop('손님에게 건네요', cx, cy, 'dim');
+      // 기사님이 이미 와 계시면 봉투를 바로 건넬 수 있습니다(선반을 거치지 않고).
+      if (tk === 'driver' && deliv && po) return this.giveDirect(Number(arg), po.orderId, Number(tv), cx, cy);
+      return void this.kit.pop(deliv ? '배달 선반이나 기사님께 놓아요' : '손님에게 건네요', cx, cy, 'dim');
     }
     if (kind === 'bag') {
       if (tk !== 'driver') return void this.kit.pop('기사님께 건네요', cx, cy, 'dim');
@@ -725,7 +751,7 @@ export class CounterView {
     const hasDeliv = dayDef(shared.day).channels.deliv > 0;
     setHtml(
       this.els.delivery,
-      `${hasDeliv ? `<div class="deliv-shelf"><div class="ds-label">배달 선반 <button class="tab ${shared.deliveryPaused ? 'warn' : 'on'}" data-act="pause">${shared.deliveryPaused ? '접수 멈춤' : '접수 중'}</button></div><div class="ds-bags">${shelf || '<span class="hint">비어 있음</span>'}</div></div>
+      `${hasDeliv ? `<div class="deliv-shelf" data-drop="driverzone"><div class="ds-label">배달 선반 <button class="tab ${shared.deliveryPaused ? 'warn' : 'on'}" data-act="pause">${shared.deliveryPaused ? '접수 멈춤' : '접수 중'}</button></div><div class="ds-bags">${shelf || '<span class="hint">비어 있음</span>'}</div></div>
        <div class="drivers">${drivers || '<span class="hint">기사님 대기 없음</span>'}</div>` : '<div class="deliv-off">배달은 2일 차부터</div>'}
        <div class="trash ct-trash" data-drop="trash"><div class="lid"></div><div class="can"></div></div>`,
     );
