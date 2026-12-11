@@ -15,27 +15,28 @@ function openOrders(s: SharedState) {
   return Object.values(s.orders).filter((o) => o.state === 'open');
 }
 
+/** 그 버거를 완성하려면 남은 재료(쌓은 것이 레시피에 없으면 null) */
+function restAfter(stack: string[], kind: string): string[] | null {
+  const def = burgerDef(kind);
+  if (!def) return null;
+  const rest = [...recipeWithMod(def.recipe, kindMod(kind))];
+  for (const ing of stack) {
+    const j = rest.indexOf(ing);
+    if (j < 0) return null;
+    rest.splice(j, 1);
+  }
+  return rest;
+}
+
 /**
  * 쌓은 재료를 모두 품는, 지금 부족한 주문 버거 중 남은 재료가 가장 적은 것.
  * 없으면 null(주문에 없는 조합).
  */
 export function boardTarget(stack: string[], s: SharedState): { kind: string; left: number } | null {
-  const short = computeShortage(openOrders(s), s.pass, sharedBags(s), 'board');
   let best: { kind: string; left: number } | null = null;
-  for (const k of Object.keys(short)) {
-    const def = burgerDef(k);
-    if (!def) continue;
-    const rest = [...recipeWithMod(def.recipe, kindMod(k))];
-    let ok = true;
-    for (const ing of stack) {
-      const j = rest.indexOf(ing);
-      if (j < 0) {
-        ok = false;
-        break;
-      }
-      rest.splice(j, 1);
-    }
-    if (ok && (!best || rest.length < best.left)) best = { kind: k, left: rest.length };
+  for (const k of Object.keys(computeShortage(openOrders(s), s.pass, sharedBags(s), 'board'))) {
+    const rest = restAfter(stack, k);
+    if (rest && (!best || rest.length < best.left)) best = { kind: k, left: rest.length };
   }
   return best;
 }
@@ -57,19 +58,8 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
   }
   // 쌓인 재료를 모두 담고 있는 주문 버거 하나를 목표로
   for (const k of kinds) {
-    const def = burgerDef(k);
-    if (!def) continue;
-    const rest = [...recipeWithMod(def.recipe, kindMod(k))];
-    let ok = true;
-    for (const ing of stack) {
-      const j = rest.indexOf(ing);
-      if (j < 0) {
-        ok = false;
-        break;
-      }
-      rest.splice(j, 1);
-    }
-    if (!ok) continue;
+    const rest = restAfter(stack, k);
+    if (!rest) continue;
     const next = rest.find((r) => PATTY_TYPES.includes(r)) ?? rest.find((r) => r !== 'bun_top' && !SAUCES.has(r)) ?? rest.find((r) => SAUCES.has(r)) ?? 'bun_top';
     if (next === 'bun_top') return { sel: '.crown-side', text: '뚜껑을 눌러 덮어요' };
     if (PATTY_TYPES.includes(next)) return { sel: `[data-src="patty:${next}"]`, text: '보관함의 패티를 버거로 끌어와요' };

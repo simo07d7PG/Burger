@@ -952,8 +952,7 @@ export class App {
     const card = (it: ShopItem) => {
       const owned = it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) >= it.max;
       const lvl = it.kind === 'upgrade' && it.max > 1 ? ` (${s.owned.upgrades[it.id] ?? 0}/${it.max})` : '';
-      // 2일 차부터 패티가 4종이라 보관함 3칸이 모자라요 → 1일 차 정산에서 추천
-      // 추천: 1일 차 뒤 보관함 확장(새우 패티로 칸 부족), 2일 차 뒤 4구 토스터(번이 밀림)
+      // 추천: 1일 차 뒤 보관함 확장(2일 차 새우 패티로 칸 부족), 2일 차 뒤 4구 토스터(번이 밀림)
       const recText = !(s.owned.upgrades[it.id] ?? 0) ? (it.id === 'phuSlot' && s.day === 1 ? '내일 새우 패티가 추가돼 칸이 모자라요' : it.id === 'toaster4' && s.day === 2 ? '손님이 늘면 번 굽기가 밀려요' : '') : '';
       const rec = !!recText;
       return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>${!owned && SHOP_PAY[it.id] ? `<div class="si-pay">${esc(SHOP_PAY[it.id])}</div>` : ''}
