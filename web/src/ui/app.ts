@@ -10,7 +10,7 @@ import { CounterView } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
-import { SHOP_GAIN_SOLO, recommendShop, shopGains, shopItem, shopItems, type ShopItem } from '../shared/economy';
+import { SHOP_GAIN_SEAT, SHOP_GAIN_SOLO, recommendShop, shopGains, shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
@@ -961,6 +961,14 @@ export class App {
     return [failed * 3 + 1, `${what} 때가 영업의 ${Math.round(share * 100)}%였어요. 상점의 "${it.name}"(${won(it.price)})가 도와요${pay}`];
   }
 
+  /** AI 동료와 할 때(사람은 나 혼자) 내 자리 기준 효과 문구(121라운드 측정값이 있는 품목만) */
+  private seatPay(it: ShopItem, lvl: number): string | null {
+    if (this.mode !== 'ai' || lvl > 0) return null;
+    const g = SHOP_GAIN_SEAT[this.view][it.id];
+    if (!g) return null;
+    return `${ROLE_NAME[this.view]}를 맡으면 하루 +${Math.round(g / 1000) / 10}만 원쯤`;
+  }
+
   /** 혼자 하기 상점 카드의 효과 문구(118라운드 혼자 하기 측정값) */
   private soloPay(it: ShopItem, lvl: number): string {
     const g0 = SHOP_GAIN_SOLO[it.id] ?? 0;
@@ -1058,7 +1066,7 @@ export class App {
       const recText = best?.id !== it.id ? '' : it.id === 'phuSlot' && s.day === 1 ? '내일 새우 패티가 추가돼 칸이 모자라요' : best.days <= 1 ? '하루면 본전' : `${Math.ceil(best.days)}일이면 본전`;
       const rec = !!recText;
       const teamPay = it.kind === 'upgrade' && (s.owned.upgrades[it.id] ?? 0) > 0 ? (SHOP_PAY_NEXT[it.id] ?? SHOP_PAY[it.id]) : SHOP_PAY[it.id];
-      const pay = this.solo ? this.soloPay(it, s.owned.upgrades[it.id] ?? 0) : teamPay;
+      const pay = this.solo ? this.soloPay(it, s.owned.upgrades[it.id] ?? 0) : (this.seatPay(it, s.owned.upgrades[it.id] ?? 0) ?? teamPay);
       return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>${!owned && pay ? `<div class="si-pay">${esc(pay)}</div>` : ''}
         ${owned ? '<span class="si-owned">보유</span>' : `<button class="arcade ${s.money >= it.price ? 'yellow' : 'grey'} small" data-act="buy:${it.id}">${won(it.price)}</button>`}</div>`;
     };
