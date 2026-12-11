@@ -220,6 +220,9 @@ export class App {
       this.log.push(`<i class="dot z-over"></i><span class="bad">손님이 기다리다 떠났어요</span>`);
     } else if (e.type === 'ping' && e.from !== this.t.playerId) {
       play('ding');
+    } else if (e.type === 'ping' && e.kind === 'patty') {
+      // AI 프라이가 알리기를 받았다고 대답(실제로 패티를 먼저 굽습니다)
+      this.chat('fry', 'pingPatty', true);
     }
     if (this.log.length > 20) this.log.splice(0, this.log.length - 20);
   }

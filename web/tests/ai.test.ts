@@ -1,7 +1,7 @@
 import { dayDef } from '../src/data';
 import { describe, expect, it } from 'vitest';
 import { Host } from '../src/shared/host';
-import { AiTeam } from '../src/bots/ai';
+import { AiTeam, FryAI } from '../src/bots/ai';
 import type { Role } from '../src/shared/types';
 
 function runDay(day: number, seed: number, menus: string[] = []) {
@@ -124,5 +124,28 @@ describe('상점 사이드', () => {
     const done = Object.values(h.state.orders).filter((o) => o.state === 'done');
     const kinds = new Set(done.flatMap((o) => o.lines.map((l) => l.kind)));
     expect(kinds.has('side:onionring') || kinds.has('side:cheesestick')).toBe(true);
+  });
+});
+
+describe('패티 알리기', () => {
+  function setup(ping: boolean) {
+    const h = new Host({ seed: 1, mode: 'ai' });
+    h.addPlayer('p1', '나', 'board');
+    h.startDay(1);
+    h.apply('p1', { type: 'ready', on: true });
+    h.spawnArrival('take');
+    const c = h.state.line[0];
+    c.request = [{ menuId: 'burger:classic', set: 'set', flavor: c.request.find((e) => e.flavor)?.flavor ?? 'cola', qty: 1 }];
+    expect(h.apply('p1', { type: 'order.submit', customerId: c.id, entries: c.request, channel: 'take' }).ok).toBe(true);
+    for (const p of h.state.phu) p.patties = [];
+    if (ping) h.apply('p1', { type: 'ping', kind: 'patty' });
+    const ai = new FryAI(h, 'fry', 'pro');
+    ai.reset();
+    (ai as unknown as { act(): boolean }).act();
+    return ai.handCounts;
+  }
+  it('보드가 알리면 AI 프라이가 감자보다 모자란 패티를 먼저 굽는다', () => {
+    expect(setup(false)['broiler.load']).toBeUndefined();
+    expect(setup(true)['broiler.load']).toBe(1);
   });
 });

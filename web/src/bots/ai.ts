@@ -131,6 +131,8 @@ export class BoardAI extends Worker<BoardState> {
     return true;
   }
 
+  private pingAt = -1e9;
+
   private select(i: number): void {
     if (this.state.selected !== i) this.run({ type: 'spot.select', spot: i });
   }
@@ -215,7 +217,14 @@ export class BoardAI extends Worker<BoardState> {
           return this.run({ type: 'bun.place' });
         }
       }
-      if (wanted > 0) this.stall('no-patty');
+      if (wanted > 0) {
+        this.stall('no-patty');
+        // 느린 사람 흉내: 화면의 '알리기' 버튼처럼 8초에 한 번 프라이에 패티를 부탁합니다.
+        if (this.intervalOverride && this.host.state.mode !== 'solo' && this.host.state.time - this.pingAt >= 8) {
+          this.pingAt = this.host.state.time;
+          this.op({ type: 'ping', kind: 'patty' });
+        }
+      }
     }
     // ④ 토스터에 번
     if (s.toaster.some((t) => t === null) && s.bins.bun > 0) {
@@ -316,6 +325,12 @@ export class FryAI extends Worker<FryState> {
     for (let i = 0; i < s.baskets.length; i++) if (shakeDue(s.baskets[i], now)) return this.run({ type: 'basket.shake', basket: i });
     // ③ 출구 팬 → 보관함
     for (const t of BROIL_TYPES) if (s.pan.some((p) => p.type === t) && this.room(t) > 0) return this.run({ type: 'pan.move', patty: t, room: this.room(t) });
+    // 보드가 '패티 알리기'를 누르면 잠시 동안 모자란 패티부터 굽습니다.
+    for (const p of st.pings) if (p.kind === 'patty' && p.from !== `ai:${this.role}` && p.at > this.pingSeen) {
+      this.pingSeen = p.at;
+      this.urgentUntil = p.at + BALANCE.ping.urgentSeconds;
+    }
+    if (now < this.urgentUntil && this.urgentPatty()) return true;
     // ④ 소금
     if (!s.salted && s.bin.length) return this.run({ type: 'salt' });
     // ⑤ 부족한 감자튀김·사이드 담기
@@ -370,6 +385,28 @@ export class FryAI extends Worker<FryState> {
     }
     // ⑧ 냉동고 보충
     for (const [k, n] of Object.entries(s.freezer)) if (n <= 3) return this.run({ type: 'restock', bin: k });
+    return false;
+  }
+
+  private pingSeen = -1e9;
+  private urgentUntil = -1e9;
+
+  /** 주문에 모자란 패티 하나를 바로 굽기 시작(브로일러 레인 또는 빈 바스켓) */
+  private urgentPatty(): boolean {
+    const s = this.state;
+    const need = this.pattyNeed();
+    for (const [t, n] of Object.entries(need)) {
+      if (n <= this.havePatty(t) || (s.freezer[t] ?? 0) <= 0 || this.room(t) <= 0) continue;
+      if (BROIL_TYPES.includes(t as never)) {
+        for (let lane = 0; lane < s.lanes.length; lane++) if (this.run({ type: 'broiler.load', lane, patty: t })) return true;
+      } else {
+        const free = s.baskets.findIndex((b) => b.state === 'empty');
+        if (free < 0) continue;
+        const qty = Math.max(1, Math.min(2, n - this.havePatty(t), this.room(t)));
+        this.want[free] = qty;
+        return this.run({ type: 'basket.add', basket: free, item: t as FryItem });
+      }
+    }
     return false;
   }
 
