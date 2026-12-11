@@ -13,7 +13,7 @@ import { shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
-import { boardHint, counterHint, deliveryHint, fryHint } from './coach';
+import { boardHint, counterHint, deliveryHint, fryHint, waitingPatties } from './coach';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
@@ -131,6 +131,9 @@ export class App {
     const kit = new Kit(stage);
     stage.addEventListener('pointerdown', () => this.touch(), true);
     this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
+    this.board.goto = (r) => {
+      if (this.solo) this.setView(r);
+    };
     this.fry = new FryView(this.els.fryRoot, this.t, kit);
     this.counter = new CounterView(this.els.counterRoot, this.t, kit);
     this.debug = new DebugPanel(stage, this.local, { view: () => this.view, setView: (r) => this.setView(r) });
@@ -818,7 +821,7 @@ export class App {
     });
     return {
       board: lateFor('board') ? '늦은 주문' : null,
-      fry: done ? '바스켓 완료' : lateFor('fry') ? '늦은 주문' : null,
+      fry: done ? '바스켓 완료' : lateFor('fry') ? '늦은 주문' : waitingPatties(s).length ? '패티 없음' : null,
       counter: driver ? '기사님 대기' : kitchenDone ? '음식 나옴' : null,
     };
   }

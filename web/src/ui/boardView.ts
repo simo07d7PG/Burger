@@ -191,16 +191,21 @@ export class BoardView {
     const w = waitingPatties(s);
     if (!w.length) return '';
     const names = w.slice(0, 2).map((x) => `${chip(x.type, 's')}${esc(ingName(x.type).replace(' 패티', ''))}${x.need > 1 ? ` ×${x.need}` : ''}`).join(' ');
-    const btn = s.mode === 'solo' ? '<em>프라이 탭에서</em>' : `<button class="wp-ping" data-act="ping:patty">${performance.now() - this.pingAt < 8000 ? '알렸어요 ✓' : '알리기'}</button>`;
+    const btn = s.mode === 'solo' ? '<button class="wp-ping" data-act="go:fry">프라이로 ▶</button>' : `<button class="wp-ping" data-act="ping:patty">${performance.now() - this.pingAt < 8000 ? '알렸어요 ✓' : '알리기'}</button>`;
     return `<div class="wait-patty"><span title="보관함에 없는 패티">⏳ ${names}</span>${btn}</div>`;
   }
 
   private pingAt = -1e9;
+  /** 솔로: 다른 자리로 바로 가기(앱이 연결) */
+  goto: ((r: 'board' | 'fry' | 'counter') => void) | null = null;
 
   act(action: string): void {
     if (!this.canWork()) return;
     const [name, arg] = action.split(':');
     switch (name) {
+      case 'go':
+        this.goto?.(arg as 'fry');
+        break;
       case 'ping':
         if (performance.now() - this.pingAt < 8000) break;
         this.pingAt = performance.now();
