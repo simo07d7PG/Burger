@@ -120,8 +120,9 @@ const HOWTO: Record<Role, string[]> = {
 };
 
 /** 타이틀 화면 '새로 생긴 것' 카드. 내용을 바꾸면 NEWS_VER도 올려 다시 펼쳐지게 합니다. */
-const NEWS_VER = '2026-12-11h';
+const NEWS_VER = '2026-12-11i';
 const NEWS: [string, string][] = [
+  ['완벽한 쟁반', '빠르게(초록), 빠짐없이, 갓 만든 버거·감자로 건네면 반짝! 작은 팁 보너스'],
   ['사이드 제 모양', '카운터 쟁반·전달대에서도 너겟·어니언링·치즈스틱이 제 모양으로 보여요 (어니언링·치즈스틱은 상점에서)'],
   ['잠깐 쉬기', '벽시계를 누르거나 다른 탭으로 가면 게임이 멈춰요 (혼자·AI 모드)'],
   ['영수증의 내일 팁', '정산 영수증에 돈이 샌 곳과 내일 해 볼 한 가지가 적혀요'],
@@ -880,9 +881,10 @@ export class App {
     this.lastUrgent = u;
   }
 
-  private highlightLine(): string {
+  private highlightLine(r?: Settlement): string {
     const h = this.hl;
     const parts: string[] = [];
+    if (r?.stats.perfects) parts.push(`완벽한 쟁반 <b>${r.stats.perfects}개</b>`);
     if (h.fastest) parts.push(`가장 빠른 주문 <b>${h.fastest.id}번 ${Math.round(h.fastest.sos)}초</b>`);
     if (h.combo >= 2) parts.push(`최고 콤보 <b>×${h.combo}</b>`);
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
@@ -1021,7 +1023,7 @@ export class App {
         ${this.newBest ? `<div class="rc-best">★ ${esc(this.newBest)}</div>` : ''}
         <div class="rc-btns">${s.phase === 'clear' ? '<button class="arcade yellow big" data-act="endless" title="장비를 사고 6일 차부터 계속. 하루마다 손님 +5%">무한 영업 이어하기</button>' : ''}<button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
           <button class="arcade yellow small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
-        ${this.highlightLine()}${this.idleLine()}</div>`;
+        ${this.highlightLine(r)}${this.idleLine()}</div>`;
       if (s.phase === 'settlement') html = `<div class="settle-wrap">${html}${this.shopHtml(s)}</div>`;
     } else if (this.userPaused && this.canPause()) {
       html = `<div class="card pause-card">

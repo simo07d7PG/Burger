@@ -234,7 +234,11 @@ export class CounterView {
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       play('fanfare');
       this.kit.pop(`+${won(res.revenue + res.tip + res.freshBonus)}`, cx, cy - 20, 'big');
-      if (res.tip) this.kit.pop('빠르다! 팁', cx + 60, cy + 10, 'gold');
+      if (res.perfect) {
+        this.kit.pop('완벽한 쟁반! ✨', cx + 40, cy + 14, 'gold');
+        this.kit.land(cx, cy, '#ffd23a', 14);
+        play('ding');
+      } else if (res.tip) this.kit.pop('빠르다! 팁', cx + 60, cy + 10, 'gold');
       if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
     }
     if (o.channel === 'deliv') this.say('배달 봉투는 선반으로 — 기사님께 건네세요');

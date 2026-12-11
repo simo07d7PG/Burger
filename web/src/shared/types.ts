@@ -21,6 +21,8 @@ export interface OrderResult {
   ratingDelta: number;
   errors: ItemKind[];
   zone: SosZone;
+  /** 완벽한 쟁반: 초록 구간·오류 없음·버거와 감자가 모두 갓 만든 것 */
+  perfect?: boolean;
 }
 
 export interface Order {
@@ -58,6 +60,8 @@ export interface DayStats {
   lostFailed?: number;
   /** 줄에서 떠난 손님이 냈을 금액 합 */
   lostLeft?: number;
+  /** 완벽한 쟁반 수 */
+  perfects?: number;
 }
 
 export interface Player { id: string; name: string; role: Role | null; bot: boolean; ready: boolean }

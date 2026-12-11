@@ -20,6 +20,7 @@ export function judgeOrder(order: Order, items: Item[], now: number, bal: Balanc
   let refund = 0;
   let freshBonus = 0;
   const errors: string[] = [];
+  let allFresh = true;
   for (const line of order.lines) {
     for (let i = 0; i < line.qty; i++) {
       // 정상 품목을 먼저 찾고, 없으면 같은 종류의 불량 품목을 소모
@@ -31,6 +32,7 @@ export function judgeOrder(order: Order, items: Item[], now: number, bal: Balanc
       if (hit) {
         hit.used = true;
         revenue += line.unitPrice;
+        if ((line.kind.startsWith('burger:') || line.kind.startsWith('fries:')) && !hit.fresh) allFresh = false;
         if (hit.fresh) {
           if (line.kind.startsWith('burger:')) freshBonus += bal.economy.freshBurger;
           else if (line.kind.startsWith('fries:')) freshBonus += bal.economy.freshFries;
@@ -48,7 +50,10 @@ export function judgeOrder(order: Order, items: Item[], now: number, bal: Balanc
     tip = Math.round(order.price * bal.economy.tipRate);
     ratingDelta += r.green;
   } else if (zone === 'yellow') ratingDelta += r.yellow;
-  return { revenue, refund, tip, freshBonus, ratingDelta, errors, zone };
+  // 완벽한 쟁반: 작은 보너스(주문가의 perfectRate, 최대 perfectCap)를 팁에 더합니다.
+  const perfect = zone === 'green' && errors.length === 0 && allFresh;
+  if (perfect) tip += Math.min(bal.economy.perfectCap, Math.round(order.price * bal.economy.perfectRate));
+  return { revenue, refund, tip, freshBonus, ratingDelta, errors, zone, perfect };
 }
 
 export function clampRating(v: number, bal: Balance = BALANCE): number {

@@ -44,3 +44,15 @@ describe('판정', () => {
     expect(clampRating(0.2)).toBe(1);
   });
 });
+
+describe('완벽한 쟁반', () => {
+  it('초록·빠짐없음·버거와 감자 모두 갓 만든 것이면 팁 +5%(최대 500원)', () => {
+    const r = judgeOrder(mkOrder(), [it_('burger:cheese', true), it_('fries:M', true), it_('drink:cola:M')], 30);
+    expect(r.perfect).toBe(true);
+    expect(r.tip).toBe(850 + Math.min(500, Math.round(8500 * 0.05)));
+  });
+  it('하나라도 식었거나 늦으면 아니에요', () => {
+    expect(judgeOrder(mkOrder(), [it_('burger:cheese', true), it_('fries:M', false), it_('drink:cola:M')], 30).perfect).toBe(false);
+    expect(judgeOrder(mkOrder(), [it_('burger:cheese', true), it_('fries:M', true), it_('drink:cola:M')], 100).perfect).toBe(false);
+  });
+});

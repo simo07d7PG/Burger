@@ -5,7 +5,7 @@ export function emptyStats(ratingStart: number): DayStats {
   return {
     ordersDone: 0, ordersFailed: 0, customersLeft: 0, sosTotal: 0,
     zones: { green: 0, yellow: 0, red: 0 }, itemErrors: 0, wasted: 0,
-    revenue: 0, tips: 0, freshBonus: 0, ingredientCost: 0, ratingStart, lostFailed: 0, lostLeft: 0,
+    revenue: 0, tips: 0, freshBonus: 0, ingredientCost: 0, ratingStart, lostFailed: 0, lostLeft: 0, perfects: 0,
   };
 }
 

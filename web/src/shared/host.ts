@@ -395,6 +395,7 @@ export class Host {
         st.itemErrors += result.errors.length;
         st.revenue += result.revenue;
         st.tips += result.tip;
+        if (result.perfect) st.perfects = (st.perfects ?? 0) + 1;
         st.freshBonus += result.freshBonus;
         s.rating = clampRating(s.rating + result.ratingDelta, bal);
         if (o.channel === 'deliv') s.deliveryShelf.push({ orderId: o.id });
