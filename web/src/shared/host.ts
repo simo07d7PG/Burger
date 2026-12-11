@@ -174,7 +174,7 @@ export class Host {
 
   private finishDay(): void {
     const s = this.state;
-    const fixed = fixedCost(s.day, this.solo, this.bal.multipliers.modeSoloFixed);
+    const fixed = fixedCost(s.day, this.solo, this.bal.multipliers.modeSoloFixed, this.bal.multipliers.soloFixedGrowth ?? 1);
     const result = settle(s.day, s.money, s.rating, s.dayStats, fixed);
     s.lastSettlement = result;
     s.money = result.moneyAfter;

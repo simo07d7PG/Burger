@@ -232,3 +232,12 @@ describe('패티 보관 시간', () => {
     expect(ev).toContain('phu.expired');
   });
 });
+
+describe('혼자 고정비', () => {
+  it('×0.3이고 날마다 오르는 폭은 30%만', async () => {
+    const { fixedCost } = await import('../src/shared/economy');
+    expect(fixedCost(1, true, 0.3, 0.3)).toBe(Math.round(230000 * 0.3));
+    expect(fixedCost(3, true, 0.3, 0.3)).toBe(Math.round((230000 + 110000 * 0.3) * 0.3));
+    expect(fixedCost(3, false, 0.3, 0.3)).toBe(340000);
+  });
+});

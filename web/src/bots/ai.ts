@@ -33,8 +33,11 @@ abstract class Worker<S> {
   soloFree = new Set<string>();
   /** 마지막 동작이 soloFree였는지 */
   lastFree = false;
+  /** 밸런스 진단용: 손이 든 동작 종류별 횟수 */
+  handCounts: Record<string, number> = {};
   protected mark(type: string): void {
     this.lastFree = this.soloFree.has(type);
+    if (!this.lastFree) this.handCounts[type] = (this.handCounts[type] ?? 0) + 1;
   }
 
   constructor(protected host: Host, readonly role: Role, public skill: Skill) {}

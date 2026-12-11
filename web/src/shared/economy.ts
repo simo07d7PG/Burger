@@ -9,8 +9,15 @@ export function emptyStats(ratingStart: number): DayStats {
   };
 }
 
-export function fixedCost(day: number, solo: boolean, soloMult: number): number {
-  return Math.round(dayDef(day).fixedCost * (solo ? soloMult : 1));
+/**
+ * 하루 고정비. 혼자는 ×soloMult, 그리고 날마다 오르는 폭도 ×soloGrowth만 반영합니다
+ * (혼자 처리할 수 있는 주문 수는 날이 지나도 거의 그대로라서).
+ */
+export function fixedCost(day: number, solo: boolean, soloMult: number, soloGrowth = 1): number {
+  const f = dayDef(day).fixedCost;
+  if (!solo) return f;
+  const base = dayDef(1).fixedCost;
+  return Math.round((base + (f - base) * soloGrowth) * soloMult);
 }
 
 /** 7.1절: 순이익 = 매출 + 팁 + 신선 보너스 − 재료비 − 고정비 */
