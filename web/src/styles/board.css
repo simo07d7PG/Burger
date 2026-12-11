@@ -170,3 +170,5 @@
 .wp-ping { flex: none; border: 0; border-radius: 8px; background: var(--ketchup); color: #fff; font: inherit; font-size: 11px; padding: 2px 7px; cursor: pointer; }
 @keyframes waitpulse { 50% { border-color: #d8241a; } }
 @media (prefers-reduced-motion: reduce) { .wait-patty { animation: none; } }
+.recipe.featured { background: rgba(255, 210, 58, .35); border-radius: 6px; padding-left: 4px; }
+.recipe.featured .rn { color: #b4321d; font-weight: 800; }

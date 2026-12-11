@@ -288,3 +288,4 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 .tip-hand { display: inline-block; animation: tipSwipe 1.4s ease-in-out infinite; }
 @keyframes tipSwipe { 0%, 100% { transform: translateX(-4px) rotate(-8deg); } 50% { transform: translateX(6px) rotate(8deg); } }
 @media (prefers-reduced-motion: reduce) { .tip-hand { animation: none; } }
+.pc-feat { display: block; margin-top: 4px; color: #ffe08a; font-size: 18px; }

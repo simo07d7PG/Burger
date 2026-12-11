@@ -74,7 +74,7 @@ export function pickChannel(day: number, rng: Rng, ev?: DayEvent): Channel {
 }
 
 /** 3.2절 순서대로 주문 내용(손님 요청 단위)을 만듭니다. */
-export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng, bal: Balance = BALANCE, modChance = 0, solo = false): RequestEntry[] {
+export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng, bal: Balance = BALANCE, modChance = 0, solo = false, featured?: { id: string; mult: number }): RequestEntry[] {
   const g = bal.orderGen;
   const deliv = channel === 'deliv';
   // 솔로는 혼자 세 자리를 오가므로 버거 수가 적은 분포를 씁니다.
@@ -83,7 +83,7 @@ export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng
   const burgers = MENU.burgers.filter((b) => selling.has(b.id));
   const raw: RequestEntry[] = [];
   for (let i = 0; i < count; i++) {
-    const b = rng.weighted(burgers.map((x) => [x, x.weight] as [typeof x, number]));
+    const b = rng.weighted(burgers.map((x) => [x, x.weight * (featured?.id === x.id ? featured.mult : 1)] as [typeof x, number]));
     let mod: string | undefined;
     if (modChance > 0 && rng.chance(modChance)) {
       const toppings = [...new Set(b.recipe.slice(1, -1).filter((r) => !PATTIES.has(r)))];
@@ -158,7 +158,7 @@ export function unitOf(menuId: string, flavor?: string, mod?: string): { kind: s
 }
 
 /** 세트를 낱개 품목으로 풀어 주문 줄로 만듭니다. */
-export function expandEntries(entries: RequestEntry[]): { lines: OrderLine[]; price: number } {
+export function expandEntries(entries: RequestEntry[], featured?: { id: string; bonus: number }): { lines: OrderLine[]; price: number } {
   const lines: OrderLine[] = [];
   const add = (kind: string, qty: number, unitPrice: number) => {
     const found = lines.find((l) => l.kind === kind && l.unitPrice === unitPrice);
@@ -167,7 +167,7 @@ export function expandEntries(entries: RequestEntry[]): { lines: OrderLine[]; pr
   };
   for (const e of entries) {
     const u = unitOf(e.menuId, e.flavor, e.mod);
-    add(u.kind, e.qty, u.price);
+    add(u.kind, e.qty, u.price + (featured && featured.id === e.menuId ? featured.bonus : 0));
     if (e.set !== 'none') {
       const s = MENU.sets[e.set];
       add(`fries:${s.fries}`, e.qty, s.friesPrice);

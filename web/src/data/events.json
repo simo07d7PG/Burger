@@ -1,22 +1,126 @@
 {
   "customers": {
-    "rush":   { "name": "급한 손님", "patienceMult": 0.6, "tipMult": 2 },
-    "critic": { "name": "맛 평론가", "ratingGood": 0.15, "ratingBad": -0.15 },
-    "group":  { "name": "단체 손님", "extraRequests": 1, "tipMult": 1.5 },
-    "kid":    { "name": "어린이 손님", "patienceMult": 1.5, "tipMult": 0.5 },
-    "regular": { "name": "단골 손님", "patienceMult": 1.2, "tipMult": 1.6 }
+    "rush": {
+      "name": "급한 손님",
+      "patienceMult": 0.6,
+      "tipMult": 2
+    },
+    "critic": {
+      "name": "맛 평론가",
+      "ratingGood": 0.15,
+      "ratingBad": -0.15
+    },
+    "group": {
+      "name": "단체 손님",
+      "extraRequests": 1,
+      "tipMult": 1.5
+    },
+    "kid": {
+      "name": "어린이 손님",
+      "patienceMult": 1.5,
+      "tipMult": 0.5
+    },
+    "regular": {
+      "name": "단골 손님",
+      "patienceMult": 1.2,
+      "tipMult": 1.6
+    }
   },
   "mixByDay": [
-    { "rush": 0.10, "critic": 0.00, "group": 0.00, "kid": 0.00, "regular": 0.00 },
-    { "rush": 0.12, "critic": 0.05, "group": 0.06, "kid": 0.00, "regular": 0.05 },
-    { "rush": 0.15, "critic": 0.07, "group": 0.08, "kid": 0.08, "regular": 0.06 },
-    { "rush": 0.15, "critic": 0.07, "group": 0.12, "kid": 0.08, "regular": 0.06 },
-    { "rush": 0.18, "critic": 0.10, "group": 0.10, "kid": 0.10, "regular": 0.06 }
+    {
+      "rush": 0.1,
+      "critic": 0.0,
+      "group": 0.0,
+      "kid": 0.0,
+      "regular": 0.0
+    },
+    {
+      "rush": 0.12,
+      "critic": 0.05,
+      "group": 0.06,
+      "kid": 0.0,
+      "regular": 0.05
+    },
+    {
+      "rush": 0.15,
+      "critic": 0.07,
+      "group": 0.08,
+      "kid": 0.08,
+      "regular": 0.06
+    },
+    {
+      "rush": 0.15,
+      "critic": 0.07,
+      "group": 0.12,
+      "kid": 0.08,
+      "regular": 0.06
+    },
+    {
+      "rush": 0.18,
+      "critic": 0.1,
+      "group": 0.1,
+      "kid": 0.1,
+      "regular": 0.06
+    }
   ],
   "events": [
-    { "id": "rain",     "name": "비 오는 날",   "desc": "매장 손님은 줄고 배달이 늘어요", "weight": 1, "rateMult": 0.95, "delivMult": 1.8, "dineMult": 0.7, "costMult": 1, "tipMult": 1 },
-    { "id": "festival", "name": "동네 축제",    "desc": "손님이 몰려와요 · 팁도 넉넉해요", "weight": 1, "rateMult": 1.15, "delivMult": 1, "dineMult": 1, "costMult": 1, "tipMult": 1.5 },
-    { "id": "sale",     "name": "재료 특가",    "desc": "오늘 재료비가 20% 싸요",          "weight": 1, "rateMult": 1, "delivMult": 1, "dineMult": 1, "costMult": 0.8, "tipMult": 1 },
-    { "id": "critics",  "name": "평론가 주간",  "desc": "맛 평론가가 자주 와요 · 평점이 크게 움직여요", "weight": 1, "rateMult": 1, "delivMult": 1, "dineMult": 1, "costMult": 1, "tipMult": 1, "criticMult": 3 }
+    {
+      "id": "rain",
+      "name": "비 오는 날",
+      "desc": "매장 손님은 줄고 배달이 늘어요",
+      "weight": 1,
+      "rateMult": 0.95,
+      "delivMult": 1.8,
+      "dineMult": 0.7,
+      "costMult": 1,
+      "tipMult": 1
+    },
+    {
+      "id": "festival",
+      "name": "동네 축제",
+      "desc": "손님이 몰려와요 · 팁도 넉넉해요",
+      "weight": 1,
+      "rateMult": 1.15,
+      "delivMult": 1,
+      "dineMult": 1,
+      "costMult": 1,
+      "tipMult": 1.5
+    },
+    {
+      "id": "sale",
+      "name": "재료 특가",
+      "desc": "오늘 재료비가 20% 싸요",
+      "weight": 1,
+      "rateMult": 1,
+      "delivMult": 1,
+      "dineMult": 1,
+      "costMult": 0.8,
+      "tipMult": 1
+    },
+    {
+      "id": "critics",
+      "name": "평론가 주간",
+      "desc": "맛 평론가가 자주 와요 · 평점이 크게 움직여요",
+      "weight": 1,
+      "rateMult": 1,
+      "delivMult": 1,
+      "dineMult": 1,
+      "costMult": 1,
+      "tipMult": 1,
+      "criticMult": 3
+    },
+    {
+      "id": "tasting",
+      "name": "신메뉴 시식",
+      "desc": "오늘의 시식 버거가 잘 팔리고 하나에 300원 더 받아요",
+      "weight": 1,
+      "rateMult": 1,
+      "delivMult": 1,
+      "dineMult": 1,
+      "costMult": 1,
+      "tipMult": 1,
+      "featuredWeight": 2,
+      "featuredBonus": 300
+    }
   ]
 }

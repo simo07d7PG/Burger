@@ -1,4 +1,4 @@
-import { BALANCE, INGREDIENTS, DAYS, EVENTS, dayDef, eventDef, type Balance } from '../data';
+import { BALANCE, INGREDIENTS, DAYS, EVENTS, MENU, dayDef, eventDef, type Balance } from '../data';
 import type { Customer, Order, SharedState, Role } from './types';
 import type { Op, Reply } from './ops';
 import { Rng } from './rng';
@@ -143,6 +143,15 @@ export class Host {
     s.players.forEach((p) => (p.ready = false));
     // 2일 차부터 날마다 이벤트 하나
     s.event = day >= 2 ? this.rng((r) => r.weighted(EVENTS.events.map((e) => [e.id, e.weight] as [string, number]))) : null;
+    // 신메뉴 시식: 오늘 파는 버거 중 하나를 '오늘의 버거'로
+    s.featured = eventDef(s.event)?.featuredWeight ? this.rng((r) => r.pick(MENU.burgers.filter((b) => sellingMenus(day, s.owned.menus).has(b.id)).map((b) => b.id))) : null;
+  }
+
+  /** 오늘의 버거(신메뉴 시식): 주문 생성 가중치와 추가 금액 */
+  private featured(): { id: string; mult: number; bonus: number } | undefined {
+    const s = this.state;
+    const ev = eventDef(s.event);
+    return s.featured && ev?.featuredWeight ? { id: s.featured, mult: ev.featuredWeight, bonus: ev.featuredBonus ?? 0 } : undefined;
   }
 
   /** 특별 손님 종류: 날짜별 비율(이벤트가 평론가 비율을 키우기도 함) */
@@ -253,7 +262,7 @@ export class Host {
       if (s.time - c.arrivedAt > patience * (c.kind === 'rush' ? EVENTS.customers.rush.patienceMult : c.kind === 'kid' ? EVENTS.customers.kid.patienceMult : c.kind === 'regular' ? EVENTS.customers.regular.patienceMult : 1)) {
         s.line = s.line.filter((x) => x !== c);
         s.dayStats.customersLeft++;
-        s.dayStats.lostLeft = (s.dayStats.lostLeft ?? 0) + expandEntries(c.request).price;
+        s.dayStats.lostLeft = (s.dayStats.lostLeft ?? 0) + expandEntries(c.request, this.featured()).price;
         s.rating = clampRating(s.rating + this.bal.rating.leave, this.bal);
         this.emit({ type: 'customer.left', customerId: c.id });
       }
@@ -289,7 +298,7 @@ export class Host {
     const selling = sellingMenus(s.day, s.owned.menus);
     if (channel === 'deliv') {
       if (s.deliveryPaused) return;
-      const entries = this.rng((r) => generateRequest('deliv', selling, r, this.bal, dayDef(s.day).modChance, this.solo));
+      const entries = this.rng((r) => generateRequest('deliv', selling, r, this.bal, dayDef(s.day).modChance, this.solo, this.featured()));
       const order = this.createOrder('deliv', entries);
       const d = this.bal.delivery;
       const wait = this.rng((r) => r.range(d.driverMin, d.driverMax));
@@ -297,7 +306,7 @@ export class Host {
       return;
     }
     const kind = forceKind ?? this.pickKind();
-    let request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo));
+    let request = this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo, this.featured()));
     // 어린이 손님: 작은 버거 하나 + 감자튀김 S + 소프트콘
     if (kind === 'kid') {
       const small = ['burger:cheese', 'burger:chicken', 'burger:classic'].filter((id) => selling.has(id));
@@ -316,7 +325,7 @@ export class Host {
       } else s.regular = structuredClone(request);
     }
     if (kind === 'group') {
-      for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo))];
+      for (let k = 0; k < EVENTS.customers.group.extraRequests; k++) request = [...request, ...this.rng((r) => generateRequest(channel, selling, r, this.bal, dayDef(s.day).modChance, this.solo, this.featured()))];
     }
     // 키오스크: 매장·포장 손님의 절반은 직접 주문해 줄을 서지 않습니다.
     if (s.owned.upgrades.kiosk && this.rng((r) => r.next()) < 0.5) {
@@ -329,7 +338,7 @@ export class Host {
 
   private createOrder(channel: Order['channel'], entries: Customer['request'], kind?: Customer['kind']): Order {
     const s = this.state;
-    const { lines, price } = expandEntries(entries);
+    const { lines, price } = expandEntries(entries, this.featured());
     const order: Order = { id: s.nextOrderId++, channel, lines, price, createdAt: s.time, state: 'open', ...(kind ? { kind } : {}) };
     s.orders[order.id] = order;
     this.emit({ type: 'order.created', orderId: order.id });

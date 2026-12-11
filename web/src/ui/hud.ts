@@ -1,4 +1,4 @@
-import { BALANCE, KEYMAP, eventDef } from '../data';
+import { BALANCE, KEYMAP, MENU, eventDef } from '../data';
 import type { Role, SharedState } from '../shared/types';
 import { esc, setHtml } from './dom';
 import { gameClock, ROLE_NAME } from './format';
@@ -17,7 +17,8 @@ export function renderChalk(root: HTMLElement, s: SharedState): void {
     `<div class="chalk-day">${s.day}일 차${eventDef(s.event) ? `<span class="chalk-ev">${esc(eventDef(s.event)!.name)}</span>` : ''}</div>
      <div class="chalk-row"><span>금고</span><b>${Math.round(s.money).toLocaleString('ko-KR')}원</b></div>
      <div class="chalk-row"><span>오늘</span><b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : ''}${Math.round(net).toLocaleString('ko-KR')}</b></div>
-     <div class="chalk-stars">${stars}<small>${s.rating.toFixed(2)}</small></div>`,
+     <div class="chalk-stars">${stars}<small>${s.rating.toFixed(2)}</small></div>
+     ${s.featured ? `<div class="chalk-feat">★ 오늘의 버거 ${esc(MENU.burgers.find((b) => b.id === s.featured)?.name ?? '')}</div>` : ''}`,
   );
 }
 

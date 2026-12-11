@@ -10,7 +10,7 @@ import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { shopItem, shopItems, type ShopItem } from '../shared/economy';
-import { BALANCE, DAYS, dayDef, eventDef } from '../data';
+import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
 import { boardHint, counterHint, deliveryHint, fryHint } from './coach';
@@ -1071,7 +1071,7 @@ export class App {
       // 준비 시간: 칠판 카드가 내려오고, 마지막 3초는 큰 숫자 + 띵
       html = `<div class="prep-card${performance.now() - this.prepAt < 600 ? ' enter' : ''}">
           <div class="pc-day"><b>${s.day}일 차</b>${dt ? `<span>${esc(dt)}</span>` : ''}</div>
-          ${ev ? `<div class="pc-ev"><span class="ev-tag">오늘: ${esc(ev.name)}</span>${esc(ev.desc)}</div>` : `<div class="pc-ev dim">${PREP_HINT[this.view]}</div>`}
+          ${ev ? `<div class="pc-ev"><span class="ev-tag">오늘: ${esc(ev.name)}</span>${esc(ev.desc)}${s.featured ? `<b class="pc-feat">★ 오늘의 버거: ${esc(MENU.burgers.find((b) => b.id === s.featured)?.name ?? '')}</b>` : ''}</div>` : `<div class="pc-ev dim">${PREP_HINT[this.view]}</div>`}
           ${(() => {
             const tip = this.coachOn ? this.skillTip(s.day) : null;
             return tip ? `<div class="pc-tip"><span class="tip-hand" aria-hidden="true">👆</span><b>손맛 팁</b> ${esc(tip.text)}</div>` : '';

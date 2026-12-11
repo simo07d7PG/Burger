@@ -1,5 +1,6 @@
 import { it } from 'vitest';
-import { BALANCE } from '../src/data';
+import { BALANCE, MENU, eventDef } from '../src/data';
+import { sellingMenus } from '../src/shared/orders';
 import { Host } from '../src/shared/host';
 import { AiTeam, type Skill } from '../src/bots/ai';
 import type { Role } from '../src/shared/types';
@@ -20,6 +21,8 @@ const MENUS = (env.MENUS ?? '').split(',').filter(Boolean);
 const HUMAN = env.HUMAN as Role | undefined;
 const HUMAN_SEC = Number(env.HUMAN_SEC ?? 2);
 const MODE = (env.PLAY ?? 'ai') as 'ai' | 'solo';
+/** 이벤트 고정: EVENT=tasting 등, EVENT=none이면 이벤트 없음 */
+const EVENT = env.EVENT;
 
 function runDay(seed: number) {
   const h = new Host({ seed, mode: MODE });
@@ -41,6 +44,11 @@ function runDay(seed: number) {
   h.state.owned.menus.push(...MENUS);
   for (const u of UP) h.state.owned.upgrades[u] = (h.state.owned.upgrades[u] ?? 0) + 1;
   h.startDay(DAY);
+  if (EVENT) {
+    h.state.event = EVENT === 'none' ? null : EVENT;
+    const sell = MENU.burgers.filter((b) => sellingMenus(DAY, h.state.owned.menus).has(b.id));
+    h.state.featured = eventDef(h.state.event)?.featuredWeight ? sell[seed % sell.length].id : null;
+  }
   const exp: Record<string, number> = {};
   h.on((e) => {
     if (e.type === 'phu.expired') exp[e.pattyType] = (exp[e.pattyType] ?? 0) + e.n;

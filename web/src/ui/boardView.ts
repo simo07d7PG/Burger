@@ -793,7 +793,7 @@ export class BoardView {
     setHtml(
       this.els.recipe,
       `<div class="card-paper"><div class="tape"></div><div class="rc-title">레시피</div>${this.ctx()
-        .selling.map((b) => `<div class="recipe"><span class="rn">${esc(b.name)}</span><span class="rc">${b.recipe.slice(1, -1).map((r) => chip(r, 's')).join('')}</span></div>`)
+        .selling.map((b) => `<div class="recipe${shared.featured === b.id ? ' featured' : ''}"><span class="rn">${shared.featured === b.id ? '★ ' : ''}${esc(b.name)}</span><span class="rc">${b.recipe.slice(1, -1).map((r) => chip(r, 's')).join('')}</span></div>`)
         .join('')}<div class="rc-foot">재료 순서는 상관없어요</div></div>`,
     );
 

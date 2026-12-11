@@ -101,6 +101,8 @@ export interface SharedState {
   endless?: boolean;
   /** 단골 손님의 '늘 먹던 것'(첫 방문 때 정해지고 캠페인 내내 유지) */
   regular?: RequestEntry[];
+  /** 신메뉴 시식 날의 오늘의 버거(menu id) */
+  featured?: string | null;
   line: Customer[];
   nextCustomerId: number;
   nextCustomerAt: number;

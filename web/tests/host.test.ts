@@ -274,3 +274,38 @@ describe('무한 영업 주말 특수', () => {
     expect(dayDef(11).groupMult).toBe(1.25);
   });
 });
+
+describe('신메뉴 시식 이벤트', () => {
+  it('오늘의 버거가 정해지고, 더 자주 주문되며 하나당 추가 금액을 받는다', async () => {
+    const { expandEntries } = await import('../src/shared/orders');
+    const { eventDef } = await import('../src/data');
+    let h: Host | null = null;
+    for (let seed = 1; seed < 400 && !h; seed++) {
+      const x = new Host({ seed, mode: 'ai' });
+      x.addPlayer('p', 'P', 'board');
+      x.startDay(3);
+      if (x.state.event === 'tasting') h = x;
+    }
+    expect(h).not.toBeNull();
+    const s = h!.state;
+    expect(s.featured).toBeTruthy();
+    const ev = eventDef('tasting')!;
+    const f = { id: s.featured!, bonus: ev.featuredBonus! };
+    const base = expandEntries([{ menuId: s.featured!, set: 'none', qty: 2 }]);
+    const withBonus = expandEntries([{ menuId: s.featured!, set: 'none', qty: 2 }], f);
+    expect(withBonus.price - base.price).toBe(ev.featuredBonus! * 2);
+    const { generateRequest, sellingMenus } = await import('../src/shared/orders');
+    const { Rng } = await import('../src/shared/rng');
+    const sell = sellingMenus(3, []);
+    const count = (feat?: { id: string; mult: number }) => {
+      const r = new Rng(7);
+      let n = 0;
+      for (let i = 0; i < 400; i++) n += generateRequest('dine', sell, r, BALANCE, 0, false, feat).filter((e) => e.menuId === s.featured).length;
+      return n;
+    };
+    expect(count({ id: s.featured!, mult: ev.featuredWeight! })).toBeGreaterThan(count() * 1.3);
+    // 다른 날(이벤트 없음)에는 오늘의 버거가 없음
+    h!.startDay(1);
+    expect(h!.state.featured).toBeNull();
+  });
+});

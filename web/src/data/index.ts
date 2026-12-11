@@ -69,7 +69,7 @@ export const DAYS = daysRaw as DayDef[];
 export const SHOP = shopRaw;
 
 /** 특별 손님과 하루 이벤트(2회차 추가) */
-export interface DayEvent { id: string; name: string; desc: string; weight: number; rateMult: number; delivMult: number; dineMult: number; costMult: number; tipMult: number; criticMult?: number }
+export interface DayEvent { id: string; name: string; desc: string; weight: number; rateMult: number; delivMult: number; dineMult: number; costMult: number; tipMult: number; criticMult?: number; /** 신메뉴 시식: 오늘의 버거가 뽑힐 가중치 배수와 하나당 추가 금액 */ featuredWeight?: number; featuredBonus?: number }
 export const EVENTS = eventsRaw as {
   customers: { rush: { name: string; patienceMult: number; tipMult: number }; critic: { name: string; ratingGood: number; ratingBad: number }; group: { name: string; extraRequests: number; tipMult: number }; kid: { name: string; patienceMult: number; tipMult: number }; regular: { name: string; patienceMult: number; tipMult: number } };
   mixByDay: { rush: number; critic: number; group: number; kid?: number; regular?: number }[];
