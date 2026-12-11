@@ -38,6 +38,22 @@ describe('보드', () => {
     expect(s.toaster.filter((t) => t !== null).length).toBe(1);
   });
 
+  it('토스터 레버를 당기면 빈 칸을 번이 있는 만큼 한 번에 채운다', () => {
+    let s = createBoard(BALANCE, 4);
+    s = boardCommand(s, { type: 'toaster.load' }, { now: 0, selling }).state;
+    const r = boardCommand(s, { type: 'toaster.fill' }, { now: 1, selling });
+    expect(r.ok).toBe(true);
+    expect(r.state.toaster.every((t) => t !== null)).toBe(true);
+    expect(r.ops).toEqual([{ type: 'stock.use', ingredientId: 'bun', qty: 3 }]);
+    expect(boardCommand(r.state, { type: 'toaster.fill' }, { now: 2, selling }).ok).toBe(false);
+    // 번이 모자라면 있는 만큼만
+    let t = createBoard(BALANCE, 4);
+    t = { ...t, bins: { ...t.bins, bun: 2 } };
+    const r2 = boardCommand(t, { type: 'toaster.fill' }, { now: 0, selling });
+    expect(r2.state.toaster.filter((x) => x !== null).length).toBe(2);
+    expect(r2.state.bins.bun).toBe(0);
+  });
+
   it('치즈버거를 만들어 포장하면 전달대로', () => {
     const { s, ops } = apply(withBun(), [
       { type: 'patty.add', pattyType: 'patty_beef', enteredAt: 0 },

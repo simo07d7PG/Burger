@@ -190,6 +190,7 @@ export class BoardView {
     const [name, arg] = action.split(':');
     switch (name) {
       case 'toaster':
+        if (performance.now() - this.leverAt < 400) break; // 레버를 당긴 직후의 클릭은 무시
         this.dispatch({ type: 'toaster.load' });
         break;
       case 'crown': {
@@ -225,8 +226,18 @@ export class BoardView {
     return { x: (x - r.left) / scale, y: (y - r.top) / scale, scale };
   }
 
+  /** 토스터 레버: 누른 채 아래로 당기면 빈 칸을 한 번에 채움(그냥 누르면 한 개) */
+  private lever: { y: number } | null = null;
+  private leverAt = -1e9;
+  private pulledAt = -1e9;
   private onDown(ev: PointerEvent): void {
     if (ev.button !== 0) return;
+    if (!this.carry && (ev.target as HTMLElement).closest('.lever') && this.canWork()) {
+      ev.stopPropagation();
+      ev.preventDefault();
+      this.lever = { y: ev.clientY };
+      return;
+    }
     if (this.carry) {
       // 손에 든 상태에서 누르면: 소스는 누른 채 짜기 시작, 나머지는 그 자리에 내려놓기
       ev.stopPropagation();
@@ -318,6 +329,17 @@ export class BoardView {
   }
 
   private onMove(ev: PointerEvent): void {
+    if (this.lever && ev.clientY - this.lever.y > 26 * this.toStage(0, 0).scale) {
+      this.lever = null;
+      this.leverAt = performance.now();
+      const before = this.state.toaster.filter((t) => t !== null).length;
+      if (this.dispatch({ type: 'toaster.fill' })) {
+        this.pulledAt = performance.now();
+        const n = this.state.toaster.filter((t) => t !== null).length - before;
+        if (n >= 2) this.pop(`철컥! 번 ×${n}`, ev.clientX, ev.clientY - 30, 'gold');
+      }
+      return;
+    }
     const c = this.carry;
     if (!c) return;
     if (Math.hypot(ev.clientX - c.startX, ev.clientY - c.startY) > 8) c.moved = true;
@@ -396,6 +418,13 @@ export class BoardView {
   }
 
   private onUp(ev: PointerEvent): void {
+    if (this.lever) {
+      // 당기지 않고 놓으면 그냥 한 개
+      this.lever = null;
+      this.leverAt = performance.now();
+      this.dispatch({ type: 'toaster.load' });
+      return;
+    }
     const c = this.carry;
     if (!c || !c.held) return;
     c.held = false;
@@ -684,7 +713,7 @@ export class BoardView {
     const rack = Array.from({ length: bal.board.rackMax }, (_, i) => (i < s.rack ? `<div class="rbun">${layer('bun_bottom')}</div>` : '')).join('');
     setHtml(
       this.els.toaster,
-      `<div class="toaster-body" data-act="toaster"><div class="tslots">${slots}</div><div class="lever"></div><div class="tag">TOAST</div></div>
+      `<div class="toaster-body" data-act="toaster"><div class="tslots">${slots}</div><div class="lever-groove"></div><div class="lever ${performance.now() - this.pulledAt < 350 ? 'pulled' : ''}" title="아래로 당기면 한 번에"></div><div class="tag">TOAST</div></div>
        <div class="tray-rack ${crisp ? 'crisp' : ''}" ${s.rack > 0 ? 'data-src="bun"' : ''}>${rack || '<span class="hint">구운 번</span>'}</div>
        <div class="bun-cart"><b>${s.bins.bun}</b> 번 ${s.bins.bun <= 3 ? `<button class="tab ${s.lockBin === 'bun' ? 'on' : 'warn'}" data-act="restock:bun">${s.lockBin === 'bun' ? '채우는 중' : '채우기'}</button>` : ''}</div>`,
     );

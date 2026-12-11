@@ -26,6 +26,8 @@ export interface BoardState {
 
 export type BoardCommand =
   | { type: 'toaster.load' }
+  /** 레버를 끝까지 내리면 빈 칸을 한 번에 채웁니다(번이 있는 만큼) */
+  | { type: 'toaster.fill' }
   | { type: 'spot.select'; spot: number }
   | { type: 'bun.place' }
   | { type: 'add'; ingredient: string; dx?: number }
@@ -141,6 +143,16 @@ export function boardCommand(s0: BoardState, cmd: BoardCommand, ctx: BoardCtx): 
       s.bins.bun--;
       s.toaster[free] = now + bal.board.toastSeconds;
       ops.push({ type: 'stock.use', ingredientId: 'bun', qty: 1 });
+      return { state: s, ok: true, ops, sfx: 'place' };
+    }
+    case 'toaster.fill': {
+      const free = s.toaster.filter((t) => t === null).length;
+      if (free === 0) return fail('토스터가 가득 참');
+      const n = Math.min(free, s.bins.bun);
+      if (n <= 0) return fail('번이 없음');
+      for (let k = 0; k < n; k++) s.toaster[s.toaster.findIndex((t) => t === null)] = now + bal.board.toastSeconds;
+      s.bins.bun -= n;
+      ops.push({ type: 'stock.use', ingredientId: 'bun', qty: n });
       return { state: s, ok: true, ops, sfx: 'place' };
     }
     case 'spot.select': {
