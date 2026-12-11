@@ -63,10 +63,10 @@ export const SHOP_GAIN: Record<string, number | number[]> = {
   phuSlot: [72000, 3500],
   'burger:bulgogi': 41000,
   'burger:bacondeluxe': 32000,
-  fryerBasket: 25000,
+  fryerBasket: 19000, // 117라운드 600회: AI 2·3일 차 +1.6만·+2.2만, 사람 프라이(2초) +1.2만·+1.7만
   'burger:ice': 22000,
   'burger:haejang': 22000,
-  packStation: 16000,
+  packStation: 13000, // 117라운드: AI +1.3만, 사람 카운터 +1.2만·+1.5만
   dispenser: 11000,
   toaster4: 9000,
   'side:onionring': 9000,

@@ -10,7 +10,7 @@ import { CounterView } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
-import { recommendShop, shopItem, shopItems, type ShopItem } from '../shared/economy';
+import { SHOP_GAIN, recommendShop, shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
@@ -954,7 +954,10 @@ export class App {
     const it = shopItem(best[0]);
     if (!it) return null;
     const what = best[0] === 'fryerBasket' ? '바스켓이 모두 차서 감자·사이드를 못 넣은' : '포장 자리가 모두 차서 새 주문표를 못 놓은';
-    return [failed * 3 + 1, `${what} 때가 영업의 ${Math.round(share * 100)}%였어요. 상점의 "${it.name}"(${won(it.price)})가 바로 도와요`];
+    const g = SHOP_GAIN[best[0]];
+    const gain = Array.isArray(g) ? g[0] : g;
+    const pay = gain ? ` · 하루 +${(gain / 10000).toFixed(1).replace(/\.0$/, '')}만 원쯤, ${Math.ceil(it.price / gain)}일이면 본전` : '';
+    return [failed * 3 + 1, `${what} 때가 영업의 ${Math.round(share * 100)}%였어요. 상점의 "${it.name}"(${won(it.price)})가 도와요${pay}`];
   }
 
   /** 영수증 하단: 오늘 돈이 샌 곳 한 줄 + 내일 팁 한 줄 */
