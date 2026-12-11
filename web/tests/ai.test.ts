@@ -1,7 +1,7 @@
 import { dayDef } from '../src/data';
 import { describe, expect, it } from 'vitest';
 import { Host } from '../src/shared/host';
-import { AiTeam, FryAI } from '../src/bots/ai';
+import { AiTeam, BoardAI, FryAI } from '../src/bots/ai';
 import type { Role } from '../src/shared/types';
 
 function runDay(day: number, seed: number, menus: string[] = []) {
@@ -127,8 +127,8 @@ describe('상점 사이드', () => {
   });
 });
 
-describe('패티 알리기', () => {
-  function setup(ping: boolean) {
+describe('무전기 알리기', () => {
+  function setup(ping: boolean | string, prep?: (ai: FryAI, h: Host) => void) {
     const h = new Host({ seed: 1, mode: 'ai' });
     h.addPlayer('p1', '나', 'board');
     h.startDay(1);
@@ -138,14 +138,50 @@ describe('패티 알리기', () => {
     c.request = [{ menuId: 'burger:classic', set: 'set', flavor: c.request.find((e) => e.flavor)?.flavor ?? 'cola', qty: 1 }];
     expect(h.apply('p1', { type: 'order.submit', customerId: c.id, entries: c.request, channel: 'take' }).ok).toBe(true);
     for (const p of h.state.phu) p.patties = [];
-    if (ping) h.apply('p1', { type: 'ping', kind: 'patty' });
+    if (ping) h.apply('p1', { type: 'ping', kind: typeof ping === 'string' ? ping : 'patty' });
     const ai = new FryAI(h, 'fry', 'pro');
     ai.reset();
+    prep?.(ai, h);
     (ai as unknown as { act(): boolean }).act();
     return ai.handCounts;
   }
   it('보드가 알리면 AI 프라이가 감자보다 모자란 패티를 먼저 굽는다', () => {
     expect(setup(false)['broiler.load']).toBeUndefined();
     expect(setup(true)['broiler.load']).toBe(1);
+  });
+  it('사이드 급해요: 출구 팬 패티 옮기기보다 감자 소금·담기를 먼저', () => {
+    const prep = (ai: FryAI) => {
+      const st = (ai as unknown as { state: { pan: { type: string; at: number }[]; bin: { amount: number; at: number }[] } }).state;
+      st.pan.push({ type: 'patty_beef', at: 0 });
+      st.bin.push({ amount: 4, at: 0 });
+    };
+    expect(setup(false, prep)['pan.move']).toBe(1);
+    const c = setup('side', prep);
+    expect(c['pan.move']).toBeUndefined();
+    expect((c['salt'] ?? 0) + (c['scoop'] ?? 0)).toBe(1);
+  });
+});
+
+describe('버거 급해요', () => {
+  const pick = (ping: boolean) => {
+    const h = new Host({ seed: 1, mode: 'ai' });
+    h.addPlayer('p1', '나', 'board');
+    h.startDay(1);
+    h.apply('p1', { type: 'ready', on: true });
+    if (ping) h.apply('p1', { type: 'ping', kind: 'burger' });
+    const ai = new BoardAI(h, 'board', 'pro');
+    ai.reset();
+    const w = ai as unknown as { state: { spots: { ing: string }[][]; selected: number; rack: number }; targets: (string | null)[]; act(): boolean };
+    w.state.spots[0] = [{ ing: 'bun_bottom' }, { ing: 'patty_beef' }] as never;
+    w.state.spots[1] = [{ ing: 'bun_bottom' }, { ing: 'patty_beef' }, { ing: 'cheese' }] as never;
+    w.state.rack = 4;
+    w.targets[0] = 'burger:cheese';
+    w.targets[1] = 'burger:cheese';
+    w.act();
+    return w.state.selected;
+  };
+  it('AI 보드가 거의 다 된 버거부터 재료를 올린다', () => {
+    expect(pick(false)).toBe(0);
+    expect(pick(true)).toBe(1);
   });
 });

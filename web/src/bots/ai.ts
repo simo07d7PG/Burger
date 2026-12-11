@@ -75,6 +75,14 @@ abstract class Worker<S> {
     if (this.act()) this.actions++;
   }
 
+  private pingSeen: Record<string, number> = {};
+  /** 다른 사람이 무전기로 이 종류를 알린 지 `ping.urgentSeconds` 안인가 */
+  protected urgent(kind: string): boolean {
+    const st = this.host.state;
+    for (const p of st.pings) if (p.kind === kind && p.from !== `ai:${this.role}` && p.at > (this.pingSeen[kind] ?? -1e9)) this.pingSeen[kind] = p.at;
+    return st.time < (this.pingSeen[kind] ?? -1e9) + BALANCE.ping.urgentSeconds;
+  }
+
   protected openOrders(): Order[] {
     return Object.values(this.host.state.orders)
       .filter((o) => o.state === 'open')
@@ -159,8 +167,10 @@ export class BoardAI extends Worker<BoardState> {
     if (s.rack + toasting < 2 && s.toaster.some((t) => t === null) && s.bins.bun > 0 && this.host.state.phase !== 'closing') {
       return this.run({ type: this.intervalOverride && s.toaster.filter((t) => t === null).length > 1 ? 'toaster.fill' : 'toaster.load' });
     }
-    // ② 진행 중인 버거의 다음 재료
-    for (let i = 0; i < s.spots.length; i++) {
+    // ② 진행 중인 버거의 다음 재료('버거 급해요'를 들으면 거의 다 된 버거부터 마무리)
+    const order = s.spots.map((_, i) => i);
+    if (this.urgent('burger')) order.sort((a, b) => s.spots[b].length - s.spots[a].length);
+    for (const i of order) {
       const kind = this.targets[i];
       if (!kind || s.spots[i].length === 0) continue;
       const def = burgerDef(kind);
@@ -323,30 +333,18 @@ export class FryAI extends Worker<FryState> {
     }
     // ② 흔들기
     for (let i = 0; i < s.baskets.length; i++) if (shakeDue(s.baskets[i], now)) return this.run({ type: 'basket.shake', basket: i });
+    // '사이드 급해요': 소금 치고 모자란 감자·사이드부터 보냅니다.
+    const sideRush = this.urgent('side');
+    if (sideRush && this.sendShort()) return true;
     // ③ 출구 팬 → 보관함
     for (const t of BROIL_TYPES) if (s.pan.some((p) => p.type === t) && this.room(t) > 0) return this.run({ type: 'pan.move', patty: t, room: this.room(t) });
     // 보드가 '패티 알리기'를 누르면 잠시 동안 모자란 패티부터 굽습니다.
-    for (const p of st.pings) if (p.kind === 'patty' && p.from !== `ai:${this.role}` && p.at > this.pingSeen) {
-      this.pingSeen = p.at;
-      this.urgentUntil = p.at + BALANCE.ping.urgentSeconds;
-    }
-    if (now < this.urgentUntil && this.urgentPatty()) return true;
+    if (this.urgent('patty') && this.urgentPatty()) return true;
     // ④ 소금
     if (!s.salted && s.bin.length) return this.run({ type: 'salt' });
     // ⑤ 부족한 감자튀김·사이드 담기
+    if (this.sendShort()) return true;
     const short = computeShortage(this.openOrders(), st.pass, sharedBags(this.host.state), 'fry');
-    for (const o of this.openOrders()) {
-      for (const l of o.lines) {
-        if (!(short[l.kind] > 0)) continue;
-        if (l.kind.startsWith('fries:')) {
-          const size = l.kind.slice(6) as Size;
-          if (s.salted && binAmount(s) >= BALANCE.fryer.scoop[size].portion - 1e-9) return this.run({ type: 'scoop', size, fill: 1.1 });
-        } else if (l.kind.startsWith('side:')) {
-          const side = l.kind.slice(5);
-          if (s.tray[side]?.length) return this.run({ type: 'side.send', side });
-        }
-      }
-    }
     // ⑥ 바스켓 채우기·담그기
     for (let i = 0; i < s.baskets.length; i++) {
       const b = s.baskets[i];
@@ -356,7 +354,7 @@ export class FryAI extends Worker<FryState> {
     }
     const free = s.baskets.findIndex((b) => b.state === 'empty');
     if (free >= 0) {
-      const pick = this.pickFry(short);
+      const pick = this.pickFry(short, sideRush);
       if (pick && (s.freezer[pick.item] ?? 0) > 0) {
         this.want[free] = pick.qty;
         // 사람 흉내(밸런스 HUMAN/솔로)는 봉지를 대고 있는 한 동작에 원하는 만큼 부어요.
@@ -388,8 +386,25 @@ export class FryAI extends Worker<FryState> {
     return false;
   }
 
-  private pingSeen = -1e9;
-  private urgentUntil = -1e9;
+  /** 주문에 모자란 감자튀김·사이드를 하나 담아 보냄 */
+  private sendShort(): boolean {
+    const s = this.state;
+    const short = computeShortage(this.openOrders(), this.host.state.pass, sharedBags(this.host.state), 'fry');
+    for (const o of this.openOrders()) {
+      for (const l of o.lines) {
+        if (!(short[l.kind] > 0)) continue;
+        if (l.kind.startsWith('fries:')) {
+          const size = l.kind.slice(6) as Size;
+          if (!s.salted && s.bin.length) return this.run({ type: 'salt' });
+          if (s.salted && binAmount(s) >= BALANCE.fryer.scoop[size].portion - 1e-9) return this.run({ type: 'scoop', size, fill: 1.1 });
+        } else if (l.kind.startsWith('side:')) {
+          const side = l.kind.slice(5);
+          if (s.tray[side]?.length) return this.run({ type: 'side.send', side });
+        }
+      }
+    }
+    return false;
+  }
 
   /** 주문에 모자란 패티 하나를 바로 굽기 시작(브로일러 레인 또는 빈 바스켓) */
   private urgentPatty(): boolean {
@@ -410,11 +425,14 @@ export class FryAI extends Worker<FryState> {
     return false;
   }
 
-  private pickFry(short: Record<string, number>): { item: FryItem; qty: number } | null {
+  private pickFry(short: Record<string, number>, sideFirst = false): { item: FryItem; qty: number } | null {
     const st = this.host.state;
-    const s = this.state;
     const need = this.pattyNeed();
     const selling = sellingMenus(st.day, st.owned.menus);
+    if (sideFirst) {
+      const sf = this.pickSideFries(short);
+      if (sf) return sf;
+    }
     for (const t of ['patty_chicken', 'patty_shrimp'] as FryItem[]) {
       if (![...selling].some((id) => burgerDef(id)?.recipe.includes(t))) continue;
       const hasSlot = st.phu.some((p) => p.type === t);
@@ -424,6 +442,11 @@ export class FryAI extends Worker<FryState> {
       const qty = Math.min(2, target - have);
       if (qty > 0 && this.room(t) >= qty) return { item: t, qty };
     }
+    return this.pickSideFries(short);
+  }
+
+  private pickSideFries(short: Record<string, number>): { item: FryItem; qty: number } | null {
+    const s = this.state;
     for (const [k, n] of Object.entries(short)) {
       if (!k.startsWith('side:')) continue;
       const side = k.slice(5) as FryItem;

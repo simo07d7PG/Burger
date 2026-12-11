@@ -21,6 +21,9 @@ import { burger } from './art';
 import { CHATTER, FIRST_DAY, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, pickArt } from './copy';
 import { isMuted, play, setMuted } from './sfx';
 
+/** 무전기 알리기 → 대답하는 AI 자리와 말 */
+const PING_REPLY: Record<string, [Role, keyof typeof CHATTER]> = { patty: ['fry', 'pingPatty'], side: ['fry', 'pingSide'], burger: ['board', 'pingBurger'] };
+
 /** 영수증 연출 길이와 도장 찍히는 시점(ms) */
 const RC_ANIM_MS = 2500;
 const RC_STAMP_MS = 1000;
@@ -220,9 +223,10 @@ export class App {
       this.log.push(`<i class="dot z-over"></i><span class="bad">손님이 기다리다 떠났어요</span>`);
     } else if (e.type === 'ping' && e.from !== this.t.playerId) {
       play('ding');
-    } else if (e.type === 'ping' && e.kind === 'patty') {
-      // AI 프라이가 알리기를 받았다고 대답(실제로 패티를 먼저 굽습니다)
-      this.chat('fry', 'pingPatty', true);
+    } else if (e.type === 'ping') {
+      // AI 동료가 알리기를 받았다고 대답(실제로 그 일을 먼저 합니다)
+      const reply = PING_REPLY[e.kind];
+      if (reply) this.chat(reply[0], reply[1], true);
     }
     if (this.log.length > 20) this.log.splice(0, this.log.length - 20);
   }
