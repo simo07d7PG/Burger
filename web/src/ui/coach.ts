@@ -9,6 +9,14 @@ import { cupKind, dessertKind, dessertReady, GOOD_FILL, SPLASH_FILL, type Counte
 /** 첫 플레이 안내: 지금 손댈 물건(선택자)과 한 줄 설명 */
 export interface Hint { sel: string; text: string; /** 끌어다 놓을 곳(있을 때) */ to?: string }
 
+/** 2일 차부터 손을 이만큼(게임 초) 놓고 있으면 안내를 살짝 띄웁니다 */
+export const COACH_IDLE_SEC = 10;
+
+/** 2일 차 이후 영업 중, 마지막 손짓(게임 시각 idleLast)에서 COACH_IDLE_SEC가 지났는지 */
+export function nudgeDue(s: Pick<SharedState, 'day' | 'phase' | 'time'>, idleLast: number): boolean {
+  return s.day > 1 && (s.phase === 'open' || s.phase === 'closing') && idleLast >= 0 && s.time - idleLast >= COACH_IDLE_SEC;
+}
+
 const SAUCES = new Set(['ketchup', 'mayo', 'bbq', 'bulgogi']);
 
 function openOrders(s: SharedState) {
@@ -43,7 +51,11 @@ export function boardTarget(stack: string[], s: SharedState): { kind: string; le
 
 /** 보드: 부족한 버거 하나를 골라 다음 재료를 가리킵니다. */
 export function boardHint(b: BoardState, s: SharedState, now: number): Hint | null {
-  if (b.defect) return null;
+  if (b.defect) {
+    return b.defect.unordered
+      ? { sel: '[data-act="defect.trash"]', text: '지금 주문에 없는 버거예요. 버리고 주문표의 버거를 만들어요' }
+      : { sel: '[data-act="defect.trash"]', text: '레시피와 달라요. 버리고 다시 만들어요 (그냥 보내면 손님이 불만)' };
+  }
   const short = computeShortage(openOrders(s), s.pass, sharedBags(s), 'board');
   const kinds = Object.keys(short);
   const spot = b.spots[b.selected].length ? b.selected : b.spots.findIndex((x) => x.length > 0);
@@ -59,21 +71,54 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
   }
   if (stack.length === 0) {
     if (b.rack > 0) return { sel: '.tray-rack', text: '구운 번을 포장지로 끌어와요', to: `[data-drop="spot:${b.selected}"]` };
-    if (b.toaster.some((t) => t !== null)) return { sel: '.toaster-body', text: '번이 구워지는 중… 잠깐만요' };
+    // 기다리는 동안 빈 토스터 칸이 있고 버거가 더 필요하면 한 번 더 굽기
+    const toasting = b.toaster.filter((t) => t !== null).length;
+    const want = Object.values(short).reduce((a, n) => a + n, 0);
+    if (toasting > 0 && toasting < b.toaster.length && toasting < want && (b.bins.bun ?? 0) > 0) return { sel: '.toaster-body', text: '빈 토스터 칸에 번을 하나 더 넣어요 (주문이 밀려 있어요)' };
+    if (toasting > 0) return { sel: '.toaster-body', text: '번이 구워지는 중… 잠깐만요' };
     if ((b.bins.bun ?? 0) <= 0) return b.lockBin === 'bun' ? { sel: '.bun-cart', text: '번을 채우는 중… 잠깐만요' } : { sel: '[data-act="restock:bun"]', text: '번이 떨어졌어요! 채우기를 눌러요' };
     return { sel: '.toaster-body', text: '토스터를 눌러 번을 구워요' };
   }
-  // 쌓인 재료를 모두 담고 있는 주문 버거 하나를 목표로
-  for (const k of kinds) {
-    const rest = restAfter(stack, k);
-    if (!rest) continue;
-    const next = rest.find((r) => PATTY_TYPES.includes(r)) ?? rest.find((r) => r !== 'bun_top' && !SAUCES.has(r)) ?? rest.find((r) => SAUCES.has(r)) ?? 'bun_top';
-    if (next === 'bun_top') return { sel: '.crown-side', text: '뚜껑을 눌러 덮어요' };
-    if (PATTY_TYPES.includes(next)) return { sel: `[data-src="patty:${next}"]`, text: '보관함의 패티를 버거로 끌어와요', to: `[data-drop="spot:${i}"]` };
-    if (SAUCES.has(next)) return { sel: `[data-src="sauce:${next}"]`, text: '소스 병을 잡고 버거 위를 쓱 그어요', to: `[data-drop="spot:${i}"]` };
-    if ((b.bins[next] ?? 0) <= 0) return { sel: `[data-act="restock:${next}"]`, text: '재료통을 채워요' };
-    return { sel: `[data-src="ing:${next}"]`, text: '재료를 버거 위로 끌어다 놓아요', to: `[data-drop="spot:${i}"]` };
+  // 쌓인 재료를 모두 담고 있는 주문 버거 하나를 목표로(패티가 보관함에 있는 버거 우선)
+  const inPhu = (t: string) => s.phu.some((x) => x.type === t && x.patties.length > 0);
+  const ready = (k: string) => (burgerDef(k) ? recipeWithMod(burgerDef(k)!.recipe, kindMod(k)).every((r) => !PATTY_TYPES.includes(r) || inPhu(r)) : false);
+  const ordered = [...kinds].sort((a, c) => Number(ready(c)) - Number(ready(a)));
+  const stackHint = (j: number): Hint | 'blocked' | null => {
+    const st = b.spots[j].map((l) => l.ing);
+    if (st.at(-1) === 'bun_top') return { sel: `[data-src="burger:${j}"]`, text: '다 만든 버거를 슈트로 끌어 보내요', to: '[data-drop="chute"]' };
+    for (const k of ordered) {
+      const rest = restAfter(st, k);
+      if (!rest) continue;
+      // 보관함에 없는 패티는 건너뛰고 다른 재료부터(레시피 순서는 상관없어요)
+      const patty = rest.find((r) => PATTY_TYPES.includes(r) && inPhu(r));
+      const other = rest.find((r) => r !== 'bun_top' && !SAUCES.has(r) && !PATTY_TYPES.includes(r)) ?? rest.find((r) => SAUCES.has(r));
+      const waiting = rest.some((r) => PATTY_TYPES.includes(r) && !inPhu(r));
+      if (!patty && !other && waiting) return 'blocked';
+      const next = patty ?? other ?? 'bun_top';
+      if (next === 'bun_top') return { sel: `[data-act="crown:${j}"]`, text: '뚜껑을 눌러 덮어요' };
+      if (PATTY_TYPES.includes(next)) return { sel: `[data-src="patty:${next}"]`, text: '보관함의 패티를 버거로 끌어와요', to: `[data-drop="spot:${j}"]` };
+      if (SAUCES.has(next)) return { sel: `[data-src="sauce:${next}"]`, text: '소스 병을 잡고 버거 위를 쓱 그어요', to: `[data-drop="spot:${j}"]` };
+      if ((b.bins[next] ?? 0) <= 0) return { sel: `[data-act="restock:${next}"]`, text: '재료통을 채워요' };
+      return { sel: `[data-src="ing:${next}"]`, text: '재료를 버거 위로 끌어다 놓아요', to: `[data-drop="spot:${j}"]` };
+    }
+    return null;
+  };
+  const first = stackHint(i);
+  if (first !== 'blocked') return first;
+  // 이 버거가 패티를 기다리면: 다른 쌓던 버거, 아니면 빈 포장지에서 패티가 있는 버거부터
+  for (let j = 0; j < b.spots.length; j++) {
+    if (j === i || !b.spots[j].length) continue;
+    const h = stackHint(j);
+    if (h && h !== 'blocked') return h;
   }
+  const empty = b.spots.findIndex((x) => x.length === 0);
+  // 다른 포장지에서 만들 수 있는 버거가 남았는지(지금 쌓는 버거 몫은 빼고)
+  const otherReady = kinds.some((k) => ready(k) && (short[k] ?? 0) > (restAfter(stack, k) ? 1 : 0));
+  if (empty >= 0 && otherReady) {
+    if (b.rack > 0) return { sel: '.tray-rack', text: '패티를 기다리는 동안 옆 포장지에서 다른 버거부터 만들어요', to: `[data-drop="spot:${empty}"]` };
+    if ((b.bins.bun ?? 0) > 0 && b.toaster.some((t) => t === null)) return { sel: '.toaster-body', text: '패티를 기다리는 동안 번을 구워 다른 버거부터 만들어요' };
+  }
+  return { sel: '[data-act^="ping:patty"], [data-act="go:fry"]', text: '패티가 아직 없어요. 눌러서 프라이에 알려요' };
   void now;
   return null;
 }
@@ -178,7 +223,27 @@ export function deliveryHint(c: CounterState, s: SharedState): Hint | null {
   return null;
 }
 
+/** 줄 맨 앞 손님 주문 받기 → 결제 */
+function lineHint(c: CounterState, s: SharedState): Hint | null {
+  const cust = s.line[0];
+  if (!cust) return null;
+  const allIn = cust.request.every((e) => c.pos.some((x) => x.menuId === e.menuId && x.set === e.set && x.flavor === e.flavor && x.mod === e.mod && x.qty >= e.qty));
+  if (!allIn) return { sel: '.bubble .req:not(.in)', text: '말풍선을 누른 채 주문 줄들을 훑어 POS로 가져가요', to: '[data-drop="pos"]' };
+  if (c.posChannel !== cust.channel) return { sel: '[data-src="req:ch"]', text: '"여기서 먹을게요/포장"도 POS로 끌어요', to: '[data-drop="pos"]' };
+  return { sel: '[data-act="pay"]', text: '결제를 눌러요' };
+}
+
+/** 줄이 길거나 맨 앞 손님이 오래 기다렸으면 담기보다 주문 받기가 먼저(떠나면 매출이 통째로 사라져요) */
+export function lineUrgent(s: SharedState): boolean {
+  const cust = s.line[0];
+  return !!cust && (s.line.length >= 3 || s.time - cust.arrivedAt > BALANCE.line.patience * 0.4);
+}
+
 export function counterHint(c: CounterState, s: SharedState): Hint | null {
+  if (lineUrgent(s)) {
+    const h = lineHint(c, s);
+    if (h) return { ...h, text: `손님이 기다려요! ${h.text}` };
+  }
   // 완성된 용기부터 건네기
   for (let i = 0; i < c.packs.length; i++) {
     const p = c.packs[i];
@@ -216,13 +281,8 @@ export function counterHint(c: CounterState, s: SharedState): Hint | null {
       if (!cone) return { sel: `[data-src="conestack:${kind}"]`, text: kind === 'cone' ? '콘을 집어 아이스크림 기계 아래 대고 채워요' : '선데 컵을 집어 아이스크림 기계 아래 대고 채워요', to: '[data-drop="softserve"]' };
     }
   }
-  const cust = s.line[0];
-  if (cust) {
-    const allIn = cust.request.every((e) => c.pos.some((x) => x.menuId === e.menuId && x.set === e.set && x.flavor === e.flavor && x.mod === e.mod && x.qty >= e.qty));
-    if (!allIn) return { sel: '.bubble .req:not(.in)', text: '말풍선을 누른 채 주문 줄들을 훑어 POS로 가져가요', to: '[data-drop="pos"]' };
-    if (c.posChannel !== cust.channel) return { sel: '[data-src="req:ch"]', text: '"여기서 먹을게요/포장"도 POS로 끌어요', to: '[data-drop="pos"]' };
-    return { sel: '[data-act="pay"]', text: '결제를 눌러요' };
-  }
+  const line = lineHint(c, s);
+  if (line) return line;
   const waiting = Object.values(s.orders).find((o) => o.state === 'open' && !c.packs.some((p) => p?.orderId === o.id));
   if (waiting && c.packs.some((p) => !p)) return { sel: `[data-act="open:${waiting.id}"]`, text: '주문표를 눌러 쟁반·봉투를 놓아요' };
   return null;

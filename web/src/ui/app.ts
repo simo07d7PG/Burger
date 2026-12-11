@@ -13,7 +13,7 @@ import { shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
-import { boardHint, counterHint, deliveryHint, fryHint, waitingPatties } from './coach';
+import { boardHint, counterHint, deliveryHint, fryHint, nudgeDue, waitingPatties } from './coach';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
@@ -136,7 +136,7 @@ export class App {
     };
     this.fry = new FryView(this.els.fryRoot, this.t, kit);
     this.counter = new CounterView(this.els.counterRoot, this.t, kit);
-    this.debug = new DebugPanel(stage, this.local, { view: () => this.view, setView: (r) => this.setView(r) });
+    this.debug = new DebugPanel(stage, this.local, { view: () => this.view, setView: (r) => this.setView(r), coachAll: (on) => (on === undefined ? this.coachAll : (this.coachAll = on)) });
     const dbg = el('button', 'dbg-open', stage);
     this.dbgBtn = dbg;
     dbg.textContent = '개발자 도구';
@@ -625,6 +625,8 @@ export class App {
   /** 오늘의 하이라이트(정산 화면) */
   private hl: { fastest: { id: number; sos: number } | null; critics: number; combo: number } = { fastest: null, critics: 0, combo: 0 };
   /** 첫 플레이 안내(손가락). 1일 차엔 기본 켜짐, 끄면 기억합니다. */
+  /** 개발자 도구: 2일 차 이후에도 1일 차처럼 안내를 전부(점검용) */
+  private coachAll = false;
   private coachOn = (() => {
     try {
       return localStorage.getItem('bt.coach') !== '0';
@@ -737,10 +739,19 @@ export class App {
     }
   }
 
+  /** 배달 첫 안내 중: 배달 흐름이 우선, 그 사이(또는 기사님을 기다리는 동안)에는 손이 멈췄을 때 다른 일도 짚어 줍니다. */
+  private delivLearnHint(s: SharedState, more: boolean) {
+    const d = deliveryHint(this.counter.state, s);
+    if (!more || (d && d.sel !== '.bag-on-shelf')) return d;
+    return counterHint(this.counter.state, s) ?? d;
+  }
+
   private renderCoach(s: SharedState): void {
     const live = s.phase === 'prep' || s.phase === 'open' || s.phase === 'closing';
     const delivLearn = live && s.day > 1 && this.view === 'counter' && !this.delivDone() && (s.deliveryShelf.length > 0 || Object.values(s.orders).some((o) => o.state === 'open' && o.channel === 'deliv'));
-    const allowed = (live && s.day === 1) || delivLearn;
+    // 2일 차부터는 손을 COACH_IDLE_SEC 넘게 놓고 있을 때만 살짝 짚어 줍니다(익숙한 사람은 거의 안 봐요).
+    const nudge = live && nudgeDue(s, this.idle.last);
+    const allowed = (live && (s.day === 1 || this.coachAll)) || delivLearn || nudge;
     this.els.coachBtn.classList.toggle('hidden', !allowed);
     // 위쪽 작은 아이콘 버튼(재료 이름을 가리지 않게). 뜻은 툴팁으로.
     setHtml(this.els.coachBtn, this.coachOn ? '💡' : '<s>💡</s>');
@@ -751,7 +762,7 @@ export class App {
     let hint = null;
     const talking = this.view === 'board' ? this.board.talking : this.view === 'fry' ? this.fry.talking : this.counter.talking;
     if (allowed && this.coachOn && !talking) {
-      hint = delivLearn ? deliveryHint(this.counter.state, s) : this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
+      hint = delivLearn ? this.delivLearnHint(s, nudge || this.coachAll) : this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
     }
     const root = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;
     const target = hint ? root.querySelector<HTMLElement>(hint.sel) : null;
@@ -763,6 +774,7 @@ export class App {
       this.els.coach.classList.add('hidden');
       return;
     }
+    this.els.coach.classList.toggle('nudge', s.day > 1 && !delivLearn && !this.coachAll);
     this.els.coach.dataset.sel = hint.sel; // 자동 점검 스크립트가 가리키는 대상을 찾을 수 있게
     this.els.coach.dataset.to = hint.to ?? '';
     const st = this.stageEl.getBoundingClientRect();

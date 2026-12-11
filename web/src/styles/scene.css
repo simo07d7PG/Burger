@@ -209,3 +209,6 @@
 .coach-dest { outline: 3px dashed var(--mustard); outline-offset: 3px; animation: coachDest 1s ease-in-out infinite; }
 @keyframes coachDest { 50% { outline-color: rgba(255, 216, 74, 0.35); outline-offset: 6px; } }
 @media (prefers-reduced-motion: reduce) { .coach-dest { animation: none; } }
+/* 2일 차부터: 손을 놓고 있을 때만 뜨는 가벼운 안내 */
+.coach.nudge .coach-text { opacity: .88; font-size: 90%; }
+.coach.nudge .coach-text::before { content: '💡 '; }
