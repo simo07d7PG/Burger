@@ -402,6 +402,17 @@ describe('혼자 하기 상점 추천', () => {
   });
 });
 
+describe('내 자리 상점 추천', () => {
+  it('보드를 맡으면 불고기 다음 4구 토스터, AI 팀 기준이면 4구 토스터는 캠페인에서 본전이 안 돼 빠짐', async () => {
+    const { shopGains } = await import('../src/shared/economy');
+    const st = (money: number, day: number, upgrades: Record<string, number> = {}, menus: string[] = []) => ({ money, day, owned: { menus, upgrades } });
+    expect(recommendShop(st(100000, 2, { phuSlot: 1 }), 5, undefined, shopGains(false, 'board'))?.id).toBe('burger:bulgogi');
+    expect(recommendShop(st(100000, 2, { phuSlot: 1 }, ['burger:bulgogi']), 5, undefined, shopGains(false, 'board'))?.id).toBe('toaster4');
+    expect(recommendShop(st(100000, 2, { phuSlot: 1 }, ['burger:bulgogi']), 5)?.id).not.toBe('toaster4');
+    expect(recommendShop(st(100000, 1), 5, undefined, shopGains(false, 'fry'))?.id).toBe('phuSlot');
+  });
+});
+
 describe('상점 추천 단계', () => {
   it('보관함 2단계는 캠페인 안에서 본전을 못 뽑아 추천하지 않고, 무한 영업에서는 다른 품목이 다 있으면 추천', () => {
     const all = ['burger:bulgogi', 'burger:bacondeluxe', 'burger:ice', 'burger:haejang', 'burger:doublecheese', 'side:onionring', 'side:cheesestick', 'dessert:sundae', 'dessert:shake'];

@@ -99,6 +99,21 @@ export const SHOP_GAIN_SOLO: Record<string, number | number[]> = {
   'side:onionring': 500,
 };
 
+/**
+ * 내 자리를 2초에 한 번 손 쓰는 사람이 맡을 때(나머지는 AI) 하루 수익 효과(121라운드 600회, 3일 차, 보관함 확장 기준).
+ * 손이 느린 자리를 덜어 주는 장비와 객단가 높은 메뉴가 AI 팀 평균보다 훨씬 커요. 없는 품목은 SHOP_GAIN을 씁니다.
+ */
+export const SHOP_GAIN_SEAT: Record<'board' | 'fry' | 'counter', Record<string, number>> = {
+  board: { toaster4: 22900, 'burger:bulgogi': 26400, 'burger:bacondeluxe': 16300, 'burger:ice': 12600, fryerBasket: 10200, packStation: 7800, dispenser: 3800, kiosk: 3900, broilerLane: 1200, 'side:onionring': 3400 },
+  fry: { fryerBasket: 16700, packStation: 14300, dispenser: 9000, toaster4: 5600, kiosk: 3200, 'burger:bulgogi': 30600, 'burger:bacondeluxe': 22700, 'burger:ice': 16400 },
+  counter: { fryerBasket: 21000, dispenser: 16900, packStation: 14500, toaster4: 11700, kiosk: 4000, 'burger:bulgogi': 40100, 'burger:bacondeluxe': 29700, 'burger:ice': 19800 },
+};
+
+/** 이 화면(혼자 하기 / 내 자리)에 맞는 하루 수익 효과 표 */
+export function shopGains(solo: boolean, seat: 'board' | 'fry' | 'counter'): Record<string, number | number[]> {
+  return solo ? SHOP_GAIN_SOLO : { ...SHOP_GAIN, ...SHOP_GAIN_SEAT[seat] };
+}
+
 export function recommendShop(
   s: { money: number; day: number; endless?: boolean; owned: { menus: string[]; upgrades: Record<string, number> } },
   campaignDays: number,

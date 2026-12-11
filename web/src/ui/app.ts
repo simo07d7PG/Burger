@@ -10,7 +10,7 @@ import { CounterView } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
-import { SHOP_GAIN, SHOP_GAIN_SOLO, recommendShop, shopItem, shopItems, type ShopItem } from '../shared/economy';
+import { SHOP_GAIN_SOLO, recommendShop, shopGains, shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
@@ -954,7 +954,7 @@ export class App {
     const it = shopItem(best[0]);
     if (!it) return null;
     const what = best[0] === 'fryerBasket' ? '바스켓이 모두 차서 감자·사이드를 못 넣은' : '포장 자리가 모두 차서 새 주문표를 못 놓은';
-    const g = (this.solo ? SHOP_GAIN_SOLO : SHOP_GAIN)[best[0]];
+    const g = shopGains(this.solo, this.view)[best[0]];
     const gain = Array.isArray(g) ? g[0] : g;
     if (!gain) return null;
     const pay = gain ? ` · 하루 +${String(Math.round(gain / 1000) / 10)}만 원쯤, ${Math.ceil(it.price / gain)}일이면 본전` : '';
@@ -975,7 +975,7 @@ export class App {
   /** 할 말이 없을 때의 내일 팁: 상점 추천 품목을 이름과 본전 날짜로 알려 줍니다. */
   private shopTip(good: boolean): string {
     const s = this.t.state();
-    const rec = s.phase === 'settlement' ? recommendShop(s, DAYS.length, undefined, this.solo ? SHOP_GAIN_SOLO : SHOP_GAIN) : null;
+    const rec = s.phase === 'settlement' ? recommendShop(s, DAYS.length, undefined, shopGains(this.solo, this.view)) : null;
     const it = rec && shopItem(rec.id);
     if (it && rec) return `${good ? '좋았어요! ' : ''}상점의 "${it.name}"부터 사 보세요 · ${rec.days <= 1 ? '하루면' : `${Math.ceil(rec.days)}일이면`} 본전`;
     return good ? '좋았어요! 돈이 모이면 상점에서 장비를 늘려 보세요' : '상점의 "추천" 장비가 내일을 편하게 해 줘요';
@@ -1051,7 +1051,7 @@ export class App {
   private shopHtml(s: SharedState): string {
     const items = shopItems();
     // 추천: 지금 살 수 있는 것 중 가장 빨리 본전을 뽑는 품목 하나(1일 차 뒤 보관함은 이유를 따로 알려 줌)
-    const best = recommendShop(s, DAYS.length, items, this.solo ? SHOP_GAIN_SOLO : SHOP_GAIN);
+    const best = recommendShop(s, DAYS.length, items, shopGains(this.solo, this.view));
     const card = (it: ShopItem) => {
       const owned = it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) >= it.max;
       const lvl = it.kind === 'upgrade' && it.max > 1 ? ` (${s.owned.upgrades[it.id] ?? 0}/${it.max})` : '';
