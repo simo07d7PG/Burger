@@ -5,14 +5,14 @@ import { burgerDef, sellingMenus } from '../shared/orders';
 import type { SharedState } from '../shared/types';
 import { PATTY_TYPES } from '../stations/board';
 import {
-  BROIL_TYPES, binAmount, createFry, fryCommand, isLocked, itemDef, shakeDue, updateFry,
+  BROIL_TYPES, binAmount, createFry, fryCommand, isLocked, itemDef, shakeDue, sideSendPlan, updateFry,
   type FryCommand, type FryItem, type FryState, type Size,
 } from '../stations/fry';
 import { delegate, el, esc, setHtml } from './dom';
 import { ingName } from './format';
 import { chip } from './art';
 import { Wiggle, type Kit } from './kit';
-import { play } from './sfx';
+import { play, playSweep } from './sfx';
 
 interface Carry {
   src: string;
@@ -31,6 +31,8 @@ interface Carry {
   /** 다 튀긴 감자 바스켓을 통 위에서 위아래로 털기(선택: 더 오래 바삭) */
   drain?: Wiggle;
   crisp?: boolean;
+  /** 사이드 받침을 든 채 지나간 종류(쓸어 보내기) */
+  picks?: string[];
 }
 
 const SHAKES = 3;
@@ -183,6 +185,7 @@ export class FryView {
       }
     }
     this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pour: null, wiggle: null, fill: 0, over: false };
+    if (kind === 'side') this.carry.picks = [arg];
     if (src === 'salt') this.carry.wiggle = new Wiggle('y', 16);
     if (kind === 'basket' && shakeDue(this.state.baskets[Number(arg)], this.now())) this.carry.wiggle = new Wiggle('x', 14);
     this.kit.hold(this.ghostHtml(src), `carry-fry carry-${kind}`);
@@ -194,7 +197,10 @@ export class FryView {
     const [kind, arg] = src.split(':');
     if (kind === 'frz') return `<div class="g-frz">${itemArt(arg, 'frozen')}</div>`;
     if (kind === 'pan') return `<div class="g-pan">${chip(arg, 'l')}${chip(arg, 'l')}</div>`;
-    if (kind === 'side') return `<div class="g-side"><span class="sbox">${itemArt(arg)}</span></div>`;
+    if (kind === 'side') {
+      const list = this.carry?.picks ?? [arg];
+      return `<div class="g-side">${list.map((k, i) => `<span class="sbox" style="--i:${i}">${itemArt(k)}</span>`).join('')}${list.length > 1 ? `<b class="g-count">×${list.length}</b>` : ''}</div>`;
+    }
     if (kind === 'salt') return '<div class="shaker"><i></i></div><em class="salt-meter"><i></i></em>';
     if (kind === 'carton') return `<div class="carton c-${arg}"><div class="carton-fill" style="--f:0"></div><b>${arg}</b></div>`;
     if (kind === 'basket') {
@@ -224,6 +230,16 @@ export class FryView {
     this.kit.follow(ev.clientX, ev.clientY);
     const [kind, arg] = c.src.split(':');
     if (!c.held) return;
+    // 사이드를 든 채 받침의 다른 사이드 위를 지나가면 함께 집습니다.
+    if (c.picks) {
+      const over = this.kit.attrAt(ev.clientX, ev.clientY, 'src', this.root);
+      if (over?.startsWith('side:') && !c.picks.includes(over.slice(5))) {
+        c.picks.push(over.slice(5));
+        this.kit.hold(this.ghostHtml(c.src), 'carry-fry carry-side');
+        this.root.querySelector(`[data-src="${over}"]`)?.classList.add('swept');
+        playSweep(c.picks.length);
+      }
+    }
     // 흔들기(감자튀김 바스켓, 소금)
     if (c.wiggle) {
       const flips = c.wiggle.feed(ev.clientX, ev.clientY);
@@ -421,8 +437,21 @@ export class FryView {
     }
     if (kind === 'side') {
       if (tk !== 'chute') return void this.kit.pop('슈트로 보내요', cx, cy, 'dim');
+      if ((c.picks?.length ?? 1) > 1) return this.sendSweep(c.picks!, cx, cy);
       if (this.dispatch({ type: 'side.send', side: arg })) this.flick(cx, cy, ingName(arg).replace(' 1인분', ''));
     }
+  }
+
+  /** 쓸어 모은 사이드를 지금 부족한 만큼 한꺼번에 슈트로 보냅니다. */
+  private sendSweep(picks: string[], cx: number, cy: number): void {
+    const st = this.t.state();
+    const open = Object.values(st.orders).filter((o) => o.state === 'open');
+    const short = computeShortage(open, st.pass, sharedBags(st), 'fry');
+    let n = 0;
+    for (const k of sideSendPlan(picks, this.state.tray, short)) if (this.dispatch({ type: 'side.send', side: k }, true)) n++;
+    if (!n) return;
+    this.flick(cx, cy, n > 1 ? `사이드 ×${n}` : '사이드');
+    if (n > 1) this.kit.pop(`슝슝! ×${n}`, cx, cy - 64, n >= 3 ? 'gold' : 'hot');
   }
 
   private flick(cx: number, cy: number, name: string): void {

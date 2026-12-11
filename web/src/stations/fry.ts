@@ -257,3 +257,17 @@ export function fryCommand(s: FryState, cmd: FryCommand, now: number, bal: Balan
     }
   }
 }
+
+/**
+ * 사이드 받침을 쓸어 슈트로 보낼 때 실제로 보낼 목록. 쓸고 지나간 종류마다
+ * 지금 부족한 개수만큼(최소 1개, 받침에 있는 만큼만) 보냅니다.
+ */
+export function sideSendPlan(swept: string[], tray: Record<string, unknown[]>, short: Record<string, number>): string[] {
+  const out: string[] = [];
+  for (const k of new Set(swept)) {
+    const have = tray[k]?.length ?? 0;
+    const n = Math.min(have, Math.max(1, short[`side:${k}`] ?? 0));
+    for (let i = 0; i < n; i++) out.push(k);
+  }
+  return out;
+}

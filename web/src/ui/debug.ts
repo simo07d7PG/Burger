@@ -1,4 +1,4 @@
-import { BALANCE, DAYS, SHOP } from '../data';
+import { BALANCE, DAYS, MENU, SHOP } from '../data';
 import type { LocalTransport } from '../net/local';
 import type { Role, SpecialKind } from '../shared/types';
 import { delegate, el, setHtml } from './dom';
@@ -59,6 +59,8 @@ export class DebugPanel {
         if (Number(v) > DAYS.length) {
           h.state.endless = true;
           for (const u of SHOP.upgrades) h.state.owned.upgrades[u.id] = Math.max(h.state.owned.upgrades[u.id] ?? 0, u.max);
+          // 상점 사이드도 모두 갖춘 상태(사이드 조작 확인용)
+          for (const m of MENU.sides) if (m.unlock === 'shop' && !h.state.owned.menus.includes(m.id)) h.state.owned.menus.push(m.id);
         }
         h.startDay(Number(v));
         break;

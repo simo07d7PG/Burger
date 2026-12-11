@@ -118,3 +118,13 @@ describe('fry station', () => {
     expect(s.freezer.fries).toBe(8);
   });
 });
+
+describe('sideSendPlan (사이드 받침 쓸어 보내기)', () => {
+  it('쓸고 지나간 종류마다 부족한 만큼, 최소 1개, 받침에 있는 만큼만 보낸다', async () => {
+    const { sideSendPlan } = await import('../src/stations/fry');
+    const tray = { nugget: [1, 2, 3], onionring: [1], cheesestick: [] };
+    expect(sideSendPlan(['nugget', 'onionring', 'cheesestick'], tray, { 'side:nugget': 2, 'side:onionring': 3 })).toEqual(['nugget', 'nugget', 'onionring']);
+    expect(sideSendPlan(['nugget', 'nugget'], tray, {})).toEqual(['nugget']);
+    expect(sideSendPlan(['nugget'], tray, { 'side:nugget': 9 })).toEqual(['nugget', 'nugget', 'nugget']);
+  });
+});
