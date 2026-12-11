@@ -23,6 +23,13 @@ import { isMuted, play, setMuted } from './sfx';
 /** 영수증 연출 길이와 도장 찍히는 시점(ms) */
 const RC_ANIM_MS = 2500;
 const RC_STAMP_MS = 1000;
+const OPEN_FX_MS = 1400;
+/** 이벤트 없는 날 준비 카드의 한 줄 팁(내 포지션 기준) */
+const PREP_HINT: Record<Role, string> = {
+  board: '토스터에 번을 미리 구워 두세요',
+  fry: '패티를 미리 구워 보관함을 채워 두세요',
+  counter: '첫 손님이 오면 말풍선 주문을 POS로 끌어 오세요',
+};
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const ME = 'p1';
@@ -644,7 +651,12 @@ export class App {
         play(s.phase === 'gameover' ? 'error' : 'fanfare');
       }
       if (s.phase === 'open') this.idle.last = s.time;
+      if (s.phase === 'open' && this.lastPhase === 'prep') {
+        this.openAt = performance.now();
+        play('register');
+      }
       if (s.phase === 'prep') {
+        this.prepAt = performance.now();
         this.hl = { fastest: null, critics: 0, combo: 0 };
         this.log = []; // 전날 알림이 새 날 모니터에 남지 않게
         this.board.bestCombo = this.counter.bestCombo = 0;
@@ -971,6 +983,9 @@ export class App {
       <div class="sb-msg">${esc(this.shopMsg)}</div></div>`;
   }
 
+  private lastCount = 0;
+  private prepAt = -1e9;
+  private openAt = -1e9;
   private rcKey = '';
   private rcAt = 0;
   private rcStamped = false;
@@ -1079,7 +1094,18 @@ export class App {
     } else if (s.phase === 'prep') {
       const ev = eventDef(s.event);
       const dt = dayDef(s.day).title;
-      html = `<div class="banner">${dt ? `<b>${s.day}일 차</b> ${esc(dt)} · ` : ''}${ev ? `<span class="ev-tag">오늘: ${esc(ev.name)}</span> ${esc(ev.desc)} · ` : ''}오픈까지 <b>${Math.ceil(s.prepEndsAt - s.time)}</b>초${ev ? '' : ' · 토스터에 번을 미리 구워 두세요'} <button class="arcade yellow" data-act="ready">바로 오픈</button></div>`;
+      const left = Math.ceil(s.prepEndsAt - s.time);
+      // 준비 시간: 칠판 카드가 내려오고, 마지막 3초는 큰 숫자 + 띵
+      html = `<div class="prep-card${performance.now() - this.prepAt < 600 ? ' enter' : ''}">
+          <div class="pc-day"><b>${s.day}일 차</b>${dt ? `<span>${esc(dt)}</span>` : ''}</div>
+          ${ev ? `<div class="pc-ev"><span class="ev-tag">오늘: ${esc(ev.name)}</span>${esc(ev.desc)}</div>` : `<div class="pc-ev dim">${PREP_HINT[this.view]}</div>`}
+          <div class="pc-foot">오픈까지 <b>${left}</b>초 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>
+        </div>${left <= 3 && left > 0 ? `<div class="count-big" aria-hidden="true">${left}</div>` : ''}`;
+      if (left <= 3 && left > 0 && this.lastCount !== left) play('ding');
+      this.lastCount = left;
+    } else if (s.phase === 'open' && performance.now() - this.openAt < OPEN_FX_MS && !reducedMotion()) {
+      // 오픈 순간: 셔터가 올라가고 OPEN 간판이 뒤집힘(1.4초, 클릭은 통과)
+      html = `<div class="open-fx"><div class="shutter"></div><div class="open-flip">OPEN!</div></div>`;
     } else if (online && this.t.online?.status === 'closed' && this.roomCode) {
       html = `<div class="banner small-banner">연결이 끊겼어요 · 다시 연결하는 중… (그동안 AI가 대신 일해요)</div>`;
     } else if (s.phase === 'closing') {

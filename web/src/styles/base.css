@@ -229,3 +229,33 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 @media (prefers-reduced-motion: reduce) {
   .sunburst, .title-burger, .logo, .open-sign, .pick:hover .pick-art, .pick.on .pick-art { animation: none; }
 }
+
+/* 영업 준비 칠판 카드, 3·2·1, 오픈 순간 */
+.prep-card { pointer-events: auto; position: absolute; top: 210px; left: 560px; transform: translateX(-50%) rotate(-1deg); min-width: 420px; max-width: 640px;
+  background: #24352c; color: #f3efe2; border: 8px solid #8a5a32; border-radius: 10px; padding: 10px 18px 12px; font-family: var(--hand);
+  box-shadow: 0 10px 0 rgba(0, 0, 0, .25), inset 0 0 30px rgba(0, 0, 0, .35); transform-origin: 50% 0; }
+.prep-card.enter { animation: prepIn .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes prepIn { from { transform: translateX(-50%) translateY(-240px) rotate(-6deg); } }
+.pc-day { display: flex; align-items: baseline; gap: 10px; border-bottom: 2px dashed rgba(243, 239, 226, .35); padding-bottom: 4px; }
+.pc-day b { font-family: var(--display); font-weight: 400; font-size: 30px; color: var(--mustard); }
+.pc-day span { font-size: 14px; opacity: .85; }
+.pc-ev { margin: 8px 0; font-size: 16px; line-height: 1.4; }
+.pc-ev.dim { opacity: .75; font-size: 14px; }
+.pc-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 16px; }
+.pc-foot b { font-family: var(--display); font-weight: 400; font-size: 26px; color: var(--mustard); }
+.pc-foot .arcade { font-size: 15px; padding: 6px 12px; }
+.count-big { pointer-events: none; position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-family: var(--display); font-size: 180px; color: #fff;
+  -webkit-text-stroke: 6px var(--brown); paint-order: stroke fill; text-shadow: 0 10px 0 var(--brown); animation: countPop .9s ease-out both; z-index: 5; }
+@keyframes countPop { 0% { transform: translate(-50%, -50%) scale(2); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { opacity: 0; } }
+.open-fx { pointer-events: none; position: absolute; inset: 0; overflow: hidden; z-index: 6; }
+.shutter { position: absolute; inset: 0; background: repeating-linear-gradient(#b9c0c6 0 18px, #8e979e 18px 22px); box-shadow: inset 0 -14px 0 #6b747b;
+  animation: shutterUp 1s .1s cubic-bezier(.6, 0, .3, 1) both; }
+@keyframes shutterUp { to { transform: translateY(-102%); } }
+.open-flip { position: absolute; left: 50%; top: 40%; font-family: var(--display); font-size: 110px; color: #ff5a4a; -webkit-text-stroke: 5px #fff; paint-order: stroke fill;
+  text-shadow: 0 0 24px rgba(255, 60, 40, .8); transform: translate(-50%, -50%); animation: openFlip 1.4s ease-out both; }
+@keyframes openFlip { 0% { transform: translate(-50%, -50%) rotateX(90deg); opacity: 0; } 30% { transform: translate(-50%, -50%) rotateX(0); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -60%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .prep-card.enter, .count-big { animation: none; }
+}
+/* 카운터에선 음료 디스펜서를 가리지 않게 손님 창 위로 */
+.stage:has(.scene.view-counter) .prep-card { top: 120px; left: 690px; }
