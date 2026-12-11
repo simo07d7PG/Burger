@@ -75,6 +75,18 @@ abstract class Worker<S> {
     if (this.act()) this.actions++;
   }
 
+  /** AiTeam이 채움: 이 자리를 사람이 맡고 있나(AI 모드) */
+  humanAt: (r: Role) => boolean = () => false;
+  private askedAt: Record<string, number> = {};
+  /** 사람이 맡은 자리를 기다릴 때 무전기로 알립니다(종류마다 `ping.askSeconds`에 한 번). */
+  protected ask(kind: string, role: Role): void {
+    const st = this.host.state;
+    if (st.mode !== 'ai' || !this.humanAt(role)) return;
+    if (st.time - (this.askedAt[kind] ?? -1e9) < BALANCE.ping.askSeconds) return;
+    this.askedAt[kind] = st.time;
+    this.op({ type: 'ping', kind });
+  }
+
   private pingSeen: Record<string, number> = {};
   /** 다른 사람이 무전기로 이 종류를 알린 지 `ping.urgentSeconds` 안인가 */
   protected urgent(kind: string): boolean {
@@ -188,6 +200,7 @@ export class BoardAI extends Worker<BoardState> {
         const r = this.op({ type: 'phu.take', pattyType: next });
         if (!r.ok) {
           this.stall('mid-no-patty');
+          this.ask('patty', 'fry');
           continue;
         }
         if (!this.run({ type: 'patty.add', pattyType: next, enteredAt: r.data as number, dx: 0 })) this.op({ type: 'phu.return', pattyType: next, enteredAt: r.data as number });
@@ -229,6 +242,7 @@ export class BoardAI extends Worker<BoardState> {
       }
       if (wanted > 0) {
         this.stall('no-patty');
+        this.ask('patty', 'fry');
         // 느린 사람 흉내: 화면의 '알리기' 버튼처럼 8초에 한 번 프라이에 패티를 부탁합니다.
         if (this.intervalOverride && this.host.state.mode !== 'solo' && this.host.state.time - this.pingAt >= 8) {
           this.pingAt = this.host.state.time;
@@ -466,6 +480,17 @@ export class FryAI extends Worker<FryState> {
 export class CounterAI extends Worker<CounterState> {
   private frontSince = new Map<number, number>();
 
+  /** 오래 기다린 주문이 사람이 맡은 주방 자리 품목을 기다리면 무전기로 알립니다. */
+  private askKitchen(): void {
+    const st = this.host.state;
+    const old = this.openOrders().find((o) => st.time - o.createdAt > BALANCE.ping.askWait);
+    if (!old) return;
+    const bags = sharedBags(st);
+    const sum = (r: 'board' | 'fry') => Object.values(computeShortage([old], st.pass, bags, r)).reduce((a, b) => a + b, 0);
+    if (sum('board') > 0) this.ask('burger', 'board');
+    if (sum('fry') > 0) this.ask('side', 'fry');
+  }
+
   protected create(): CounterState {
     const up = this.host.state.owned.upgrades;
     return createCounter(BALANCE, BALANCE.counter.cupSlots + (up.dispenser ? 2 : 0), BALANCE.counter.bags + (up.packStation ?? 0));
@@ -509,6 +534,7 @@ export class CounterAI extends Worker<CounterState> {
     const s = this.state;
     const front = st.line[0];
     if (front && !this.frontSince.has(front.id)) this.frontSince.set(front.id, now);
+    this.askKitchen();
     // ① 오래 기다린 손님 먼저
     if (front && now - front.arrivedAt > 25) return this.pos();
     // ② 다 담긴 용기 전달
@@ -610,6 +636,7 @@ export class AiTeam {
 
   constructor(host: Host, skill: Skill = 'pro') {
     this.workers = { board: new BoardAI(host, 'board', skill), fry: new FryAI(host, 'fry', skill), counter: new CounterAI(host, 'counter', skill) };
+    for (const w of Object.values(this.workers)) w.humanAt = (r) => !this.enabled[r];
   }
 
   setSkill(skill: Skill): void {

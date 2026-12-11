@@ -59,7 +59,7 @@ export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs
   setHtml(
     root,
     `<div class="radio-body"><div class="antenna"></div><div class="speaker"></div>
-      <div class="lcd">${last ? `${KEYMAP.pingLabels[last.kind]}` : sent ? `보냄: ${KEYMAP.pingLabels[sent.kind]}` : '조용함'}</div>
+      <div class="lcd${last ? ' incoming' : ''}">${last ? `${last.from.startsWith('ai:') ? `${ROLE_NAME[last.from.slice(3) as Role] ?? ''}: ` : ''}${KEYMAP.pingLabels[last.kind]}` : sent ? `보냄: ${KEYMAP.pingLabels[sent.kind]}` : '조용함'}</div>
       <div class="rbtns">${btns}</div></div>
      <div class="mates">${mates}</div>
      <div class="queue">${Array.from({ length: BALANCE.line.max }, (_, i) => `<i class="${i < s.line.length ? 'on' : ''}"></i>`).join('')}<small>줄 ${s.line.length}</small></div>`,

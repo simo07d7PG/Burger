@@ -48,7 +48,7 @@
   "economy": { "startMoney": 100000, "tipRate": 0.10, "freshBurger": 300, "freshFries": 200, "perfectRate": 0.05, "perfectCap": 500 },
   "rating": { "start": 3.0, "min": 1.0, "max": 5.0, "green": 0.015, "yellow": 0.005,
               "fail": -0.10, "itemError": -0.03, "itemErrorCap": -0.09, "leave": -0.03 },
-  "ping": { "showSeconds": 3, "urgentSeconds": 20 },
+  "ping": { "showSeconds": 5, "urgentSeconds": 20, "askSeconds": 20, "askWait": 40 },
   "stub": {
     "fryPattyEvery": 3, "fryPattyTarget": 2, "frySideEvery": 4,
     "boardBurgerEvery": 7,

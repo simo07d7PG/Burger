@@ -185,3 +185,30 @@ describe('버거 급해요', () => {
     expect(pick(true)).toBe(1);
   });
 });
+
+describe('AI가 사람 자리에 알리기', () => {
+  function pings(human: Role | null) {
+    const h = new Host({ seed: 5, mode: 'ai' });
+    h.addPlayer('p', '나', human ?? 'board');
+    const team = new AiTeam(h, 'pro');
+    for (const r of ['board', 'fry', 'counter'] as Role[]) team.enabled[r] = r !== human;
+    const got: string[] = [];
+    h.on((e) => { if (e.type === 'ping') got.push(`${e.from}>${e.kind}`); });
+    h.startDay(1);
+    h.apply('p', { type: 'ready', on: true });
+    for (let i = 0; i < 2400; i++) {
+      h.update(0.1);
+      team.tick(0.1);
+    }
+    return got;
+  }
+  it('사람이 프라이를 비워 두면 AI 보드가 패티를, AI 카운터가 사이드를 알린다', () => {
+    const got = pings('fry');
+    expect(got).toContain('ai:board>patty');
+    expect(got).toContain('ai:counter>side');
+    expect(got.some((g) => g.endsWith('>burger'))).toBe(false);
+  });
+  it('AI 셋만 일하면 알리지 않는다', () => {
+    expect(pings(null)).toEqual([]);
+  });
+});
