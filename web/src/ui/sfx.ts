@@ -31,6 +31,8 @@ const SOUNDS: Record<Sfx, Note[]> = {
   // 얼음 컵 "짤랑"
   clink: [[2637, 0.04, 'triangle'], [3136, 0.05, 'triangle', 0.05], [2349, 0.06, 'triangle', 0.1]],
   beep: [[1760, 0.07, 'square'], [1760, 0.07, 'square', 0.13]],
+  // 영수증 도장 "쿵"
+  stamp: [[70, 0.12, 'square'], [140, 0.06, 'triangle', 0.02]],
   alert: [[880, 0.07, 'square'], [1320, 0.12, 'square', 0.09]],
 };
 

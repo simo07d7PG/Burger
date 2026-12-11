@@ -20,6 +20,11 @@ import { renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { isMuted, play, setMuted } from './sfx';
 
+/** 영수증 연출 길이와 도장 찍히는 시점(ms) */
+const RC_ANIM_MS = 2500;
+const RC_STAMP_MS = 1000;
+const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const ME = 'p1';
 type Mode = 'ai' | 'solo' | 'online';
 
@@ -967,6 +972,35 @@ export class App {
       <div class="sb-msg">${esc(this.shopMsg)}</div></div>`;
   }
 
+  private rcKey = '';
+  private rcAt = 0;
+  private rcStamped = false;
+
+  /** 영수증 연출: 금액이 0에서 올라가고, 끝나면 도장 소리 */
+  private runReceiptFx(): void {
+    const rc = this.els.overlay.querySelector<HTMLElement>('.receipt.anim');
+    if (!rc) return;
+    rc.querySelectorAll<HTMLElement>('.cnt:not([data-run])').forEach((el) => {
+      el.dataset.run = '1';
+      const to = Number(el.dataset.to);
+      const sign = el.dataset.sign === '1';
+      const t0 = performance.now();
+      const dur = 900;
+      const step = (t: number) => {
+        if (!el.isConnected) return;
+        const k = Math.min(1, (t - t0) / dur);
+        const v = Math.round(to * (1 - (1 - k) ** 3));
+        el.textContent = `${sign && v >= 0 ? '+' : ''}${won(v)}`;
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    if (!this.rcStamped && performance.now() - this.rcAt > RC_STAMP_MS) {
+      this.rcStamped = true;
+      play('stamp');
+    }
+  }
+
   private renderOverlay(s: SharedState): void {
     let html = '';
     const online = this.mode === 'online';
@@ -998,7 +1032,17 @@ export class App {
       const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
       const title = s.phase === 'gameover' ? (s.endless ? `무한 영업 종료 — ${r.day}일 차에서 문을 닫았어요` : '게임 오버 — 자금이 바닥났어요') : s.phase === 'clear' ? `${DAYS.length}일 캠페인 통과!` : `${r.day}일 차 정산`;
       const btn = s.phase === 'settlement' ? `${r.day + 1}일 차 시작` : '1일 차부터 다시';
-      html = `<div class="card settle receipt">
+      // 영수증이 처음 뜬 2.5초 동안만 연출(숫자 올라가기·도장·별) — 그 뒤엔 정적인 최종 값
+      const rk = `${r.day}:${s.phase}:${r.net}`;
+      if (this.rcKey !== rk) {
+        this.rcKey = rk;
+        this.rcAt = performance.now();
+        this.rcStamped = false;
+      }
+      const anim = performance.now() - this.rcAt < RC_ANIM_MS && !reducedMotion();
+      const stars = (v: number) => `<span class="rc-stars" style="--a:${(r.ratingBefore / 5) * 100}%;--b:${(v / 5) * 100}%"><i></i></span>`;
+      const dR = r.ratingAfter - r.ratingBefore;
+      html = `<div class="card settle receipt${anim ? ' anim' : ''}">
         <div class="rc-shop">BURGER TOWN</div>
         <h1>${title}</h1>
         <div class="cols">
@@ -1008,19 +1052,19 @@ export class App {
             <tr><th>빠름 / 보통 / 늦음</th><td>${pct(st.zones.green)}% / ${pct(st.zones.yellow)}% / ${pct(st.zones.red)}%</td></tr>
             <tr><th>정확도 오류</th><td>${st.itemErrors}개</td></tr>
             <tr><th>폐기</th><td>${st.wasted}개</td></tr>
-            <tr><th>평점</th><td>${r.ratingBefore.toFixed(2)} → ${r.ratingAfter.toFixed(2)}</td></tr>
+            <tr><th>평점</th><td>${stars(r.ratingAfter)} ${r.ratingAfter.toFixed(2)} <small class="${dR >= 0 ? 'up' : 'down'}">${dR >= 0 ? '▲' : '▼'}${Math.abs(dR).toFixed(2)}</small></td></tr>
           </table>
           <table>
-            <tr><th>매출</th><td>${won(r.revenue)}</td></tr>
-            <tr><th>팁</th><td>${won(r.tips)}</td></tr>
+            <tr><th>매출</th><td><span class="cnt" data-to="${r.revenue}">${won(r.revenue)}</span></td></tr>
+            <tr><th>팁</th><td><span class="cnt" data-to="${r.tips}">${won(r.tips)}</span></td></tr>
             <tr><th>신선 보너스</th><td>${won(r.freshBonus)}</td></tr>
             <tr><th>재료비</th><td>−${won(r.ingredientCost)}</td></tr>
             <tr><th>고정비</th><td>−${won(r.fixedCost)}</td></tr>
-            <tr class="sum"><th>순이익</th><td>${r.net >= 0 ? '+' : ''}${won(r.net)}</td></tr>
+            <tr class="sum ${r.net >= 0 ? 'ok' : 'bad'}"><th>순이익</th><td><span class="cnt" data-to="${r.net}" data-sign="1">${r.net >= 0 ? '+' : ''}${won(r.net)}</span></td></tr>
             <tr><th>자금</th><td>${won(r.moneyBefore)} → <b>${won(r.moneyAfter)}</b></td></tr>
           </table>
         </div>
-        ${this.causeLine(r)}
+        <div class="rc-mid">${this.causeLine(r)}<div class="rc-stamp ${r.net >= 0 ? 'ok' : 'bad'}">${r.net >= 0 ? '흑자' : '적자'}</div></div>
         ${this.newBest ? `<div class="rc-best">★ ${esc(this.newBest)}</div>` : ''}
         <div class="rc-btns">${s.phase === 'clear' ? '<button class="arcade yellow big" data-act="endless" title="장비를 사고 6일 차부터 계속. 하루마다 손님 +5%">무한 영업 이어하기</button>' : ''}<button class="arcade red big" data-act="ready">${online ? this.readyLabel(s, btn) : btn}</button>
           <button class="arcade yellow small" data-act="log" title="플레이테스트 수치(JSON)">기록 내려받기 (${this.playLog.length}일)</button></div>
@@ -1043,6 +1087,7 @@ export class App {
       html = `<div class="banner small-banner">21:00 마감 · 남은 주문을 마무리하세요</div>`;
     }
     setHtml(this.els.overlay, html);
+    this.runReceiptFx();
     const menu = s.phase === 'lobby' || s.phase === 'settlement' || s.phase === 'gameover' || s.phase === 'clear' || (this.userPaused && this.canPause());
     this.els.overlay.classList.toggle('active', menu);
     this.els.overlay.parentElement!.classList.toggle('menu', menu);
