@@ -118,8 +118,10 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
     if (b.rack > 0) return { sel: '.tray-rack', text: '패티를 기다리는 동안 옆 포장지에서 다른 버거부터 만들어요', to: `[data-drop="spot:${empty}"]` };
     if ((b.bins.bun ?? 0) > 0 && b.toaster.some((t) => t === null)) return { sel: '.toaster-body', text: '패티를 기다리는 동안 번을 구워 다른 버거부터 만들어요' };
   }
+  // 이미 알렸으면 같은 버튼을 또 누르라고 하지 않고, 패티가 오는 중이라고만 알려요(혼자 하기는 프라이로 가야 해요).
+  const asked = s.mode !== 'solo' && s.pings.some((p) => p.kind === 'patty' && now - p.at < BALANCE.ping.urgentSeconds);
+  if (asked) return { sel: '.wait-patty, .obj-phu', text: '프라이에 알렸어요. 패티가 오는 중… 잠깐만요', idle: true };
   return { sel: '[data-act^="ping:patty"], [data-act="go:fry"]', text: '패티가 아직 없어요. 눌러서 프라이에 알려요', idle: true };
-  void now;
   return null;
 }
 

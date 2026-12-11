@@ -112,6 +112,10 @@ describe('코치: 놓을 곳(to)', () => {
     const rec = recipeWithMod(burgerDef(burgerId)!.recipe).filter((r) => r !== 'patty_beef' && r !== 'bun_top');
     b.spots[1] = rec.map((ing) => ({ ing }) as never);
     expect(boardHint(b, h.state, 0)?.text).toContain('프라이에 알려요');
+    // 이미 알렸으면 또 누르라고 하지 않고 기다리라고만
+    h.state.pings.push({ from: 'p1', kind: 'patty', at: 0 });
+    expect(boardHint(b, h.state, 5)?.text).toContain('패티가 오는 중');
+    expect(boardHint(b, h.state, 25)?.text).toContain('프라이에 알려요');
   });
 });
 
