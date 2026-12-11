@@ -155,7 +155,7 @@ export class BoardAI extends Worker<BoardState> {
     // ①-2 번이 모자라기 전에: 받침+토스터 안 번이 2개 미만이면 조립보다 먼저 한 번 넣어 둡니다(8초 기다림 방지).
     const toasting = s.toaster.filter((t) => t !== null).length;
     if (s.rack + toasting < 2 && s.toaster.some((t) => t === null) && s.bins.bun > 0 && this.host.state.phase !== 'closing') {
-      return this.run({ type: 'toaster.load' });
+      return this.run({ type: this.intervalOverride && s.toaster.filter((t) => t === null).length > 1 ? 'toaster.fill' : 'toaster.load' });
     }
     // ② 진행 중인 버거의 다음 재료
     for (let i = 0; i < s.spots.length; i++) {
@@ -215,7 +215,7 @@ export class BoardAI extends Worker<BoardState> {
     }
     // ④ 토스터에 번
     if (s.toaster.some((t) => t === null) && s.bins.bun > 0) {
-      return this.run({ type: 'toaster.load' });
+      return this.run({ type: this.intervalOverride && s.toaster.filter((t) => t === null).length > 1 ? 'toaster.fill' : 'toaster.load' });
     }
     if (s.bins.bun <= 0) return this.run({ type: 'restock', bin: 'bun' });
     // ⑤ 재료통 보충

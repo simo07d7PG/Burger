@@ -35,7 +35,7 @@ function runDay(seed: number) {
   if (MODE === 'solo') for (const r of ROLES) team.workers[r].intervalOverride = 0.001;
   if (MODE === 'solo') {
     // 솔로 화면이 자동으로 해 주는 일(fryView·boardView의 solo 처리)은 손이 들지 않습니다.
-    team.workers.board.soloFree = new Set(['toaster.load']);
+    team.workers.board.soloFree = new Set(['toaster.load', 'toaster.fill']);
     team.workers.fry.soloFree = new Set(['basket.shake', 'pan.move', 'salt', 'basket.add']) // 붓기는 누른 채 한 번(드롭이 손 한 번);
   }
   let hand = 0;

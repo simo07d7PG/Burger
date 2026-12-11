@@ -198,7 +198,9 @@ export class FryView {
     if (kind === 'frz') return `<div class="g-frz">${itemArt(arg, 'frozen')}</div>`;
     if (kind === 'pan') {
       const list = this.carry?.picks ?? [arg];
-      return `<div class="g-pan">${list.map((t) => chip(t, 'l')).join('')}${list.length > 1 ? `<b class="g-count">×${list.length}</b>` : ''}</div>`;
+      // 한 종류면 두 장 겹쳐, 여러 종류를 훑었으면 종류마다 한 장씩 비스듬히 쌓아 보여 줍니다.
+      if (list.length === 1) return `<div class="g-pan">${chip(arg, 'l')}${chip(arg, 'l')}</div>`;
+      return `<div class="g-pan multi">${list.map((t, i) => `<span class="gp" style="--i:${i}">${chip(t, 'l')}</span>`).join('')}<b class="g-count">×${list.length}</b></div>`;
     }
     if (kind === 'side') {
       const list = this.carry?.picks ?? [arg];

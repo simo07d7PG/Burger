@@ -174,3 +174,9 @@
 .g-side .sbox + .sbox { margin-left: -14px; transform: rotate(calc(var(--i) * 7deg)); }
 .tray-item.swept, .pan-grp.swept { animation: passswept .3s ease-out; }
 @media (prefers-reduced-motion: reduce) { .tray-item.swept, .pan-grp.swept { animation: none; } }
+/* 출구 팬 쓸어 옮기기: 훑은 종류가 비스듬히 쌓입니다 */
+.g-pan.multi { position: relative; }
+.g-pan.multi .gp { display: block; margin-left: -22px; transform: translateY(calc(var(--i) * -7px)) rotate(calc(var(--i) * 6deg - 6deg)); animation: gpIn .18s ease-out; }
+.g-pan.multi .gp:first-child { margin-left: 0; }
+@keyframes gpIn { from { transform: translateY(8px) scale(.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g-pan.multi .gp { animation: none; } }
