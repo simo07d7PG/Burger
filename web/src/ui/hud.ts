@@ -22,12 +22,18 @@ export function renderChalk(root: HTMLElement, s: SharedState): void {
 }
 
 /** 벽시계: 게임 시각 11:00~21:00 */
+/** 라스트 오더: 마감 몇 초(실시간) 전부터 */
+export const LAST_CALL_SEC = 45;
+
 export function renderClock(root: HTMLElement, s: SharedState): void {
   const p = BALANCE.phase;
   const hours = p.openHour + Math.min(s.clock, p.openSeconds) / p.gameHourSeconds;
   const h = ((hours % 12) / 12) * 360;
   const m = ((hours % 1) * 360);
   const extra = s.phase === 'prep' ? ` ${Math.ceil(s.prepEndsAt - s.time)}초` : '';
+  // 마감 직전(라스트 오더 뒤)엔 시계가 빨갛게 째깍, 마감 뒤엔 회색
+  root.classList.toggle('last-call', s.phase === 'open' && s.clock >= p.openSeconds - LAST_CALL_SEC);
+  root.classList.toggle('closed', s.phase === 'closing');
   setHtml(
     root,
     `<div class="face">${Array.from({ length: 12 }, (_, i) => `<i class="tick" style="--r:${i * 30}deg"></i>`).join('')}

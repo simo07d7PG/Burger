@@ -16,7 +16,7 @@ import { renderKds } from './kds';
 import { boardHint, counterHint, deliveryHint, fryHint } from './coach';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
-import { renderChalk, renderClock, renderRadio } from './hud';
+import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { isMuted, play, setMuted } from './sfx';
 
@@ -651,12 +651,17 @@ export class App {
         play(s.phase === 'gameover' ? 'error' : 'fanfare');
       }
       if (s.phase === 'open') this.idle.last = s.time;
+      if (s.phase === 'closing') {
+        this.closeAt = performance.now();
+        play('bell');
+      }
       if (s.phase === 'open' && this.lastPhase === 'prep') {
         this.openAt = performance.now();
         play('register');
       }
       if (s.phase === 'prep') {
         this.prepAt = performance.now();
+        this.lastCallDay = 0;
         this.hl = { fastest: null, critics: 0, combo: 0 };
         this.log = []; // 전날 알림이 새 날 모니터에 남지 않게
         this.board.bestCombo = this.counter.bestCombo = 0;
@@ -678,6 +683,10 @@ export class App {
     const aiOn = this.mode === 'online' ? this.onlineBots(s) : this.local.bots.enabled;
     renderChalk(this.els.chalk, s);
     renderClock(this.els.clock, s);
+    if (s.phase === 'open' && s.clock >= BALANCE.phase.openSeconds - LAST_CALL_SEC && this.lastCallDay !== s.day) {
+      this.lastCallDay = s.day;
+      play('bell');
+    }
     const urgent = this.solo ? this.urgent(s) : null;
     if (urgent) this.alertUrgent(urgent);
     renderRadio(this.els.radio, s, this.t.playerId, aiOn, this.solo ? this.badges(s) : null, this.view, this.labels(s), urgent);
@@ -936,6 +945,14 @@ export class App {
   }
 
   /** 온라인 준비 버튼: 누가 기다리는지 함께 */
+  /** 온라인 준비 시간: 모두 누르면 바로 오픈(누른 사람 수 표시) */
+  private prepReadyLabel(s: SharedState): string {
+    const humans = s.players.filter((p) => !p.bot);
+    const me = humans.find((p) => p.id === this.t.playerId);
+    const n = humans.filter((p) => p.ready).length;
+    return me?.ready ? `다른 사람 기다리는 중 (${n}/${humans.length})` : `바로 오픈 (${n}/${humans.length})`;
+  }
+
   private readyLabel(s: SharedState, label: string): string {
     const humans = s.players.filter((p) => !p.bot);
     const me = humans.find((p) => p.id === this.t.playerId);
@@ -985,6 +1002,8 @@ export class App {
 
   private lastCount = 0;
   private prepAt = -1e9;
+  private closeAt = -1e9;
+  private lastCallDay = 0;
   private openAt = -1e9;
   private rcKey = '';
   private rcAt = 0;
@@ -1099,7 +1118,7 @@ export class App {
       html = `<div class="prep-card${performance.now() - this.prepAt < 600 ? ' enter' : ''}">
           <div class="pc-day"><b>${s.day}일 차</b>${dt ? `<span>${esc(dt)}</span>` : ''}</div>
           ${ev ? `<div class="pc-ev"><span class="ev-tag">오늘: ${esc(ev.name)}</span>${esc(ev.desc)}</div>` : `<div class="pc-ev dim">${PREP_HINT[this.view]}</div>`}
-          <div class="pc-foot">오픈까지 <b>${left}</b>초 <button class="arcade yellow" data-act="ready">바로 오픈</button></div>
+          <div class="pc-foot">오픈까지 <b>${left}</b>초 <button class="arcade yellow" data-act="ready">${online ? this.prepReadyLabel(s) : '바로 오픈'}</button></div>
         </div>${left <= 3 && left > 0 ? `<div class="count-big" aria-hidden="true">${left}</div>` : ''}`;
       if (left <= 3 && left > 0 && this.lastCount !== left) play('ding');
       this.lastCount = left;
@@ -1109,7 +1128,10 @@ export class App {
     } else if (online && this.t.online?.status === 'closed' && this.roomCode) {
       html = `<div class="banner small-banner">연결이 끊겼어요 · 다시 연결하는 중… (그동안 AI가 대신 일해요)</div>`;
     } else if (s.phase === 'closing') {
-      html = `<div class="banner small-banner">21:00 마감 · 남은 주문을 마무리하세요</div>`;
+      const left = Object.values(s.orders).filter((o) => o.state === 'open').length + s.line.length;
+      html = `<div class="closed-sign${performance.now() - this.closeAt < 900 ? ' enter' : ''}"><b>CLOSED</b><small>${left ? `남은 주문 ${left}개 마무리` : '마무리 중'}</small></div>`;
+    } else if (s.phase === 'open' && s.clock >= BALANCE.phase.openSeconds - LAST_CALL_SEC && s.clock < BALANCE.phase.openSeconds - LAST_CALL_SEC + 4) {
+      html = `<div class="last-call-tag">🔔 라스트 오더 · 곧 마감이에요</div>`;
     }
     setHtml(this.els.overlay, html);
     this.runReceiptFx();

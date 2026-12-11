@@ -231,7 +231,7 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 }
 
 /* 영업 준비 칠판 카드, 3·2·1, 오픈 순간 */
-.prep-card { pointer-events: auto; position: absolute; top: 210px; left: 560px; transform: translateX(-50%) rotate(-1deg); min-width: 420px; max-width: 640px;
+.prep-card { pointer-events: auto; position: absolute; top: 96px; left: 600px; transform: translateX(-50%) rotate(-1deg); min-width: 420px; max-width: 640px;
   background: #24352c; color: #f3efe2; border: 8px solid #8a5a32; border-radius: 10px; padding: 10px 18px 12px; font-family: var(--hand);
   box-shadow: 0 10px 0 rgba(0, 0, 0, .25), inset 0 0 30px rgba(0, 0, 0, .35); transform-origin: 50% 0; }
 .prep-card.enter { animation: prepIn .5s cubic-bezier(.3, 1.4, .5, 1) both; }
@@ -259,3 +259,25 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 }
 /* 카운터에선 음료 디스펜서를 가리지 않게 손님 창 위로 */
 .stage:has(.scene.view-counter) .prep-card { top: 120px; left: 690px; }
+
+/* 마감: 라스트 오더 시계, CLOSED 간판 */
+.wall-clock.last-call .clock-label { background: var(--ketchup); color: #fff; }
+.wall-clock.last-call .clock-label b { color: #fff; }
+.wall-clock.last-call .face { animation: clockTick 1s steps(1) infinite; }
+@keyframes clockTick { 50% { box-shadow: 0 0 0 4px rgba(229, 57, 43, .55); } }
+.wall-clock.closed .clock-label { background: #5d6870; color: #fff; }
+.last-call-tag { pointer-events: none; position: absolute; top: 250px; left: 560px; transform: translateX(-50%); background: var(--ketchup); color: #fff; font-weight: 800;
+  padding: 8px 18px; border-radius: 30px; font-size: 18px; box-shadow: 0 6px 0 rgba(0, 0, 0, .25); animation: rushIn .45s cubic-bezier(.2, 1.6, .4, 1); white-space: nowrap; }
+.closed-sign { pointer-events: none; position: absolute; top: 70px; left: 1150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
+  background: #2b1810; color: #fff; border: 3px solid #fff; outline: 3px solid #2b1810; border-radius: 10px; padding: 4px 18px 5px; box-shadow: 0 8px 10px rgba(0, 0, 0, .3); transform-origin: 50% 0; }
+.closed-sign::before { content: ''; position: absolute; top: -10px; left: 50%; width: 30px; height: 10px; margin-left: -15px; border: 2px solid #8a7a68; border-bottom: 0; border-radius: 16px 16px 0 0; }
+.closed-sign b { font-family: var(--display); font-weight: 400; font-size: 26px; letter-spacing: 4px; color: #ff5a4a; line-height: 1.1; }
+.closed-sign small { font-size: 13px; color: var(--cream); }
+.closed-sign.enter { animation: signFlip .8s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes signFlip { 0% { transform: translateX(-50%) rotateY(180deg); } 100% { transform: translateX(-50%) rotateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .wall-clock.last-call .face, .closed-sign.enter, .last-call-tag { animation: none; }
+}
+/* 카운터: 문의 OPEN 팻말이 CLOSED로 바뀌고, 큰 간판은 말풍선을 가리지 않게 숨김 */
+.stage:has(.closed-sign) .door::after { content: 'CLOSED'; background: #5d6870; }
+.stage:has(.scene.view-counter) .closed-sign { display: none; }
