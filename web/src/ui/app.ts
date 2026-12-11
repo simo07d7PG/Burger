@@ -1,4 +1,4 @@
-import { sellingMenus } from '../shared/orders';
+import { kindRole, sellingMenus } from '../shared/orders';
 import { LocalTransport } from '../net/local';
 import { SwitchTransport } from '../net/switch';
 import { WsTransport } from '../net/ws';
@@ -206,6 +206,11 @@ export class App {
       if (this.view === 'board') this.board.say(`${msg} · 오래된 패티부터 써요`);
       else if (this.view === 'fry') this.fry.say(`${msg} · 주문만큼만 구워요`);
       return;
+    }
+    // 주방 자리: 내가 만들 것이 든 새 주문표가 오면 모니터가 "띵-동"(카운터는 직접 받으니 생략)
+    if (e.type === 'order.created' && this.view !== 'counter') {
+      const o = this.t.state().orders[e.orderId];
+      if (o && (this.solo || o.lines.some((l) => kindRole(l.kind) === this.view))) play('ticket');
     }
     if (e.type === 'order.done') {
       const o = s.orders[e.orderId];

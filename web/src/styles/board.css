@@ -180,5 +180,4 @@
 .wait-patty .wp-eta { margin-left: 3px; padding: 0 5px; border-radius: 6px; background: #2b2b2b; color: #ffd23c; font-size: 11px; font-variant-numeric: tabular-nums; }
 .wait-patty .wp-eta.soon { background: #2a9d4b; color: #fff; animation: auto-blink .4s steps(2) infinite; }
 /* 기다리던 패티 도착: 트레이가 통통 튀며 금빛 테두리 */
-.drawer.arrived { animation: tray-hop .35s ease-out 2; box-shadow: 0 0 0 3px var(--mustard), 0 0 16px rgba(255, 210, 60, .7); }
-@keyframes tray-hop { 40% { transform: translateY(-6px) scale(1.03); } }
+.drawer.arrived { box-shadow: 0 0 0 3px var(--mustard), 0 0 16px rgba(255, 210, 60, .7); }

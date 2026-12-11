@@ -1,6 +1,6 @@
 import type { Op } from '../shared/ops';
 
-export type Sfx = 'place' | 'wrap' | 'error' | 'ding' | 'trash' | 'register' | 'fanfare' | 'sizzle' | 'sweep' | 'alert' | 'beep' | 'clink' | 'stamp' | 'bell' | 'team';
+export type Sfx = 'place' | 'wrap' | 'error' | 'ding' | 'trash' | 'register' | 'fanfare' | 'sizzle' | 'sweep' | 'alert' | 'beep' | 'clink' | 'stamp' | 'bell' | 'team' | 'ticket';
 
 export interface StationResult<S> {
   state: S;

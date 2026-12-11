@@ -50,7 +50,9 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
           return `<li class="${mine ? 'mine' : ''} ${done ? 'done' : ''}"><span>${esc(nm)} <b class="q">×${l.qty}</b>${mod ? `<em class="mod ${mod[0] === '-' ? 'minus' : 'plus'}">${esc(modName(mod))}</em>` : ''}</span><span class="chk">${done ? '✓' : c[i] > 0 ? `${c[i]}/${l.qty}` : ''}</span></li>`;
         })
         .join('');
-      return `<div class="ticket z-${zone}"><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span>${o.kind ? `<span class="kind k-${o.kind}">${KIND_TAG[o.kind]}</span>` : ''}<span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
+      // 새 주문표: 위에서 미끄러져 들어오며 잠깐 밝게(게임 시각 0.5초)
+      const fresh = el < 0.5 ? ` style="translate:0 ${(-18 * (1 - el / 0.5) ** 2).toFixed(1)}px; filter:brightness(${(1 + 0.6 * (1 - el / 0.5)).toFixed(2)})"` : '';
+      return `<div class="ticket z-${zone}"${fresh}><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span>${o.kind ? `<span class="kind k-${o.kind}">${KIND_TAG[o.kind]}</span>` : ''}<span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
         <div class="sosbar"><i style="width:${100 - pct}%"></i></div><ul>${lines}</ul></div>`;
     })
     .join('');

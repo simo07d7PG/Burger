@@ -4,7 +4,7 @@ import { kindMod, modName, sellingMenus } from '../shared/orders';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { SharedState } from '../shared/types';
 import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
-import { delegate, el, esc, setHtml } from './dom';
+import { delegate, el, esc, hopY, setHtml } from './dom';
 import { ingName } from './format';
 import { boardTarget, waitingPatties } from './coach';
 import { chip, layer } from './art';
@@ -745,7 +745,8 @@ export class BoardView {
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
           const arrived = slot.type && performance.now() - (this.arrivedAt[slot.type] ?? -1e9) < 700 ? 'arrived' : '';
-          return `<div class="drawer ${slot.type ? 'has' : ''} ${stage} ${arrived}" ${slot.type ? `data-src="patty:${slot.type}"` : ''}>
+          const hop = arrived ? ` style="translate:0 ${hopY(this.arrivedAt[slot.type!]).toFixed(1)}px"` : '';
+          return `<div class="drawer ${slot.type ? 'has' : ''} ${stage} ${arrived}"${hop} ${slot.type ? `data-src="patty:${slot.type}"` : ''}>
             <div class="pile">${patties}</div>
             <div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}

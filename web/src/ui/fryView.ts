@@ -9,7 +9,7 @@ import {
   BROIL_TYPES, binAmount, broilerSeconds, createFry, fryCommand, cookEta, isLocked, itemDef, sameEta, shakeDue, sideSendPlan, updateFry,
   type FryCommand, type FryItem, type FryState, type Size,
 } from '../stations/fry';
-import { delegate, el, esc, setHtml } from './dom';
+import { delegate, dropY, el, esc, hopY, setHtml } from './dom';
 import { ingName } from './format';
 import { chip } from './art';
 import { Wiggle, type Kit } from './kit';
@@ -583,7 +583,10 @@ export class FryView {
           .map((p) => {
             const prog = Math.min(1, 1 - (p.doneAt - now) / broilerSeconds(s, bal));
             // 얼어 있던 패티가 레인을 지나며 점점 갈색으로 익어요(마지막 15%는 지글지글).
-            return `<span class="bp-belt ${prog > 0.85 ? 'sizzle' : ''}" style="left:${(prog * 88).toFixed(1)}%; --prog:${prog.toFixed(2)}">${chip(p.type, 'm')}</span>`;
+            // 레인 HTML은 매 프레임 바뀌어 CSS 애니메이션이 다시 시작되므로 떨림·불꽃도 시간으로 계산해요.
+            const t = performance.now();
+            const sz = prog > 0.85 ? `; --jit:${Math.floor(t / 60) % 2}; --sp:${((t % 400) / 400).toFixed(2)}` : '';
+            return `<span class="bp-belt ${prog > 0.85 ? 'sizzle' : ''}" style="left:${(prog * 88).toFixed(1)}%; --prog:${prog.toFixed(2)}${sz}">${chip(p.type, 'm')}</span>`;
           })
           .join('');
         return `<div class="lane ${ready ? 'ready' : ''}" data-drop="lane:${i}"><div class="feed">${ready ? '넣기' : '…'}</div><div class="belt">${ps}<div class="flame"></div></div></div>`;
@@ -598,7 +601,7 @@ export class FryView {
     const dropping = performance.now() - this.panDropAt < 350;
     const panGroups = BROIL_TYPES.map((t) => [t, s.pan.filter((p) => p.type === t).length] as const)
       .filter(([, n]) => n > 0)
-      .map(([t, n]) => `<div class="pan-grp" data-src="pan:${t}">${Array.from({ length: n }, (_, k) => `<span class="${dropping && k === n - 1 && s.pan.at(-1)?.type === t ? 'drop' : ''}" style="--k:${k}">${chip(t, 'm')}</span>`).join('')}</div>`)
+      .map(([t, n]) => `<div class="pan-grp" data-src="pan:${t}">${Array.from({ length: n }, (_, k) => `<span style="--k:${k}${dropping && k === n - 1 && s.pan.at(-1)?.type === t ? `; translate:0 ${dropY(this.panDropAt).toFixed(1)}px` : ''}">${chip(t, 'm')}</span>`).join('')}</div>`)
       .join('');
     const panFull = s.pan.length >= bal.broiler.exitTray;
     setHtml(
@@ -635,7 +638,8 @@ export class FryView {
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
           const hop = slot.type && performance.now() - (this.phuInAt[slot.type] ?? -1e9) < 700 ? 'arrived' : '';
-          return `<div class="drawer ${stg} ${hop}"><div class="pile">${patties}</div><div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
+          const hopStyle = hop ? ` style="translate:0 ${hopY(this.phuInAt[slot.type!]).toFixed(1)}px"` : '';
+          return `<div class="drawer ${stg} ${hop}"${hopStyle}><div class="pile">${patties}</div><div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
             ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : ''}</div>`;
         })

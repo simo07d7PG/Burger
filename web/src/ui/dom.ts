@@ -29,3 +29,20 @@ export function delegate(root: HTMLElement, fn: (act: string, target: HTMLElemen
     fn(t.dataset.act!, t);
   });
 }
+
+/**
+ * 매 프레임 다시 그리는 화면에서도 보이는 '통통' 위치(px, 위가 음수).
+ * CSS 애니메이션은 innerHTML이 바뀔 때마다 처음부터 다시 시작해 멈춘 것처럼 보이므로 시간으로 직접 계산합니다.
+ */
+export function hopY(t0: number, dur = 700, amp = 6, hops = 2): number {
+  const k = (performance.now() - t0) / dur;
+  if (k < 0 || k >= 1) return 0;
+  return -amp * Math.abs(Math.sin(k * hops * Math.PI)) * (1 - k * 0.5);
+}
+
+/** 위에서 떨어져 들어오는 위치(px): 처음 -from에서 0으로 */
+export function dropY(t0: number, dur = 350, from = 26): number {
+  const k = (performance.now() - t0) / dur;
+  if (k < 0 || k >= 1) return 0;
+  return -from * (1 - k) * (1 - k);
+}
