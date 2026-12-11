@@ -95,7 +95,7 @@ function runDay(seed: number) {
     actF: team.workers.fry.actions,
     actC: team.workers.counter.actions,
     stallB: JSON.stringify(team.workers.board.stalls),
-    hands: MODE === 'solo' ? (['board', 'fry', 'counter'] as Role[]).map((r) => `${r[0]}:` + Object.entries(team.workers[r].handCounts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k}${v}`).join(',')).join(' ') : '',
+    hands: MODE === 'solo' || process.env.HANDS ? (['board', 'fry', 'counter'] as Role[]).map((r) => `${r[0]}:` + Object.entries(team.workers[r].handCounts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k}${v}`).join(',')).join(' ') : '',
     expired: Object.entries(exp).map(([k, v]) => `${k.replace('patty_', '')}:${v}`).join(' '),
   };
 }

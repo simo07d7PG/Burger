@@ -128,3 +128,19 @@ describe('sideSendPlan (사이드 받침 쓸어 보내기)', () => {
     expect(sideSendPlan(['nugget'], tray, { 'side:nugget': 9 })).toEqual(['nugget', 'nugget', 'nugget']);
   });
 });
+
+describe('출구 팬 쓸어 옮기기(81라운드)', () => {
+  it('훑은 종류마다 pan.move를 이어 하면 자리가 있는 만큼 모두 보관함으로', () => {
+    let s = createFry();
+    s.pan = [{ type: 'patty_beef', at: 0 }, { type: 'patty_beef', at: 0 }, { type: 'patty_big', at: 0 }];
+    const ops: unknown[] = [];
+    for (const t of ['patty_beef', 'patty_big']) {
+      const r = fryCommand(s, { type: 'pan.move', patty: t, room: 3 }, 0);
+      expect(r.ok).toBe(true);
+      ops.push(...r.ops);
+      s = r.state;
+    }
+    expect(s.pan).toEqual([]);
+    expect(ops).toEqual([{ type: 'phu.put', pattyType: 'patty_beef', count: 2 }, { type: 'phu.put', pattyType: 'patty_big', count: 1 }]);
+  });
+});

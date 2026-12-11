@@ -340,6 +340,12 @@ export class FryAI extends Worker<FryState> {
       const pick = this.pickFry(short);
       if (pick && (s.freezer[pick.item] ?? 0) > 0) {
         this.want[free] = pick.qty;
+        // 사람 흉내(밸런스 HUMAN/솔로)는 봉지를 대고 있는 한 동작에 원하는 만큼 부어요.
+        if (this.intervalOverride) {
+          let ok = false;
+          for (let k = 0; k < pick.qty; k++) ok = this.run({ type: 'basket.add', basket: free, item: pick.item }) || ok;
+          return ok;
+        }
         return this.run({ type: 'basket.add', basket: free, item: pick.item });
       }
     }

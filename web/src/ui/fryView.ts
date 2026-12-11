@@ -185,7 +185,7 @@ export class FryView {
       }
     }
     this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pour: null, wiggle: null, fill: 0, over: false };
-    if (kind === 'side') this.carry.picks = [arg];
+    if (kind === 'side' || kind === 'pan') this.carry.picks = [arg];
     if (src === 'salt') this.carry.wiggle = new Wiggle('y', 16);
     if (kind === 'basket' && shakeDue(this.state.baskets[Number(arg)], this.now())) this.carry.wiggle = new Wiggle('x', 14);
     this.kit.hold(this.ghostHtml(src), `carry-fry carry-${kind}`);
@@ -196,7 +196,10 @@ export class FryView {
   private ghostHtml(src: string): string {
     const [kind, arg] = src.split(':');
     if (kind === 'frz') return `<div class="g-frz">${itemArt(arg, 'frozen')}</div>`;
-    if (kind === 'pan') return `<div class="g-pan">${chip(arg, 'l')}${chip(arg, 'l')}</div>`;
+    if (kind === 'pan') {
+      const list = this.carry?.picks ?? [arg];
+      return `<div class="g-pan">${list.map((t) => chip(t, 'l')).join('')}${list.length > 1 ? `<b class="g-count">×${list.length}</b>` : ''}</div>`;
+    }
     if (kind === 'side') {
       const list = this.carry?.picks ?? [arg];
       return `<div class="g-side">${list.map((k, i) => `<span class="sbox" style="--i:${i}">${itemArt(k)}</span>`).join('')}${list.length > 1 ? `<b class="g-count">×${list.length}</b>` : ''}</div>`;
@@ -233,9 +236,10 @@ export class FryView {
     // 사이드를 든 채 받침의 다른 사이드 위를 지나가면 함께 집습니다.
     if (c.picks) {
       const over = this.kit.attrAt(ev.clientX, ev.clientY, 'src', this.root);
-      if (over?.startsWith('side:') && !c.picks.includes(over.slice(5))) {
-        c.picks.push(over.slice(5));
-        this.kit.hold(this.ghostHtml(c.src), 'carry-fry carry-side');
+      const pre = `${kind}:`;
+      if (over?.startsWith(pre) && !c.picks.includes(over.slice(pre.length))) {
+        c.picks.push(over.slice(pre.length));
+        this.kit.hold(this.ghostHtml(c.src), kind === 'pan' ? 'carry-fry' : 'carry-fry carry-side');
         this.root.querySelector(`[data-src="${over}"]`)?.classList.add('swept');
         playSweep(c.picks.length);
       }
@@ -383,11 +387,16 @@ export class FryView {
     }
     if (kind === 'pan') {
       if (tk !== 'phu') return void this.kit.pop('패티 보관함으로 옮겨요', cx, cy, 'dim');
-      const before = this.state.pan.filter((p) => p.type === arg).length;
-      if (this.dispatch({ type: 'pan.move', patty: arg, room: this.phuRoom(arg) })) {
-        const moved = before - this.state.pan.filter((p) => p.type === arg).length;
-        this.kit.pop(`${ingName(arg)} +${moved}`, cx, cy - 30, 'hot');
-      }
+      // 팬의 다른 패티 묶음 위를 지나왔으면 그 종류들도 한꺼번에 옮깁니다.
+      const types = c.picks?.length ? c.picks : [arg];
+      const before = this.state.pan.length;
+      let kinds = 0;
+      for (const t of types) if (this.dispatch({ type: 'pan.move', patty: t, room: this.phuRoom(t) }, types.length > 1)) kinds++;
+      const moved = before - this.state.pan.length;
+      if (types.length > 1 && kinds > 0) {
+        play('wrap');
+        this.kit.pop(`착착! 패티 ${moved}장`, cx, cy - 30, 'gold');
+      } else if (kinds > 0) this.kit.pop(`${ingName(arg)} +${moved}`, cx, cy - 30, 'hot');
       return;
     }
     if (kind === 'basket') {

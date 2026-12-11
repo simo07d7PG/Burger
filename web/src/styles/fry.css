@@ -172,5 +172,5 @@
 @keyframes smoke { from { transform: translateY(0) scale(.6); opacity: .9; } to { transform: translateY(-70px) scale(1.6); opacity: 0; } }
 .g-side { position: relative; }
 .g-side .sbox + .sbox { margin-left: -14px; transform: rotate(calc(var(--i) * 7deg)); }
-.tray-item.swept { animation: passswept .3s ease-out; }
-@media (prefers-reduced-motion: reduce) { .tray-item.swept { animation: none; } }
+.tray-item.swept, .pan-grp.swept { animation: passswept .3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tray-item.swept, .pan-grp.swept { animation: none; } }
