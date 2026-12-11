@@ -253,6 +253,8 @@ export class App {
   private fit(stage: HTMLElement): void {
     const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
     stage.style.transform = `scale(${scale})`;
+    // 휴대폰처럼 많이 줄어들면 작은 글씨를 키웁니다.
+    stage.classList.toggle('small-screen', scale < 0.62);
   }
 
   /** 내가 맡을 포지션. 나머지 포지션은 자동 처리(스텁)가 맡습니다. */
@@ -697,6 +699,8 @@ export class App {
   private chatPrev: { phu: number; fries: number; burgers: number } | null = null;
   private chat(role: Role | null, kind: keyof typeof CHATTER, force = false): void {
     if (this.mode !== 'ai') return;
+    // 1일 차 안내 말풍선과 겹치지 않게
+    if (!this.els.coach.classList.contains('hidden')) return;
     const bots = this.local.bots;
     const ais = (['board', 'fry', 'counter'] as Role[]).filter((r) => bots.enabled[r]);
     const who = role && bots.enabled[role] ? role : role ? null : ais[Math.floor(Math.random() * ais.length)];

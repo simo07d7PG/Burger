@@ -181,3 +181,12 @@
 .wall-clock { cursor: pointer; z-index: 3; }
 .wall-clock:hover { filter: brightness(1.12); }
 .stage.menu .coach, .stage.menu .chatter, .stage.menu .rush-banner { display: none; }
+/* 색만으로 구분하지 않도록 모양도 함께 */
+.z-red .tk-head .sos::before { content: '⏰'; font-size: .8em; margin-right: 2px; }
+.drawer.warn .dlabel::after { content: ' !'; color: #f0b400; font-weight: 800; }
+.drawer.old .dlabel::after { content: ' ⚠'; color: #ff6a5a; }
+/* 작은 화면(휴대폰 가로): 작은 글씨를 키움 */
+.stage.small-screen .tk-head .sos, .stage.small-screen .shortage .need, .stage.small-screen .dlabel, .stage.small-screen .uhc-top,
+.stage.small-screen .chute-label, .stage.small-screen .bin-lip, .stage.small-screen .clock-label, .stage.small-screen .tk-head .ch,
+.stage.small-screen .tk-line, .stage.small-screen .tab-pos { font-size: 16px; }
+.stage.small-screen .cut-hint, .stage.small-screen .build-tag, .stage.small-screen .coach-text { font-size: 17px; }
