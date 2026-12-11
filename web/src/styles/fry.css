@@ -180,3 +180,7 @@
 .g-pan.multi .gp:first-child { margin-left: 0; }
 @keyframes gpIn { from { transform: translateY(8px) scale(.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .g-pan.multi .gp { animation: none; } }
+/* 브로일러 3레인 자동 옮기기: 보관함 테두리 반짝 + '자동' 꼬리표 */
+.fry .uhc.auto-in { box-shadow: 0 0 0 4px #7fd6ff, 0 0 20px #7fd6ff; transition: box-shadow .2s; }
+.fry .auto-chip { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #2a9fd6; color: #fff; font-size: 11px; animation: auto-pop .35s ease-out; }
+@keyframes auto-pop { from { transform: scale(.4); opacity: 0; } }

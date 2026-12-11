@@ -59,6 +59,8 @@ export class FryView {
   get talking(): boolean {
     return !!this.msg && performance.now() < this.msg.until;
   }
+  /** 브로일러 3레인이 패티를 보관함에 저절로 옮긴 때(보관함 테두리 반짝 + 자동 표시) */
+  private autoAt = -1e9;
   private combo = 0;
   /** 바스켓별로 완료 알림을 낸 doneAt */
   private beeped: number[] = [];
@@ -503,7 +505,7 @@ export class FryView {
     // 혼자 하기, 또는 브로일러 3레인(자동 슬라이드)을 샀으면 다 구운 패티가 보관함으로 저절로 들어가요.
     const autoPan = this.solo || !!shared.owned.upgrades.broilerLane;
     if (autoPan && this.canWork()) {
-      for (const t of BROIL_TYPES) if (this.state.pan.some((p) => p.type === t) && this.phuRoom(t) > 0) this.dispatch({ type: 'pan.move', patty: t, room: this.phuRoom(t) }, true);
+      for (const t of BROIL_TYPES) if (this.state.pan.some((p) => p.type === t) && this.phuRoom(t) > 0 && this.dispatch({ type: 'pan.move', patty: t, room: this.phuRoom(t) }, true) && !this.solo) this.autoAt = performance.now();
     }
     if (this.solo && this.canWork()) {
       this.state.baskets.forEach((b, i) => shakeDue(b, now) && this.dispatch({ type: 'basket.shake', basket: i }, true));
@@ -589,7 +591,7 @@ export class FryView {
     const ph = bal.phu;
     setHtml(
       this.els.phu,
-      `<div class="uhc" data-drop="phu"><div class="uhc-top">패티 보관함</div>${st.phu
+      `<div class="uhc ${performance.now() - this.autoAt < 900 ? 'auto-in' : ''}" data-drop="phu"><div class="uhc-top">패티 보관함${performance.now() - this.autoAt < 900 ? '<b class="auto-chip">자동</b>' : ''}</div>${st.phu
         .map((slot) => {
           const oldest = slot.patties[0];
           const age = oldest ? now - oldest.enteredAt : 0;

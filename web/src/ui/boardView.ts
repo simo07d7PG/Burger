@@ -253,6 +253,8 @@ export class BoardView {
   private lever: { y: number } | null = null;
   private leverAt = -1e9;
   private pulledAt = -1e9;
+  /** 4구 토스터가 번을 저절로 넣은 때(레버가 혼자 내려가고 AUTO 표시) */
+  private autoAt = -1e9;
   private onDown(ev: PointerEvent): void {
     if (ev.button !== 0) return;
     if (!this.carry && (ev.target as HTMLElement).closest('.lever') && this.canWork()) {
@@ -694,7 +696,9 @@ export class BoardView {
     if (autoToast && this.canWork()) {
       const st = this.state;
       const loading = st.toaster.filter((t) => t !== null).length;
-      if (st.rack + loading < bal0.board.rackMax && st.bins.bun > 0 && st.toaster.some((t) => t === null)) this.dispatch({ type: 'toaster.load' }, true);
+      if (st.rack + loading < bal0.board.rackMax && st.bins.bun > 0 && st.toaster.some((t) => t === null) && this.dispatch({ type: 'toaster.load' }, true) && !this.solo) {
+        this.autoAt = this.pulledAt = performance.now();
+      }
     }
     if (this.solo && this.canWork()) {
       this.state = { ...this.state, toaster: this.state.toaster.map((t) => (t === null ? null : Math.min(t, now))) };
@@ -740,7 +744,7 @@ export class BoardView {
     const rack = Array.from({ length: bal.board.rackMax }, (_, i) => (i < s.rack ? `<div class="rbun">${layer('bun_bottom')}</div>` : '')).join('');
     setHtml(
       this.els.toaster,
-      `<div class="toaster-body" data-act="toaster"><div class="tslots">${slots}</div><div class="lever-groove"></div><div class="lever ${performance.now() - this.pulledAt < 350 ? 'pulled' : ''}" title="아래로 당기면 한 번에"></div><div class="tag">TOAST</div></div>
+      `<div class="toaster-body ${performance.now() - this.autoAt < 900 ? 'auto' : ''}" data-act="toaster"><div class="tslots">${slots}</div><div class="lever-groove"></div><div class="lever ${performance.now() - this.pulledAt < 350 ? 'pulled' : ''}" title="아래로 당기면 한 번에"></div><div class="tag">${performance.now() - this.autoAt < 900 ? 'AUTO' : 'TOAST'}</div></div>
        <div class="tray-rack ${crisp ? 'crisp' : ''}" ${s.rack > 0 ? 'data-src="bun"' : ''}>${rack || '<span class="hint">구운 번</span>'}</div>
        <div class="bun-cart"><b>${s.bins.bun}</b> 번 ${s.bins.bun <= 3 ? `<button class="tab ${s.lockBin === 'bun' ? 'on' : 'warn'}" data-act="restock:bun">${s.lockBin === 'bun' ? '채우는 중' : '채우기'}</button>` : ''}</div>`,
     );

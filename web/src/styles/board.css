@@ -172,3 +172,7 @@
 @media (prefers-reduced-motion: reduce) { .wait-patty { animation: none; } }
 .recipe.featured { background: rgba(255, 210, 58, .35); border-radius: 6px; padding-left: 4px; }
 .recipe.featured .rn { color: #b4321d; font-weight: 800; }
+/* 4구 토스터 자동 투입: 레버가 혼자 내려가고 이름표가 AUTO로 반짝 */
+.toaster-body.auto { box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .12), 0 8px 8px rgba(0, 0, 0, .3), 0 0 0 4px #7fd6ff, 0 0 18px #7fd6ff; }
+.toaster-body.auto .tag { color: #2a9fd6; animation: auto-blink .3s steps(2) 3; }
+@keyframes auto-blink { 50% { opacity: .35; } }
