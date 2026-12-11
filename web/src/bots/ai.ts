@@ -186,7 +186,11 @@ export class BoardAI extends Worker<BoardState> {
       let ok = false;
       for (let k = 0; k < recipe.length; k++) {
         const ing = recipe[k];
-        if (ing === 'bun_top' || PATTY_TYPES.includes(ing) || (this.state.bins[ing] ?? 0) <= 0) break;
+        if (ing === 'bun_top' || PATTY_TYPES.includes(ing) || (this.state.bins[ing] ?? 0) <= 0) {
+          // 느린 사람 흉내: 쌓는 순서는 상관없어서 실제 화면에서는 패티 칸을 건너뛰고 토핑을 한 번에 쓸어 담습니다.
+          if (this.intervalOverride) continue;
+          break;
+        }
         if (!this.run({ type: 'add', ingredient: ing, dx: 0 })) break;
         ok = true;
       }
