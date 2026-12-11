@@ -48,6 +48,11 @@ export const SHOP_DESC: Record<string, string> = {
 };
 
 /** 사면 하루에 얼마쯤 더 버는지(신입 AI 동료와 3일 차, 보관함 확장 기준, 이벤트 없음 600판 평균, 92라운드) */
+/** 여러 단계 장비의 다음 단계 효과(1단계를 산 뒤 카드에 보여 줌) */
+export const SHOP_PAY_NEXT: Record<string, string> = {
+  phuSlot: '2단계는 하루 +0.3만 원쯤 · 무한 영업에서 천천히',
+};
+
 export const SHOP_PAY: Record<string, string> = {
   phuSlot: '하루 +7만 원쯤 · 3일 차부터 꼭',
   fryerBasket: '하루 +2.5만 원쯤',

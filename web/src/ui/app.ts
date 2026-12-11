@@ -19,7 +19,7 @@ import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
-import { CHATTER, FIRST_DAY, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, pickArt } from './copy';
+import { CHATTER, FIRST_DAY, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, SHOP_PAY_NEXT, pickArt } from './copy';
 import { isMuted, play, setMuted } from './sfx';
 
 /** 무전기 알리기 → 대답하는 AI 자리와 말 */
@@ -991,7 +991,8 @@ export class App {
       const lvl = it.kind === 'upgrade' && it.max > 1 ? ` (${s.owned.upgrades[it.id] ?? 0}/${it.max})` : '';
       const recText = best?.id !== it.id ? '' : it.id === 'phuSlot' && s.day === 1 ? '내일 새우 패티가 추가돼 칸이 모자라요' : best.days <= 1 ? '하루면 본전' : `${Math.ceil(best.days)}일이면 본전`;
       const rec = !!recText;
-      return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>${!owned && SHOP_PAY[it.id] ? `<div class="si-pay">${esc(SHOP_PAY[it.id])}</div>` : ''}
+      const pay = it.kind === 'upgrade' && (s.owned.upgrades[it.id] ?? 0) > 0 ? (SHOP_PAY_NEXT[it.id] ?? SHOP_PAY[it.id]) : SHOP_PAY[it.id];
+      return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>${!owned && pay ? `<div class="si-pay">${esc(pay)}</div>` : ''}
         ${owned ? '<span class="si-owned">보유</span>' : `<button class="arcade ${s.money >= it.price ? 'yellow' : 'grey'} small" data-act="buy:${it.id}">${won(it.price)}</button>`}</div>`;
     };
     return `<div class="shop-board"><div class="sb-head"><b>상점</b><span>자금 <b>${won(s.money)}</b></span></div>

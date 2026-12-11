@@ -56,10 +56,11 @@ export function shopItem(id: string): ShopItem | undefined {
 
 /**
  * 상점 품목이 하루 순이익을 얼마나 늘리는지(원). 신입 AI 3명, 3일 차, 600회 평균(92~94라운드 측정, README 표).
- * 상점 '추천'이 본전 뽑는 날짜를 계산할 때 씁니다. 장비는 첫 단계 기준입니다.
+ * 상점 '추천'이 본전 뽑는 날짜를 계산할 때 씁니다. 여러 단계 장비는 단계마다 값을 둡니다.
  */
-export const SHOP_GAIN: Record<string, number> = {
-  phuSlot: 72000,
+export const SHOP_GAIN: Record<string, number | number[]> = {
+  // 2단계는 3일 차 +0.3만, 5일 차 +0.4만(98라운드 600회): 캠페인 안에서는 본전을 못 뽑아요.
+  phuSlot: [72000, 3500],
   'burger:bulgogi': 41000,
   'burger:bacondeluxe': 32000,
   fryerBasket: 25000,
@@ -91,9 +92,11 @@ export function recommendShop(
   const left = s.endless ? Infinity : campaignDays - s.day;
   let best: ShopRec | null = null;
   for (const it of items) {
-    const gain = SHOP_GAIN[it.id] ?? 0;
+    const lvl = it.kind === 'menu' ? (s.owned.menus.includes(it.id) ? 1 : 0) : (s.owned.upgrades[it.id] ?? 0);
+    if (lvl >= it.max) continue;
+    const g = SHOP_GAIN[it.id] ?? 0;
+    const gain = Array.isArray(g) ? (g[lvl] ?? 0) : lvl === 0 ? g : 0;
     if (gain <= 0 || it.price > s.money) continue;
-    if (it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) > 0) continue;
     const days = it.price / gain;
     if (days > left) continue;
     if (!best || days < best.days) best = { id: it.id, days };

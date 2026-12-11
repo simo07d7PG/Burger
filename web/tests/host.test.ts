@@ -389,3 +389,12 @@ describe('상점 추천', () => {
     expect(recommendShop({ ...st(80000, 4, { phuSlot: 1 }, ['burger:bulgogi', 'burger:ice', 'burger:bacondeluxe']), endless: true }, 5)?.id).toBe('burger:haejang');
   });
 });
+
+describe('상점 추천 단계', () => {
+  it('보관함 2단계는 캠페인 안에서 본전을 못 뽑아 추천하지 않고, 무한 영업에서는 다른 품목이 다 있으면 추천', () => {
+    const all = ['burger:bulgogi', 'burger:bacondeluxe', 'burger:ice', 'burger:haejang', 'burger:doublecheese', 'side:onionring', 'side:cheesestick', 'dessert:sundae', 'dessert:shake'];
+    const ups = { phuSlot: 1, fryerBasket: 1, packStation: 1, dispenser: 1, toaster4: 1, kiosk: 1, broilerLane: 1 };
+    expect(recommendShop({ money: 1e6, day: 3, owned: { menus: all, upgrades: ups } }, 5)).toBeNull();
+    expect(recommendShop({ money: 1e6, day: 7, endless: true, owned: { menus: all, upgrades: ups } }, 5)?.id).toBe('phuSlot');
+  });
+});
