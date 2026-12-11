@@ -90,6 +90,8 @@ export class App {
   private playLog: Record<string, unknown>[] = [];
   /** 내가 마지막으로 조작한 게임 시각과 '할 일 없음' 통계(영업 중) */
   private idle = { last: -1, max: 0, over20: 0, over20Sec: 0 };
+  /** 오늘 내 자리 장비가 꽉 차서 할 일을 못 넣은 시간(게임 초): 영수증 내일 팁에서 장비를 권합니다 */
+  private jam = { fryerBasket: 0, packStation: 0, open: 0, at: -1 };
   private view: Role = 'board';
   private board: BoardView;
   private fry: FryView;
@@ -585,7 +587,7 @@ export class App {
         this.recordDay(s);
         play(s.phase === 'gameover' ? 'error' : 'fanfare');
       }
-      if (s.phase === 'open') this.idle.last = s.time;
+      if (s.phase === 'open') { this.idle.last = s.time; this.jam = { fryerBasket: 0, packStation: 0, open: 0, at: s.time }; }
       if (s.phase === 'closing') {
         this.closeAt = performance.now();
         play('bell');
@@ -644,6 +646,7 @@ export class App {
     if (this.view === 'counter' || this.solo) this.counter.render(s);
     this.renderOverlay(s);
     this.renderCoach(s);
+    this.trackJam(s);
     this.renderRush(s);
     this.watchChatter(s);
     this.debug.render();
@@ -924,6 +927,36 @@ export class App {
     return parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '';
   }
 
+  /** 바스켓·포장 자리가 모두 찬 채로 더 할 일이 밀려 있던 시간을 셉니다(내 자리만, 혼자 하기는 둘 다). */
+  private trackJam(s: SharedState): void {
+    const j = this.jam;
+    const dt = j.at >= 0 ? s.time - j.at : 0;
+    j.at = s.time;
+    if (s.phase !== 'open' || dt <= 0 || dt > 2) return;
+    j.open += dt;
+    const open = Object.values(s.orders).filter((o) => o.state === 'open');
+    if ((this.view === 'fry' || this.solo) && this.fry.state.baskets.every((b) => b.state !== 'empty')) {
+      const short = computeShortage(open, s.pass, sharedBags(s), 'fry');
+      if (Object.keys(short).some((k) => k.startsWith('fries:') || k.startsWith('side:'))) j.fryerBasket += dt;
+    }
+    if ((this.view === 'counter' || this.solo) && this.counter.state.packs.every((p) => p) && open.some((o) => !this.counter.state.packs.some((p) => p?.orderId === o.id))) j.packStation += dt;
+  }
+
+  /** 장비가 꽉 차 밀린 시간이 길었고 그 장비를 아직 안 샀으면 그걸 권합니다 */
+  private jamTip(failed: number): [number, string] | null {
+    const s = this.t.state();
+    const best = (['fryerBasket', 'packStation'] as const)
+      .filter((id) => !(s.owned.upgrades[id] ?? 0))
+      .map((id) => [id, this.jam[id]] as const)
+      .sort((a, b) => b[1] - a[1])[0];
+    const share = this.jam.open > 0 ? best ? best[1] / this.jam.open : 0 : 0;
+    if (!best || share < 0.15 || failed === 0) return null;
+    const it = shopItem(best[0]);
+    if (!it) return null;
+    const what = best[0] === 'fryerBasket' ? '바스켓이 모두 차서 감자·사이드를 못 넣은' : '포장 자리가 모두 차서 새 주문표를 못 놓은';
+    return [failed * 3 + 1, `${what} 때가 영업의 ${Math.round(share * 100)}%였어요. 상점의 "${it.name}"(${won(it.price)})가 바로 도와요`];
+  }
+
   /** 영수증 하단: 오늘 돈이 샌 곳 한 줄 + 내일 팁 한 줄 */
   /** 할 말이 없을 때의 내일 팁: 상점 추천 품목을 이름과 본전 날짜로 알려 줍니다. */
   private shopTip(good: boolean): string {
@@ -949,6 +982,8 @@ export class App {
       [st.itemErrors * 1.5, '빠진 것·잘못 담긴 것이 있었어요. 전달 전에 영수증을 한 번 더 봐요'],
       [st.wasted * 0.6, '버린 음식이 많았어요. 주문 화면을 보고 필요한 만큼만 만들어요'],
     ];
+    const jt = this.jamTip(st.ordersFailed);
+    if (jt) tips.push(jt);
     tips.sort((a, b) => b[0] - a[0]);
     const tip = total === 0 && st.ordersFailed > 0 ? `주문이 하나도 나가지 못했어요. 손가락 안내를 따라 ${this.solo ? '무전기 탭을 오가며' : `내 자리(${ROLE_NAME[this.view]}) 음식부터`} 만들어 보세요` : tips[0][0] >= 3 ? tips[0][1] : this.shopTip(r.net >= 0);
     return `<div class="rc-cause">${leaks.length ? `<div><b>돈이 샌 곳</b> ${leaks.slice(0, 2).map((l) => l[1]).join(' · ')}</div>` : ''}<div><b>내일 팁</b> ${tip}</div></div>`;
