@@ -54,6 +54,8 @@ export class DebugPanel {
         this.api.setView(v as Role);
         break;
       case 'day':
+        // 6일 차 이상은 무한 영업 상태로 시작(주말 특수 확인용)
+        if (Number(v) > DAYS.length) h.state.endless = true;
         h.startDay(Number(v));
         break;
       case 'state':
@@ -80,6 +82,7 @@ export class DebugPanel {
        <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}${btn('spawn:dine.kid', '+어린이')}</div>
        <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
        <div class="row">날짜 ${DAYS.map((x) => x.day).map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
+       <div class="row">무한 ${[6, 8, 11].map((d) => btn(`day:${d}`, `${d}일 차${d % 3 === 2 ? '(주말)' : ''}`, s.day === d)).join('')}</div>
        <div class="row">화면 ${roles.map((r) => btn(`view:${r}`, ROLE_NAME[r], this.api.view() === r)).join('')}</div>
        <div class="row">AI ${roles.map((r) => btn(`stub:${r}`, `${ROLE_NAME[r]} ${t.bots.enabled[r] ? 'ON' : 'OFF'}`, t.bots.enabled[r])).join('')}</div>
        <div class="row">실력 ${btn('skill:rookie', '신입', t.bots.workers.board.skill === 'rookie')}${btn('skill:pro', '숙련', t.bots.workers.board.skill === 'pro')}</div>
