@@ -151,11 +151,12 @@ export class Host {
     const mix = EVENTS.mixByDay[Math.min(s.day, EVENTS.mixByDay.length) - 1];
     const ev = eventDef(s.event);
     const critic = mix.critic * (ev?.criticMult ?? 1);
+    const group = mix.group * (dayDef(s.day).groupMult ?? 1);
     const x = this.rng((r) => r.next());
     if (x < mix.rush) return 'rush';
     if (x < mix.rush + critic) return 'critic';
-    if (x < mix.rush + critic + mix.group) return 'group';
-    if (x < mix.rush + critic + mix.group + (mix.kid ?? 0)) return 'kid';
+    if (x < mix.rush + critic + group) return 'group';
+    if (x < mix.rush + critic + group + (mix.kid ?? 0)) return 'kid';
     return undefined;
   }
 
