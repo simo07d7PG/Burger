@@ -148,7 +148,7 @@
 /* 첫 플레이 안내 */
 .coach { position: absolute; z-index: 30; pointer-events: none; translate: -50% -100%; display: flex; flex-direction: column; align-items: center; transition: left .25s, top .25s; }
 .coach.hidden { display: none; }
-.coach-text { background: #fffbe6; color: var(--brown); border: 3px solid var(--mustard); border-radius: 12px; padding: 4px 12px; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 0 rgba(0, 0, 0, .2); }
+.coach-text { transform: translateX(var(--dx, 0)); background: #fffbe6; color: var(--brown); border: 3px solid var(--mustard); border-radius: 12px; padding: 4px 12px; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 0 rgba(0, 0, 0, .2); }
 .coach-arrow { width: 0; height: 0; border: 14px solid transparent; border-top: 20px solid var(--mustard); margin-top: -2px; animation: coachbob .7s ease-in-out infinite alternate; }
 @keyframes coachbob { to { transform: translateY(8px); } }
 .coach-toggle, .mute-toggle { position: absolute; z-index: 33; top: 3px; width: 26px; height: 22px; padding: 0; font-size: 13px; line-height: 22px; text-align: center;
@@ -198,3 +198,8 @@
 .rush-banner b em { font-size: 15px; }
 .rush-banner span { font-size: 14px; }
 .rush-banner small { font-size: 12px; }
+
+/* 안내 말풍선: 위가 막히면 대상 아래로, 둘 다 막히면 화살표만 */
+.coach.below { translate: -50% 0; flex-direction: column-reverse; }
+.coach.below .coach-arrow { border-top: 0; border-bottom: 20px solid var(--mustard); margin: 0 0 -2px; }
+.coach.mini .coach-text { display: none; }

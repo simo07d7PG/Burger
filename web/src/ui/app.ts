@@ -852,15 +852,32 @@ export class App {
     }
     const st = this.stageEl.getBoundingClientRect();
     const scale = st.width / 1280;
-    const r = target.getBoundingClientRect();
-    const x = (r.left + r.width / 2 - st.left) / scale;
-    const y = (r.top - st.top) / scale;
-    this.els.coach.classList.remove('hidden');
-    // 말풍선이 화면 밖으로 잘리지 않게(작은 화면에선 글씨가 커져 폭이 넓어요)
-    const half = Math.max(100, this.els.coach.offsetWidth / 2 + 6);
-    this.els.coach.style.left = `${Math.min(1280 - half, Math.max(half, x))}px`;
-    this.els.coach.style.top = `${Math.max(70, y)}px`;
-    setHtml(this.els.coach, `<div class="coach-text">${esc(hint.text)}</div><div class="coach-arrow"></div>`);
+    const toStage = (b: DOMRect) => ({ l: (b.left - st.left) / scale, t: (b.top - st.top) / scale, r: (b.right - st.left) / scale, b: (b.bottom - st.top) / scale });
+    const tr = toStage(target.getBoundingClientRect());
+    const x = (tr.l + tr.r) / 2;
+    const c = this.els.coach;
+    c.classList.remove('hidden');
+    setHtml(c, `<div class="coach-text">${esc(hint.text)}</div><div class="coach-arrow"></div>`);
+    // 가리면 안 되는 것: 가리키는 대상, 손님 말풍선·태그, 준비 카드
+    const keep = [tr, ...[...this.stageEl.querySelectorAll<HTMLElement>('.bubble, .cust-tag, .prep-card, .critic-card')].map((e) => toStage(e.getBoundingClientRect()))];
+    // 대상이 말풍선 안의 칩이면 말풍선 전체를 기준으로 위·아래를 정합니다.
+    const box0 = keep.slice(1).find((k) => k.l <= tr.l && k.r >= tr.r && k.t <= tr.t && k.b >= tr.b);
+    const ar = box0 ? { l: tr.l, r: tr.r, t: Math.min(tr.t, box0.t), b: Math.max(tr.b, box0.b) } : tr;
+    const textEl = c.firstElementChild as HTMLElement;
+    const w = textEl.offsetWidth;
+    const h = textEl.offsetHeight + 22;
+    // 말풍선 글 상자는 화면 안쪽으로 밀고, 화살표는 대상 가운데를 그대로 가리킵니다.
+    const cx = Math.min(1280 - w / 2 - 6, Math.max(w / 2 + 6, x));
+    const box = (top: number) => ({ l: cx - w / 2, r: cx + w / 2, t: top, b: top + h - 22 });
+    const hits = (bx: { l: number; r: number; t: number; b: number }) => keep.some((k) => bx.l < k.r && bx.r > k.l && bx.t < k.b && bx.b > k.t);
+    const above = Math.max(70, ar.t);
+    let mode: 'above' | 'below' | 'mini' = 'above';
+    if (hits(box(above - h))) mode = !hits(box(ar.b + 22)) && ar.b + h < 720 ? 'below' : 'mini';
+    c.classList.toggle('below', mode === 'below');
+    c.classList.toggle('mini', mode === 'mini');
+    c.style.left = `${x}px`;
+    c.style.top = `${mode === 'below' ? ar.b : above}px`;
+    c.style.setProperty('--dx', `${cx - x}px`);
   }
 
   private shopMsg = '';
