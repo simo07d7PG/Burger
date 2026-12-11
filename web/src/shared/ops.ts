@@ -15,7 +15,7 @@ export type Op =
   | { type: 'bag.set'; orderId: number; kinds: ItemKind[] }
   | { type: 'stock.use'; ingredientId: string; qty: number }
   | { type: 'stat.waste'; ingredientId: string; qty: number }
-  | { type: 'ping'; kind: string }
+  | { type: 'ping'; kind: string; /** 패티 부탁이면 기다리는 패티 종류 */ need?: string[] }
   | { type: 'ready'; on: boolean }
   /** 캠페인 통과 화면에서 무한 영업으로 이어하기 */
   | { type: 'endless' }

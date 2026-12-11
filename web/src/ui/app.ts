@@ -221,6 +221,17 @@ export class App {
       play('error');
     } else if (e.type === 'customer.left') {
       this.log.push(`<i class="dot z-over"></i><span class="bad">손님이 기다리다 떠났어요</span>`);
+    } else if (e.type === 'teamwork') {
+      const me = this.t.playerId;
+      if (e.by === me) {
+        // AI 동료(또는 친구) 부탁을 제때 들어줌
+        this.teamPop(`팀워크! +${won(e.tip)}`);
+        play('team');
+        if (e.asker.startsWith('ai:')) this.chat(e.asker.slice(3) as Role, 'thanks', true);
+      } else if (e.asker === me && e.by.startsWith('ai:')) {
+        // 내 부탁을 AI가 들어줌(돈은 없음)
+        this.chat(e.by.slice(3) as Role, 'answered', true);
+      }
     } else if (e.type === 'ping' && e.from !== this.t.playerId) {
       play('ding');
     } else if (e.type === 'ping') {
@@ -875,10 +886,18 @@ export class App {
     this.lastUrgent = u;
   }
 
+  /** 무전기 옆 '팀워크!' 팝 */
+  private teamPop(text: string): void {
+    const pop = el('div', 'team-pop', this.stageEl);
+    pop.textContent = text;
+    window.setTimeout(() => pop.remove(), 1600);
+  }
+
   private highlightLine(r?: Settlement): string {
     const h = this.hl;
     const parts: string[] = [];
     if (r?.stats.perfects) parts.push(`완벽한 쟁반 <b>${r.stats.perfects}개</b>`);
+    if (r?.stats.teamwork) parts.push(`팀워크 <b>${r.stats.teamwork}번</b>`);
     if (h.fastest) parts.push(`가장 빠른 주문 <b>${h.fastest.id}번 ${Math.round(h.fastest.sos)}초</b>`);
     if (h.combo >= 2) parts.push(`최고 콤보 <b>×${h.combo}</b>`);
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);

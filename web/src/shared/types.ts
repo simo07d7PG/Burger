@@ -65,11 +65,13 @@ export interface DayStats {
   lostLeft?: number;
   /** 완벽한 쟁반 수 */
   perfects?: number;
+  /** 무전기 부탁을 제때 들어준 횟수(사람이 들어준 것만) */
+  teamwork?: number;
 }
 
 export interface Player { id: string; name: string; role: Role | null; bot: boolean; ready: boolean }
 
-export interface Ping { from: string; kind: string; at: number }
+export interface Ping { from: string; kind: string; at: number; need?: string[] }
 
 export interface Driver { id: number; orderId: number; arrivedAt: number; announced?: boolean; penalized?: boolean }
 
@@ -126,6 +128,10 @@ export interface SharedState {
   lastSettlement: Settlement | null;
   players: Player[];
   pings: Ping[];
+  /** 아직 안 들어준 무전기 부탁(종류별 마지막 것) */
+  asks?: Record<string, Ping>;
+  /** 다음 전달 주문에 얹을 팀워크 팁 */
+  teamTip?: number;
   ack: Record<string, number>;
   rngState: number;
 }

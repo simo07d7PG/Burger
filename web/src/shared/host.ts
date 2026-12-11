@@ -13,7 +13,9 @@ export type HostEvent =
   | { type: 'customer.left'; customerId: number }
   | { type: 'driver.arrived'; driverId: number }
   | { type: 'ping'; from: string; kind: string }
-  | { type: 'phu.expired'; pattyType: string; n: number };
+  | { type: 'phu.expired'; pattyType: string; n: number }
+  /** 무전기 부탁(asker)을 제때 들어줌(by). tip은 사람이 들어줬을 때만 */
+  | { type: 'teamwork'; kind: string; asker: string; by: string; tip: number };
 
 export interface CampaignSave { v: 1; day: number; money: number; rating: number; owned: SharedState['owned']; endless: boolean; lastSettlement: NonNullable<SharedState['lastSettlement']>; regular?: SharedState['regular'] }
 
@@ -71,6 +73,28 @@ export class Host {
   on(fn: (e: HostEvent) => void): void {
     this.listeners.push(fn);
   }
+  /** 무전기 부탁을 다른 사람이 제때 들어줬나: 팀워크(사람이 들어주면 다음 주문에 작은 팁) */
+  private answer(kind: string, by: string, what?: string): void {
+    const s = this.state;
+    const a = kind ? s.asks?.[kind] : undefined;
+    if (!a) return;
+    // 기다리는 패티가 정해진 부탁이면 그 종류여야 들어준 것
+    if (a.need && what && !a.need.includes(what) && s.time - a.at <= this.bal.ping.askSeconds) return;
+    if (s.time - a.at > this.bal.ping.askSeconds) {
+      delete s.asks![kind];
+      return;
+    }
+    if (a.from === by) return;
+    delete s.asks![kind];
+    const human = !by.startsWith('ai:');
+    const tip = human ? this.bal.economy.teamworkTip : 0;
+    if (human) {
+      s.dayStats.teamwork = (s.dayStats.teamwork ?? 0) + 1;
+      s.teamTip = (s.teamTip ?? 0) + tip;
+    }
+    this.emit({ type: 'teamwork', kind, asker: a.from, by, tip });
+  }
+
   private emit(e: HostEvent): void {
     for (const l of this.listeners) l(e);
   }
@@ -138,6 +162,8 @@ export class Host {
     s.pass = [];
     s.deliveryShelf = [];
     s.drivers = [];
+    s.asks = {};
+    s.teamTip = 0;
     s.phu = Array.from({ length: this.bal.phu.slots + (s.owned.upgrades.phuSlot ?? 0) }, () => ({ type: null, patties: [] }));
     s.dayStats = emptyStats(s.rating);
     s.players.forEach((p) => (p.ready = false));
@@ -401,6 +427,7 @@ export class Host {
       case 'pass.put': {
         const item = { id: s.nextItemId++, kind: op.kind, fresh: op.fresh, defect: op.defect };
         s.pass.push(item);
+        if (!op.defect) this.answer(op.kind.startsWith('burger:') ? 'burger' : op.kind.startsWith('fries:') || op.kind.startsWith('side:') ? 'side' : '', playerId);
         return { ok: true, data: item };
       }
       case 'bag.set':
@@ -427,6 +454,11 @@ export class Host {
         st.revenue += result.revenue;
         st.tips += result.tip;
         if (result.perfect) st.perfects = (st.perfects ?? 0) + 1;
+        if (s.teamTip) {
+          result.tip += s.teamTip;
+          st.tips += s.teamTip;
+          s.teamTip = 0;
+        }
         st.freshBonus += result.freshBonus;
         s.rating = clampRating(s.rating + result.ratingDelta, bal);
         if (o.channel === 'deliv') s.deliveryShelf.push({ orderId: o.id });
@@ -475,6 +507,7 @@ export class Host {
           slot.patties.sort((a, b) => a.enteredAt - b.enteredAt);
           put++;
         }
+        if (put > 0 && op.type === 'phu.put') this.answer('patty', playerId, op.pattyType);
         return { ok: put > 0, data: put, error: put > 0 ? undefined : 'full' };
       }
       case 'stock.use': {
@@ -487,7 +520,9 @@ export class Host {
         s.dayStats.wasted += op.qty;
         return { ok: true };
       case 'ping':
-        s.pings.push({ from: playerId, kind: op.kind, at: s.time });
+        const ping = { from: playerId, kind: op.kind, at: s.time, ...(op.need?.length ? { need: op.need } : {}) };
+        s.pings.push(ping);
+        if (op.kind !== 'wait') (s.asks ??= {})[op.kind] = ping;
         this.emit({ type: 'ping', from: playerId, kind: op.kind });
         return { ok: true };
       case 'ready': {

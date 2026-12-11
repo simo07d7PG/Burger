@@ -36,6 +36,8 @@ const SOUNDS: Record<Sfx, Note[]> = {
   // 영수증 도장 "쿵"
   stamp: [[70, 0.12, 'square'], [140, 0.06, 'triangle', 0.02]],
   alert: [[880, 0.07, 'square'], [1320, 0.12, 'square', 0.09]],
+  // 팀워크 "하이파이브": 짝-짝 + 반짝
+  team: [[784, 0.06, 'triangle'], [1047, 0.06, 'triangle', 0.08], [1568, 0.16, 'sine', 0.16], [2093, 0.12, 'sine', 0.24]],
 };
 
 export function isMuted(): boolean {

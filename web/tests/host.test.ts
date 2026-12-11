@@ -336,3 +336,40 @@ describe('첫 손님', () => {
     }
   });
 });
+
+describe('팀워크', () => {
+  it('AI 부탁을 사람이 20초 안에 들어주면 팀워크 + 다음 주문 팁', () => {
+    const h = openHost();
+    const ev: { kind: string; by: string; tip: number }[] = [];
+    h.on((e) => { if (e.type === 'teamwork') ev.push(e); });
+    h.apply('ai:board', { type: 'ping', kind: 'patty', need: ['patty_beef'] });
+    run(h, 5);
+    h.apply('p1', { type: 'phu.put', pattyType: 'patty_big', count: 1 });
+    expect(ev).toEqual([]); // 기다리는 종류가 아니면 아님
+    h.apply('p1', { type: 'phu.put', pattyType: 'patty_beef', count: 1 });
+    expect(ev).toEqual([{ type: 'teamwork', kind: 'patty', asker: 'ai:board', by: 'p1', tip: BALANCE.economy.teamworkTip }]);
+    expect(h.state.dayStats.teamwork).toBe(1);
+    // 다음 전달 주문에 팁이 얹힘
+    h.spawnArrival('take');
+    const c = h.state.line[0];
+    h.apply('p1', { type: 'order.submit', customerId: c.id, entries: c.request, channel: 'take' });
+    const tipsBefore = h.state.dayStats.tips;
+    const r = h.apply('p1', { type: 'order.handover', orderId: 101, items: [] });
+    expect(r.ok).toBe(true);
+    expect(h.state.dayStats.tips - tipsBefore).toBeGreaterThanOrEqual(BALANCE.economy.teamworkTip);
+    expect(h.state.teamTip).toBe(0);
+  });
+  it('늦으면(20초 넘게) 팀워크 없음, AI가 들어주면 돈 없이 알림만', () => {
+    const h = openHost();
+    const ev: { by: string; tip: number }[] = [];
+    h.on((e) => { if (e.type === 'teamwork') ev.push(e); });
+    h.apply('ai:counter', { type: 'ping', kind: 'side' });
+    run(h, BALANCE.ping.askSeconds + 1);
+    h.apply('p1', { type: 'pass.put', kind: 'fries:M', fresh: 1, defect: false } as never);
+    expect(ev).toEqual([]);
+    h.apply('p1', { type: 'ping', kind: 'burger' });
+    h.apply('ai:board', { type: 'pass.put', kind: 'burger:classic', fresh: 1, defect: false } as never);
+    expect(ev.map((e) => [e.by, e.tip])).toEqual([['ai:board', 0]]);
+    expect(h.state.dayStats.teamwork).toBe(0);
+  });
+});

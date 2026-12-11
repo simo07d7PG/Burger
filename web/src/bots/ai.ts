@@ -79,12 +79,12 @@ abstract class Worker<S> {
   humanAt: (r: Role) => boolean = () => false;
   private askedAt: Record<string, number> = {};
   /** 사람이 맡은 자리를 기다릴 때 무전기로 알립니다(종류마다 `ping.askSeconds`에 한 번). */
-  protected ask(kind: string, role: Role): void {
+  protected ask(kind: string, role: Role, need?: string[]): void {
     const st = this.host.state;
     if (st.mode !== 'ai' || !this.humanAt(role)) return;
     if (st.time - (this.askedAt[kind] ?? -1e9) < BALANCE.ping.askSeconds) return;
     this.askedAt[kind] = st.time;
-    this.op({ type: 'ping', kind });
+    this.op({ type: 'ping', kind, ...(need?.length ? { need } : {}) });
   }
 
   private pingSeen: Record<string, number> = {};
@@ -200,7 +200,7 @@ export class BoardAI extends Worker<BoardState> {
         const r = this.op({ type: 'phu.take', pattyType: next });
         if (!r.ok) {
           this.stall('mid-no-patty');
-          this.ask('patty', 'fry');
+          this.ask('patty', 'fry', [next]);
           continue;
         }
         if (!this.run({ type: 'patty.add', pattyType: next, enteredAt: r.data as number, dx: 0 })) this.op({ type: 'phu.return', pattyType: next, enteredAt: r.data as number });
@@ -229,6 +229,7 @@ export class BoardAI extends Worker<BoardState> {
     if (empty >= 0 && s.rack > 0) {
       const short = computeShortage(this.openOrders(), this.host.state.pass, sharedBags(this.host.state), 'board');
       for (const k of this.targets) if (k && short[k]) short[k]--;
+      const lacking = new Set<string>();
       for (const o of this.openOrders()) {
         const line = o.lines.find((l) => (short[l.kind] ?? 0) > 0);
         if (!line) continue;
@@ -239,10 +240,11 @@ export class BoardAI extends Worker<BoardState> {
           this.targets[empty] = line.kind;
           return this.run({ type: 'bun.place' });
         }
+        for (const p of patties) if (this.phuCount(p) < patties.filter((x) => x === p).length) lacking.add(p);
       }
       if (wanted > 0) {
         this.stall('no-patty');
-        this.ask('patty', 'fry');
+        this.ask('patty', 'fry', [...lacking]);
         // 느린 사람 흉내: 화면의 '알리기' 버튼처럼 8초에 한 번 프라이에 패티를 부탁합니다.
         if (this.intervalOverride && this.host.state.mode !== 'solo' && this.host.state.time - this.pingAt >= 8) {
           this.pingAt = this.host.state.time;
