@@ -310,3 +310,10 @@
 @keyframes tray-hop2 { 40% { transform: translateY(-6px) scale(1.06); } }
 /* 뚜껑 훑기: 손에 든 뚜껑 */
 .lid-ghost { display: block; width: 40px; height: 10px; border-radius: 5px 5px 2px 2px; background: #fff; border-bottom: 3px solid #c9ced2; box-shadow: 0 3px 6px rgba(0, 0, 0, .25); transform: translate(-20px, -26px) rotate(-8deg); }
+/* 손님이 내민 카드: POS로 끌어 긁으면 결제 */
+.pay-card { position: absolute; left: 168px; top: 196px; z-index: 5; width: 58px; height: 38px; border-radius: 6px; background: linear-gradient(135deg, var(--cc), color-mix(in srgb, var(--cc) 60%, #000)); box-shadow: 0 4px 0 rgba(0, 0, 0, .25), 0 0 0 2px #fff; transform: rotate(-12deg); cursor: grab; animation: cardOffer 1.2s ease-in-out infinite alternate; }
+.pay-card i { position: absolute; left: 7px; top: 9px; width: 12px; height: 9px; border-radius: 2px; background: #f2c94c; }
+.pay-card b { position: absolute; right: 5px; bottom: 3px; font-size: 9px; color: #fff; letter-spacing: 1px; }
+.pay-card:hover { filter: drop-shadow(0 0 6px rgba(255, 194, 26, .95)); }
+.pay-card.ghost { position: relative; left: 0; top: 0; animation: none; transform: translate(-29px, -19px) rotate(-6deg); }
+@keyframes cardOffer { from { translate: 0 0; } to { translate: 0 -5px; } }

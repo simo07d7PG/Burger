@@ -355,6 +355,7 @@ export class CounterView {
       if (list.length < 2) return `<div class="g-item">${itemIcon(arg)}</div>`;
       return `<div class="g-item g-picks">${list.map((k, i) => `<span style="--i:${i}">${itemIcon(k)}</span>`).join('')}<b class="g-count">×${list.length}</b></div>`;
     }
+    if (kind === 'card') return '<div class="pay-card ghost" style="--cc:#2a6fd6"><i></i><b>CARD</b></div>';
     if (kind === 'cup' || kind === 'drink') return `<div class="g-item">${this.cupArt(Number(arg))}</div>`;
     if (kind === 'cone' || kind === 'dessert') return `<div class="g-item">${this.coneArt()}</div>`;
     if (kind === 'shake') {
@@ -520,6 +521,13 @@ export class CounterView {
     this.endCarry();
     if (!target) return void this.kit.pop('제자리에', cx, cy, 'dim');
     const [tk, tv] = target.split(':');
+    if (kind === 'card') {
+      if (tk !== 'pos') return void this.kit.pop('POS에 대고 긁어요', cx, cy, 'dim');
+      play('ding');
+      this.kit.pop('카드 삑!', cx, cy - 30, 'hot');
+      void this.pay(cx, cy);
+      return;
+    }
     if (kind === 'req') {
       if (tk !== 'pos') return void this.kit.pop('POS에 놓아요', cx, cy, 'dim');
       const cust = this.t.state().line[0];
@@ -715,7 +723,10 @@ export class CounterView {
       const kidArt = k === 'kid' ? `<span class="head kid-head" style="--hair:${HAIR[(cust.id + 3) % HAIR.length]};--skin:${SKIN[(cust.id + 1) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span><i class="balloon" style="--bc:${['#e5392b', '#3f8fe5', '#ffc21a', '#3fbf6a'][cust.id % 4]}"></i>` : '';
       const pals = k === 'group' ? [1, 2].map((n) => `<span class="head pal p${n}" style="--hair:${HAIR[(cust.id + n) % HAIR.length]};--skin:${SKIN[(cust.id + n * 2) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span>`).join('') : '';
       const tag = k ? `<b class="cust-tag">${k === 'rush' ? '급해요! 팁 두 배' : k === 'critic' ? '맛 평론가 · 빠르고 정확하면 평점 UP' : k === 'kid' ? '어린이 손님 · 느긋해요, 팁은 조금' : k === 'regular' ? (cust.usual ? '단골 · 늘 먹던 걸로! 팁 1.6배' : '단골 손님 · 오늘 주문이 "늘 먹던 것"이 돼요') : '단체 손님 · 팁 1.5배'}</b>` : '';
-      front = `<div class="cust ${mood} ${k ? `k-${k}` : ''}">${pals}${kidArt}<span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i>${k ? '<i class="acc"></i><i class="acc2"></i>' : ''}</span><i class="body"></i>${tag}
+      // 주문을 다 찍으면 손님이 카드를 내밀어요: POS로 끌어 긁으면 결제(결제 버튼도 그대로)
+      const allIn = cust.request.every(inPos) && s.posChannel === cust.channel && s.pos.length > 0;
+      const card = allIn ? `<div class="pay-card" data-src="card" style="--cc:${['#2a6fd6', '#d6492a', '#2a9d4b', '#7a3fd6'][cust.id % 4]}"><i></i><b>CARD</b></div>` : '';
+      front = `${card}<div class="cust ${mood} ${k ? `k-${k}` : ''}">${pals}${kidArt}<span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i>${k ? '<i class="acc"></i><i class="acc2"></i>' : ''}</span><i class="body"></i>${tag}
         <div class="patience"><i style="width:${Math.max(0, 100 - (wait / patience) * 100)}%"></i></div></div>
         <div class="bubble">${cust.usual ? `<div class="usual-say">늘 먹던 걸로요!</div><div class="reqs polaroid">${bubble}</div>` : `<div class="reqs">${bubble}</div>`}<div class="req ch ${s.pos.length && s.posChannel === cust.channel ? 'in' : ''}" data-src="req:ch">${cust.channel === 'dine' ? '여기서 먹을게요' : '포장해 주세요'}</div></div>`;
     }
