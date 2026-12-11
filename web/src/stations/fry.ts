@@ -29,7 +29,7 @@ export interface FryState {
   pan: { type: string; at: number }[];
   baskets: Basket[];
   /** 감자튀김 통: 부은 시각별 남은 인분 */
-  bin: { amount: number; at: number }[];
+  bin: { amount: number; at: number; crisp?: boolean }[];
   salted: boolean;
   /** 사이드 받침: 종류별 들어온 시각 */
   tray: Record<string, number[]>;
@@ -42,7 +42,7 @@ export type FryCommand =
   | { type: 'basket.add'; basket: number; item: FryItem }
   | { type: 'basket.drop'; basket: number }
   | { type: 'basket.shake'; basket: number }
-  | { type: 'basket.lift'; basket: number; to: 'bin' | 'tray' | 'phu'; room?: number }
+  | { type: 'basket.lift'; basket: number; to: 'bin' | 'tray' | 'phu'; room?: number; /** 통 위에서 탈탈 털어 기름을 뺌(감자튀김이 더 오래 바삭) */ crisp?: boolean }
   | { type: 'salt' }
   | { type: 'scoop'; size: Size; fill: number }
   | { type: 'side.send'; side: string }
@@ -205,7 +205,7 @@ export function fryCommand(s: FryState, cmd: FryCommand, now: number, bal: Balan
       const ops: Op[] = [];
       if (cmd.to === 'bin') {
         if (binAmount(next) + b.qty > bal.fryer.binCapacity + 1e-9) return fail(s, '감자튀김 통이 넘쳐요');
-        next.bin.push({ amount: b.qty, at: now });
+        next.bin.push({ amount: b.qty, at: now, ...(cmd.crisp ? { crisp: true } : {}) });
         next.salted = false;
       } else if (cmd.to === 'tray') {
         (next.tray[b.item!] ??= []).push(...Array(b.qty).fill(now));
@@ -232,7 +232,7 @@ export function fryCommand(s: FryState, cmd: FryCommand, now: number, bal: Balan
       let fresh = true;
       while (left > 1e-9 && next.bin.length) {
         const head = next.bin[0];
-        if (now - head.at > bal.fryer.freshSeconds) fresh = false;
+        if (now - head.at > bal.fryer.freshSeconds * (head.crisp ? bal.fryer.crispMult : 1)) fresh = false;
         const take = Math.min(left, head.amount);
         head.amount -= take;
         left -= take;

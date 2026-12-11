@@ -76,6 +76,24 @@ describe('fry station', () => {
     expect(run(over.state, { type: 'scoop', size: 'S', fill: 1 }, 200).ok).toBe(false);
   });
 
+  it('fries drained over the bin (crisp) stay fresh longer; skipping it has no penalty', () => {
+    const cook = (crisp: boolean) => {
+      let s = createFry();
+      for (let i = 0; i < 2; i++) s = run(s, { type: 'basket.add', basket: 0, item: 'fries' }, 0).state;
+      s = run(s, { type: 'basket.drop', basket: 0 }, 0).state;
+      s = run(s, { type: 'basket.shake', basket: 0 }, 16).state;
+      s = run(s, { type: 'basket.lift', basket: 0, to: 'bin', ...(crisp ? { crisp } : {}) }, 30).state;
+      return run(s, { type: 'salt' }, 30).state;
+    };
+    const f = BALANCE.fryer.freshSeconds;
+    const t = 30 + f + 5; // 보통은 식었지만 털어 낸 감자는 아직 바삭
+    expect(run(cook(false), { type: 'scoop', size: 'S', fill: 1 }, t).ops[0]).toMatchObject({ fresh: false });
+    expect(run(cook(true), { type: 'scoop', size: 'S', fill: 1 }, t).ops[0]).toMatchObject({ fresh: true });
+    expect(run(cook(true), { type: 'scoop', size: 'S', fill: 1 }, 30 + f * BALANCE.fryer.crispMult + 1).ops[0]).toMatchObject({ fresh: false });
+    // 털지 않아도 정상 시간 안에는 그대로 신선
+    expect(run(cook(false), { type: 'scoop', size: 'S', fill: 1 }, 30 + f - 1).ops[0]).toMatchObject({ fresh: true });
+  });
+
   it('sides go to tray and fried patties need PHU room', () => {
     let s = createFry();
     s = run(s, { type: 'basket.add', basket: 0, item: 'nugget' }, 0).state;

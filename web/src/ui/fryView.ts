@@ -28,6 +28,9 @@ interface Carry {
   over: boolean;
   /** 냉동 패티를 든 채 지나가며 넣은 브로일러 레인 */
   lanes?: number[];
+  /** 다 튀긴 감자 바스켓을 통 위에서 위아래로 털기(선택: 더 오래 바삭) */
+  drain?: Wiggle;
+  crisp?: boolean;
 }
 
 const SHAKES = 3;
@@ -272,6 +275,18 @@ export class FryView {
       }
     }
     if (kind === 'carton') c.over = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root) === 'bin';
+    // 다 튀긴 감자 바스켓: 통 위에서 위아래로 탈탈 털면 기름이 빠져 더 오래 바삭(안 해도 벌점 없음)
+    if (kind === 'basket' && !c.wiggle && !c.crisp) {
+      const b = this.state.baskets[Number(arg)];
+      if (b?.state === 'cooking' && b.item === 'fries' && this.now() >= b.doneAt && this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root) === 'bin') {
+        c.drain ??= new Wiggle('y', 14);
+        if (c.drain.feed(ev.clientX, ev.clientY) >= SHAKES) {
+          c.crisp = true;
+          this.kit.land(ev.clientX, ev.clientY + 26, '#f2c94c', 8);
+          this.kit.pop('탈탈! 바삭 유지', ev.clientX, ev.clientY - 40, 'gold');
+        }
+      }
+    }
   }
 
   private pourOne(basket: number, cx: number, cy: number): void {
@@ -374,7 +389,8 @@ export class FryView {
       if (tk === 'bin' || tk === 'tray' || tk === 'phu') {
         const item = b.item!;
         const late = b.state === 'cooking' ? this.now() - b.doneAt : 99;
-        if (this.dispatch({ type: 'basket.lift', basket: i, to: tk, room: tk === 'phu' ? this.phuRoom(item) : undefined })) {
+        const crisp = tk === 'bin' && !!c.crisp;
+        if (this.dispatch({ type: 'basket.lift', basket: i, to: tk, room: tk === 'phu' ? this.phuRoom(item) : undefined, ...(crisp ? { crisp } : {}) })) {
           this.kit.land(cx, cy, '#f6d36b', 10);
           // 다 익은 뒤 2초 안 = PERFECT(콤보), 5초 안 = 좋아요, 그 뒤 = 아슬아슬
           if (late < 2) {
@@ -590,7 +606,7 @@ export class FryView {
     setHtml(
       this.els.hold,
       `<div class="fry-bin ${s.salted || amt === 0 ? '' : 'unsalted'} ${fresh ? 'fresh' : ''}" data-drop="bin"><div class="sticks">${sticks}</div>
-         <div class="bin-tag">${amt.toFixed(1)}인분${amt > 0 && !s.salted ? ' · 소금!' : ''}</div></div>
+         <div class="bin-tag">${amt.toFixed(1)}인분${amt > 0 && !s.salted ? ' · 소금!' : ''}${amt > 0 && s.bin[0]?.crisp ? ' · 바삭' : ''}</div></div>
        <div class="shaker-stand" data-src="salt"><div class="shaker"><i></i></div></div>
        <div class="cartons">${SIZES.map((z) => `<div class="carton c-${z}" data-src="carton:${z}"><b>${z}</b></div>`).join('')}</div>
        <div class="side-tray" data-drop="tray">${sides || '<span class="hint">사이드 받침</span>'}</div>`,

@@ -29,7 +29,7 @@
   "broiler": { "seconds": 40, "lanes": 2, "laneGap": 4, "exitTray": 4 },
   "phu": { "slots": 3, "capacity": 4, "freshSeconds": 45, "warnSeconds": 135, "holdSeconds": 180 },
   "fryer": { "baskets": 3, "grace": 10, "shakeAt": 15, "shakeWindow": 5, "shakePenalty": 5,
-             "binCapacity": 8, "freshSeconds": 60, "pourEvery": 0.35,
+             "binCapacity": 8, "freshSeconds": 60, "crispMult": 1.3, "pourEvery": 0.35,
              "items": {
                "fries": { "max": 4, "seconds": 30, "to": "bin" },
                "nugget": { "max": 2, "seconds": 35, "to": "tray" },
