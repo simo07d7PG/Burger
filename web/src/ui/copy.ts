@@ -32,21 +32,21 @@ export const SHOP_DESC: Record<string, string> = {
 
 /** 사면 하루에 얼마쯤 더 버는지(신입 AI 동료와 3일 차, 36~42라운드 밸런스 실행 기준 대략값) */
 export const SHOP_PAY: Record<string, string> = {
-  phuSlot: '하루 +3만 원쯤',
-  fryerBasket: '하루 +3만 원쯤',
-  packStation: '하루 +3만 원쯤',
-  broilerLane: '하루 +1만 원쯤',
-  kiosk: '하루 +1만 원쯤',
+  phuSlot: '하루 +7만 원쯤 · 3일 차부터 꼭',
+  fryerBasket: '하루 +2.5만 원쯤',
+  packStation: '하루 +1만 원쯤',
+  broilerLane: '패티가 밀릴 때 효과',
+  kiosk: '주문 받기가 밀릴 때 효과',
   toaster4: '보드가 번을 기다릴 때 효과',
   dispenser: '음료가 밀릴 때 효과',
-  'side:onionring': '하루 +3만 원쯤',
-  'side:cheesestick': '하루 +3만 원쯤',
-  'burger:bulgogi': '하루 +2만 원쯤',
+  'side:onionring': '하루 +1만 원쯤',
+  'side:cheesestick': '하루 +1만 원쯤',
+  'burger:bulgogi': '하루 +4.5만 원쯤',
   'burger:doublecheese': '하루 +1만 원쯤',
-  'burger:bacondeluxe': '하루 +4만 원쯤',
+  'burger:bacondeluxe': '하루 +3만 원쯤',
   'burger:ice': '하루 +2만 원쯤',
-  'burger:haejang': '하루 +1만 원쯤',
-  'dessert:sundae': '하루 +1만 원쯤 · 손님 수는 그대로',
+  'burger:haejang': '하루 +2만 원쯤',
+  'dessert:sundae': '하루 +2만 원쯤 · 손님 수는 그대로',
 };
 
 export const HOWTO: Record<Role, string[]> = {
