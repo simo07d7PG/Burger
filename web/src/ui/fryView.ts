@@ -4,6 +4,7 @@ import { computeShortage, sharedBags } from '../shared/coverage';
 import { burgerDef, sellingMenus } from '../shared/orders';
 import type { SharedState } from '../shared/types';
 import { PATTY_TYPES } from '../stations/board';
+import { waitingPatties } from './coach';
 import {
   BROIL_TYPES, binAmount, broilerSeconds, createFry, fryCommand, cookEta, isLocked, itemDef, sameEta, shakeDue, sideSendPlan, updateFry,
   type FryCommand, type FryItem, type FryState, type Size,
@@ -64,6 +65,10 @@ export class FryView {
   /** 출구 팬 패티 수(떨어지는 순간 연출용) */
   private panCount = 0;
   private panDropAt = -1e9;
+  /** 보관함 종류별 장수·들어온 때, 보드가 기다리던 종류(넣는 순간 연출용) */
+  private phuCounts: Record<string, number> = {};
+  private phuInAt: Record<string, number> = {};
+  private boardWaited = new Set<string>();
   private combo = 0;
   /** 바스켓별로 완료 알림을 낸 doneAt */
   private beeped: number[] = [];
@@ -602,6 +607,22 @@ export class FryView {
        <div class="exit-pan ${panFull ? 'full' : ''}">${panGroups || '<span class="hint">출구 팬</span>'}${panFull ? '<div class="stop">벨트 멈춤!</div>' : ''}</div>`,
     );
 
+    // 보관함에 패티가 들어오면 그 트레이가 통통. 보드가 기다리던 종류를 내가 넣었으면 "보드가 기다리던 ○○!" 팝.
+    const counts: Record<string, number> = {};
+    for (const x of st.phu) if (x.type) counts[x.type] = (counts[x.type] ?? 0) + x.patties.length;
+    const dayOn = st.phase === 'open' || st.phase === 'closing';
+    for (const [t, n] of Object.entries(counts)) {
+      if (n <= (this.phuCounts[t] ?? 0) || !dayOn) continue;
+      this.phuInAt[t] = performance.now();
+      if (this.boardWaited.has(t) && this.canWork()) {
+        play('ding');
+        const r = this.els.phu.getBoundingClientRect();
+        if (r.width > 0) this.kit.pop(`보드가 기다리던 ${ingName(t)}!`, r.left + r.width / 2, r.top + 20, 'gold');
+      }
+    }
+    this.phuCounts = counts;
+    this.boardWaited = dayOn ? new Set(waitingPatties(st).map((w) => w.type)) : new Set();
+
     // 패티 보관함(공유)
     const ph = bal.phu;
     setHtml(
@@ -613,7 +634,8 @@ export class FryView {
           const stg = !oldest ? '' : age <= ph.freshSeconds ? 'fresh' : age <= ph.warnSeconds ? 'warn' : 'old';
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
-          return `<div class="drawer ${stg}"><div class="pile">${patties}</div><div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
+          const hop = slot.type && performance.now() - (this.phuInAt[slot.type] ?? -1e9) < 700 ? 'arrived' : '';
+          return `<div class="drawer ${stg} ${hop}"><div class="pile">${patties}</div><div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
             ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : ''}</div>`;
         })
