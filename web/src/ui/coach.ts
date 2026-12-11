@@ -236,6 +236,8 @@ export function deliveryHint(c: CounterState, s: SharedState): Hint | null {
 function lineHint(c: CounterState, s: SharedState): Hint | null {
   const cust = s.line[0];
   if (!cust) return null;
+  const same = (x: CounterState['pos'][number], e: (typeof cust.request)[number]) => x.menuId === e.menuId && x.set === e.set && x.flavor === e.flavor && x.mod === e.mod;
+  if (c.pos.some((x) => !cust.request.some((e) => same(x, e) && x.qty <= e.qty))) return { sel: '[data-act="posclear"]', text: 'POS에 이 손님 주문이 아닌 줄이 있어요. 지우기를 눌러요' };
   const allIn = cust.request.every((e) => c.pos.some((x) => x.menuId === e.menuId && x.set === e.set && x.flavor === e.flavor && x.mod === e.mod && x.qty >= e.qty));
   if (!allIn) return { sel: '.bubble .req:not(.in)', text: '말풍선을 누른 채 주문 줄들을 훑어 POS로 가져가요', to: '[data-drop="pos"]' };
   if (c.posChannel !== cust.channel) return { sel: '[data-src="req:ch"]', text: '"여기서 먹을게요/포장"도 POS로 끌어요', to: '[data-drop="pos"]' };

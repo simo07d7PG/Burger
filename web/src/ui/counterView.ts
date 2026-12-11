@@ -65,6 +65,8 @@ export class CounterView {
   private passNew: Record<string, number> = {};
   private passWanted: Record<string, number> = {};
   private passInit = false;
+  /** POS에 찍던 주문의 손님(맨 앞 손님이 떠나면 POS를 비웁니다) */
+  private posFor = -1;
   private els: Record<string, HTMLElement> = {};
   private carry: Carry | null = null;
   private msg: { text: string; until: number } | null = null;
@@ -649,6 +651,12 @@ export class CounterView {
         this.say(`${p.orderId}번 주문이 취소됐어요`);
       }
     });
+    // 맨 앞 손님이 바뀌면(떠났거나 결제 끝) 앞 손님 것으로 찍어 둔 POS를 비웁니다. 안 그러면 다음 손님 주문과 섞여 결제가 계속 실패해요.
+    const frontId = shared.line[0]?.id ?? -1;
+    if (frontId !== this.posFor) {
+      if (this.posFor !== -1 && this.state.pos.length) { this.run({ type: 'pos.clear' }); this.say('손님이 바뀌어 POS를 비웠어요'); }
+      this.posFor = frontId;
+    }
     const s = this.state;
 
     // 손님 창: 맨 앞 손님 얼굴(기다림 표정)과 말풍선. 말풍선의 줄을 POS로 끌어 입력합니다.

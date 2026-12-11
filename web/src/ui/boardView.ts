@@ -651,9 +651,9 @@ export class BoardView {
   }
 
   private shake(): void {
-    this.stage.classList.remove('shake');
+    this.stage.classList.remove('jolt');
     void this.stage.offsetWidth;
-    this.stage.classList.add('shake');
+    this.stage.classList.add('jolt');
   }
 
   private endCarry(): void {

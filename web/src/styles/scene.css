@@ -138,7 +138,7 @@
 .pop.combo { font-size: 54px; color: var(--mustard); -webkit-text-stroke: 5px var(--brown); animation: combo 1.1s ease-out forwards; }
 @keyframes rise { 0% { transform: translateY(8px) scale(.6); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 30% { transform: scale(1); } 100% { transform: translateY(-50px); opacity: 0; } }
 @keyframes combo { 0% { transform: scale(2.4) rotate(-8deg); opacity: 0; } 20% { transform: scale(1) rotate(-4deg); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(1.1) rotate(-4deg); opacity: 0; } }
-.stage.shake .scene { animation: shake .3s; }
+.stage.jolt .scene { animation: shake .3s; }
 @keyframes shake { 20% { transform: translate(-8px, 3px); } 40% { transform: translate(7px, -3px); } 60% { transform: translate(-5px, 2px); } 80% { transform: translate(3px, 0); } }
 
 .kds-head .rush { letter-spacing: 0; background: var(--ketchup); color: #fff; font-size: 12px; padding: 1px 8px; border-radius: 8px; animation: blink .8s infinite; }

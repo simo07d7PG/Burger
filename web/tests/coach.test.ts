@@ -209,6 +209,23 @@ describe('2일 차 점검으로 고친 안내', () => {
     expect(hint.text).toContain('손님이 기다려요');
   });
 
+  it('POS에 이 손님 주문이 아닌 줄이 섞이면 지우기부터', async () => {
+    const { counterHint } = await import('../src/ui/coach');
+    const h = openHost();
+    const s = h.state;
+    s.orders = {} as never;
+    s.pass = [];
+    const c = createCounter();
+    const req = [{ menuId: 'drink:M', set: 'none', flavor: 'cola', qty: 1 }];
+    s.line = [1, 2, 3].map((id) => ({ id, channel: 'dine', request: req, arrivedAt: s.time } as never));
+    c.pos = [{ menuId: 'drink:M', set: 'none', flavor: 'sprite', qty: 1 } as never];
+    expect(counterHint(c, s)?.sel).toBe('[data-act="posclear"]');
+    c.pos = [{ ...req[0], qty: 2 } as never];
+    expect(counterHint(c, s)?.sel).toBe('[data-act="posclear"]');
+    c.pos = [{ ...req[0] } as never];
+    expect(counterHint(c, s)?.sel).toBe('[data-act="pay"]');
+  });
+
   it('번이 굽는 중이어도 빈 토스터 칸이 있고 주문이 밀리면 하나 더 넣으라고', async () => {
     const { boardHint } = await import('../src/ui/coach');
     const { createBoard } = await import('../src/stations/board');

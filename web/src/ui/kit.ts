@@ -79,9 +79,9 @@ export class Kit {
   }
 
   shake(): void {
-    this.stage.classList.remove('shake');
+    this.stage.classList.remove('jolt');
     void this.stage.offsetWidth;
-    this.stage.classList.add('shake');
+    this.stage.classList.add('jolt');
   }
 
   /** 화면 좌표 아래에서 data-* 속성을 가진 가장 가까운 요소의 값 */
