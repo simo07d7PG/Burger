@@ -281,3 +281,10 @@ input { -webkit-user-select: text; user-select: text; touch-action: manipulation
 /* 카운터: 문의 OPEN 팻말이 CLOSED로 바뀌고, 큰 간판은 말풍선을 가리지 않게 숨김 */
 .stage:has(.closed-sign) .door::after { content: 'CLOSED'; background: #5d6870; }
 .stage:has(.scene.view-counter) .closed-sign { display: none; }
+
+/* 준비 카드의 손맛 팁(포지션마다 하루 하나, 한 번만) */
+.pc-tip { margin: 2px 0 8px; font-size: 14px; color: #fff3c4; background: rgba(255, 255, 255, .08); border-radius: 8px; padding: 4px 8px; display: flex; align-items: center; gap: 6px; white-space: normal; }
+.pc-tip b { color: var(--mustard); white-space: nowrap; }
+.tip-hand { display: inline-block; animation: tipSwipe 1.4s ease-in-out infinite; }
+@keyframes tipSwipe { 0%, 100% { transform: translateX(-4px) rotate(-8deg); } 50% { transform: translateX(6px) rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) { .tip-hand { animation: none; } }

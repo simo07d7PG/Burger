@@ -18,7 +18,7 @@ import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
-import { CHATTER, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, pickArt } from './copy';
+import { CHATTER, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, pickArt } from './copy';
 import { isMuted, play, setMuted } from './sfx';
 
 /** 영수증 연출 길이와 도장 찍히는 시점(ms) */
@@ -561,6 +561,7 @@ export class App {
         this.closeAt = performance.now();
         play('bell');
       }
+      if (s.phase === 'open' && this.lastPhase === 'prep' && this.dayTip?.shown) this.markTipSeen(this.dayTip.key);
       if (s.phase === 'open' && this.lastPhase === 'prep') {
         this.openAt = performance.now();
         play('register');
@@ -924,6 +925,34 @@ export class App {
       <div class="sb-msg">${esc(this.shopMsg)}</div></div>`;
   }
 
+  /** 오늘 준비 카드에 띄운 손맛 팁(오픈하면 본 것으로 기록) */
+  private dayTip: { day: number; role: Role; key: string; text: string; shown: boolean } | null = null;
+  private skillTip(day: number): { text: string } | null {
+    if (this.dayTip && this.dayTip.day === day && this.dayTip.role === this.view) {
+      this.dayTip.shown = true;
+      return this.dayTip;
+    }
+    const seen = this.tipsSeen();
+    const next = SKILL_TIPS[this.view].find(([id]) => !seen.includes(`${this.view}:${id}`));
+    this.dayTip = next ? { day, role: this.view, key: `${this.view}:${next[0]}`, text: next[1], shown: true } : null;
+    return this.dayTip;
+  }
+  private tipsSeen(): string[] {
+    try {
+      return JSON.parse(localStorage.getItem('bt.tips') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  }
+  private markTipSeen(key: string): void {
+    try {
+      const seen = this.tipsSeen();
+      if (!seen.includes(key)) localStorage.setItem('bt.tips', JSON.stringify([...seen, key]));
+    } catch {
+      /* 무시 */
+    }
+    this.dayTip = null;
+  }
   private lastCount = 0;
   private prepAt = -1e9;
   private closeAt = -1e9;
@@ -1043,6 +1072,10 @@ export class App {
       html = `<div class="prep-card${performance.now() - this.prepAt < 600 ? ' enter' : ''}">
           <div class="pc-day"><b>${s.day}일 차</b>${dt ? `<span>${esc(dt)}</span>` : ''}</div>
           ${ev ? `<div class="pc-ev"><span class="ev-tag">오늘: ${esc(ev.name)}</span>${esc(ev.desc)}</div>` : `<div class="pc-ev dim">${PREP_HINT[this.view]}</div>`}
+          ${(() => {
+            const tip = this.coachOn ? this.skillTip(s.day) : null;
+            return tip ? `<div class="pc-tip"><span class="tip-hand" aria-hidden="true">👆</span><b>손맛 팁</b> ${esc(tip.text)}</div>` : '';
+          })()}
           <div class="pc-foot">오픈까지 <b>${left}</b>초 <button class="arcade yellow" data-act="ready">${online ? this.prepReadyLabel(s) : '바로 오픈'}</button></div>
         </div>${left <= 3 && left > 0 ? `<div class="count-big" aria-hidden="true">${left}</div>` : ''}`;
       if (left <= 3 && left > 0 && this.lastCount !== left) play('ding');
