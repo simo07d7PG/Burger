@@ -221,3 +221,26 @@ describe('AI가 사람 자리에 알리기', () => {
     expect(pings(null)).toEqual([]);
   });
 });
+
+describe('4구 토스터', () => {
+  const go = (owned: boolean) => {
+    const h = new Host({ seed: 5, mode: 'ai' });
+    h.addPlayer('p1', '나', 'board');
+    if (owned) h.state.owned.upgrades.toaster4 = 1;
+    h.startDay(1);
+    h.apply('p1', { type: 'ready', on: true });
+    const ai = new BoardAI(h, 'board', 'pro');
+    ai.reset();
+    const w = ai as unknown as { state: { toaster: (number | null)[]; rack: number }; autoToast(): void };
+    w.state.rack = 0;
+    w.autoToast();
+    return { toasting: w.state.toaster.filter((t) => t !== null).length, slots: w.state.toaster.length, hands: ai.handCounts };
+  };
+  it('토스터 4칸이면 번이 손을 쓰지 않고 저절로 들어간다', () => {
+    const r = go(true);
+    expect(r.slots).toBe(4);
+    expect(r.toasting).toBeGreaterThanOrEqual(2);
+    expect(r.hands['toaster.load'] ?? 0).toBe(0);
+    expect(go(false).toasting).toBe(0);
+  });
+});

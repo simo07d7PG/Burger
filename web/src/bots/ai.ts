@@ -140,6 +140,20 @@ export class BoardAI extends Worker<BoardState> {
     });
   }
 
+  /** 토스터 4칸: 받침+토스터 안 번이 받침 한도보다 적으면 번이 저절로 들어가요(손이 들지 않음). */
+  private autoToast(): void {
+    if (!this.host.state.owned.upgrades.toaster4 || this.host.state.phase === 'closing') return;
+    for (;;) {
+      const b = this.state;
+      const toasting = b.toaster.filter((t) => t !== null).length;
+      if (b.rack + toasting >= BALANCE.board.rackMax || !b.toaster.some((t) => t === null) || b.bins.bun <= 0) return;
+      const r = boardCommand(b, { type: 'toaster.load' }, { now: this.host.state.time, selling: [] });
+      if (!r.ok) return;
+      this.state = r.state;
+      for (const o of r.ops) this.op(o);
+    }
+  }
+
   private run(cmd: BoardCommand): boolean {
     this.mark(cmd.type);
     const s = this.host.state;
@@ -164,6 +178,7 @@ export class BoardAI extends Worker<BoardState> {
   protected act(): boolean {
     const now = this.host.state.time;
     this.state = updateBoard(this.state, now);
+    this.autoToast();
     const s = this.state;
     if (s.defect) return this.run({ type: 'defect.send' });
     // ① 완성된 버거 포장
@@ -252,7 +267,7 @@ export class BoardAI extends Worker<BoardState> {
         }
       }
     }
-    // ④ 토스터에 번
+    // ④ 토스터에 번(남는 칸도 미리 채워 두면 몰릴 때 덜 기다려요. 4구 토스터만 빼 봤더니 손해였음)
     if (s.toaster.some((t) => t === null) && s.bins.bun > 0) {
       return this.run({ type: this.intervalOverride && s.toaster.filter((t) => t === null).length > 1 ? 'toaster.fill' : 'toaster.load' });
     }

@@ -689,10 +689,14 @@ export class BoardView {
   render(shared: SharedState): void {
     const now = shared.time;
     const bal0 = BALANCE;
-    if (this.solo && this.canWork()) {
+    // 혼자 영업·토스터 4칸: 받침이 비어 가면 번이 저절로 토스터에 들어가요.
+    const autoToast = this.solo || (!!shared.owned.upgrades.toaster4 && shared.phase !== 'closing');
+    if (autoToast && this.canWork()) {
       const st = this.state;
       const loading = st.toaster.filter((t) => t !== null).length;
-      if (st.rack + loading < bal0.board.rackMax && st.bins.bun > 0) this.dispatch({ type: 'toaster.load' }, true);
+      if (st.rack + loading < bal0.board.rackMax && st.bins.bun > 0 && st.toaster.some((t) => t === null)) this.dispatch({ type: 'toaster.load' }, true);
+    }
+    if (this.solo && this.canWork()) {
       this.state = { ...this.state, toaster: this.state.toaster.map((t) => (t === null ? null : Math.min(t, now))) };
     }
     this.state = updateBoard(this.state, now);
