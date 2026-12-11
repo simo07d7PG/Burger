@@ -52,7 +52,7 @@ export function renderKds(root: HTMLElement, s: SharedState, role: Role, log: st
         .join('');
       // 새 주문표: 위에서 미끄러져 들어오며 잠깐 밝게(게임 시각 0.5초)
       const fresh = el < 0.5 ? ` style="translate:0 ${(-18 * (1 - el / 0.5) ** 2).toFixed(1)}px; filter:brightness(${(1 + 0.6 * (1 - el / 0.5)).toFixed(2)})"` : '';
-      return `<div class="ticket z-${zone}"${fresh}><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span>${o.kind ? `<span class="kind k-${o.kind}">${KIND_TAG[o.kind]}</span>` : ''}<span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
+      return `<div class="ticket z-${zone}" data-k="${o.id}"${fresh}><div class="tk-head"><b>${o.id}</b><span class="ch">${CHANNEL_NAME[o.channel]}</span>${o.kind ? `<span class="kind k-${o.kind}">${KIND_TAG[o.kind]}</span>` : ''}<span class="sos">${Math.max(0, Math.ceil(limit - el))}</span></div>
         <div class="sosbar"><i style="width:${100 - pct}%"></i></div><ul>${lines}</ul></div>`;
     })
     .join('');

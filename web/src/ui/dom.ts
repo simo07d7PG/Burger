@@ -23,11 +23,20 @@ function morphChildren(a: Node, b: Node): void {
   while (bn) {
     const next = bn.nextSibling;
     if (!an) a.appendChild(bn);
-    else if (an.nodeType === bn.nodeType && an.nodeName === bn.nodeName) { morphNode(an, bn); an = an.nextSibling; }
+    else if (sameNode(an, bn)) { morphNode(an, bn); an = an.nextSibling; }
     else { const r = an.nextSibling; a.replaceChild(bn, an); an = r; }
     bn = next;
   }
   while (an) { const r = an.nextSibling; a.removeChild(an); an = r; }
+}
+
+/** 같은 자리·같은 태그라도 항목 키(data-k, data-src, data-act)가 다르면 다른 물건이라 새로 만듭니다(등장 효과 보존). */
+const KEYS = ['data-k', 'data-src', 'data-act'];
+function sameNode(a: Node, b: Node): boolean {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return false;
+  if (a.nodeType !== 1) return true;
+  for (const k of KEYS) if ((a as Element).getAttribute(k) !== (b as Element).getAttribute(k)) return false;
+  return true;
 }
 
 function morphNode(a: Node, b: Node): void {
