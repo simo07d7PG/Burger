@@ -531,7 +531,7 @@ export class BoardView {
           this.land(cx, cy, '#e3a24d');
           this.crownResult(r.perfect, cx, cy - 40);
         }
-      } else if (kind === 'burger' && Number(arg) !== i) this.say('버거는 포장지로 옮겨 주세요');
+      } else if (kind === 'burger' && Number(arg) !== i) this.say('다 만든 버거는 슈트로 밀어 보내요');
       return;
     }
     if (kind === 'burger') {

@@ -264,7 +264,7 @@ export class CounterView {
       } else if (res.tip) this.kit.pop('빠르다! 팁', cx + 60, cy + 10, 'gold');
       if (this.combo >= 2) this.kit.pop(`콤보 ×${this.combo}`, 640, 300, 'combo', true);
     }
-    if (o.channel === 'deliv') this.say('배달 봉투는 선반으로 — 기사님께 건네세요');
+    if (o.channel === 'deliv') this.say('봉투가 배달 선반에 올라갔어요 · 기사님이 오시면 건네요');
   }
 
   // ---------- 집어 들고 옮기기 ----------
