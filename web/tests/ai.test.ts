@@ -117,3 +117,12 @@ describe('5일 캠페인', () => {
     expect(h.apply('p', { type: 'endless' }).ok).toBe(false);
   });
 });
+
+describe('상점 사이드', () => {
+  it('어니언링·치즈스틱을 사면 AI가 튀겨서 주문이 나가요', () => {
+    const h = runDay(2, 11, ['side:onionring', 'side:cheesestick']);
+    const done = Object.values(h.state.orders).filter((o) => o.state === 'done');
+    const kinds = new Set(done.flatMap((o) => o.lines.map((l) => l.kind)));
+    expect(kinds.has('side:onionring') || kinds.has('side:cheesestick')).toBe(true);
+  });
+});

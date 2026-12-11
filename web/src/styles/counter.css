@@ -250,3 +250,8 @@
 .leaving.k-kid.happy { animation: cheer 1.6s ease-in forwards; }
 .leaving .balloon.leave { animation: balloonUp 1.6s ease-in forwards; }
 @keyframes balloonUp { to { transform: translateY(-140px) rotate(10deg); opacity: .2; } }
+/* 사이드 상자: 프라이 화면과 같은 튀김 그림을 작게 */
+.sbox.mini .fr { width: 40px; height: 34px; zoom: .55; }
+.sbox.mini.side-nugget { background: #ffe3a6; border-radius: 5px; }
+.sbox.mini.side-onionring { background: #fff0d0; border-radius: 5px; }
+.sbox.mini.side-cheesestick { background: #fff6b8; border-radius: 5px; }

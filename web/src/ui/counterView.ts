@@ -6,7 +6,6 @@ import { packMissing } from './coach';
 import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD_FILL, PERFECT_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
-import { chip } from './art';
 import type { Kit } from './kit';
 import { play, playSweep } from './sfx';
 
@@ -35,7 +34,7 @@ const SKIN = ['#f6d2b0', '#e8b48a', '#c98d5f', '#a86b43'];
 export function itemIcon(kind: string): string {
   if (kind.startsWith('burger:')) return '<span class="wrapped mini"></span>';
   if (kind.startsWith('fries:')) return `<span class="fbox mini s-${kind.slice(6)}"></span>`;
-  if (kind.startsWith('side:')) return `<span class="sbox mini">${chip('patty_chicken', 's')}</span>`;
+  if (kind.startsWith('side:')) return `<span class="sbox mini side-${kind.slice(5)}"><span class="fr fr-${kind.slice(5)}"><i></i><i></i><i></i></span></span>`;
   if (kind.startsWith('drink:')) {
     const [, f, size] = kind.split(':');
     return `<span class="cup mini s-${size}" style="--drink:${FLAVOR_COLOR[f] ?? '#4a1f10'}"><i style="--f:1"></i><b class="lid"></b></span>`;
