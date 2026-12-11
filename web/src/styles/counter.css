@@ -1,5 +1,5 @@
 /* 카운터: 손님을 마주 보는 계산대. 벽 쪽은 손님 창, 아래는 POS · 음료 · 콘 · 전달대 · 포장 자리 */
-.scene.view-counter .monitor { left: 1040px; width: 230px; }
+.scene.view-counter .monitor { left: 1040px; width: 230px; top: 30px; height: 278px; }
 .scene.view-counter .tickets { grid-template-columns: 1fr; }
 .scene.view-counter .shortage { display: none; }
 
