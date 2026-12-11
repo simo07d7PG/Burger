@@ -777,6 +777,9 @@ export class App {
   /** 배달 첫 안내 중: 배달 흐름이 우선, 그 사이(또는 기사님을 기다리는 동안)에는 손이 멈췄을 때 다른 일도 짚어 줍니다. */
   private delivLearnHint(s: SharedState, more: boolean) {
     const d = deliveryHint(this.counter.state, s);
+    // 첫 배달 봉투를 채우는 중이면 무엇을 담을지도 계속 짚어 줍니다(2일 차엔 손을 놓아야만 떠서 봉투가 멈춰 있었어요).
+    const filling = this.counter.state.packs.some((p) => p && s.orders[p.orderId]?.channel === 'deliv' && s.orders[p.orderId]?.state === 'open');
+    if (!d && filling) return counterHint(this.counter.state, s);
     if (!more || (d && d.sel !== '.bag-on-shelf')) return d;
     return counterHint(this.counter.state, s) ?? d;
   }
