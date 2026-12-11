@@ -390,6 +390,18 @@ describe('상점 추천', () => {
   });
 });
 
+describe('혼자 하기 상점 추천', () => {
+  it('혼자 하기 측정값으로: 보관함 → (남은 날 안에 본전이면) 불고기, 바스켓·포장대는 추천 안 함', async () => {
+    const { SHOP_GAIN_SOLO } = await import('../src/shared/economy');
+    const st = (money: number, day: number, upgrades: Record<string, number> = {}, menus: string[] = []) => ({ money, day, owned: { menus, upgrades } });
+    expect(recommendShop(st(100000, 1), 5, undefined, SHOP_GAIN_SOLO)?.id).toBe('phuSlot');
+    expect(recommendShop(st(100000, 2, { phuSlot: 1 }), 5, undefined, SHOP_GAIN_SOLO)).toBeNull();
+    expect(recommendShop({ ...st(1e6, 9, { phuSlot: 1 }), endless: true }, 5, undefined, SHOP_GAIN_SOLO)?.id).toBe('burger:bulgogi');
+    const all = ['burger:bulgogi', 'burger:bacondeluxe', 'burger:ice', 'burger:haejang', 'side:onionring'];
+    expect(recommendShop({ ...st(1e6, 9, { phuSlot: 2, dispenser: 1, broilerLane: 1 }, all), endless: true }, 5, undefined, SHOP_GAIN_SOLO)).toBeNull();
+  });
+});
+
 describe('상점 추천 단계', () => {
   it('보관함 2단계는 캠페인 안에서 본전을 못 뽑아 추천하지 않고, 무한 영업에서는 다른 품목이 다 있으면 추천', () => {
     const all = ['burger:bulgogi', 'burger:bacondeluxe', 'burger:ice', 'burger:haejang', 'burger:doublecheese', 'side:onionring', 'side:cheesestick', 'dessert:sundae', 'dessert:shake'];

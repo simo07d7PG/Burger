@@ -10,7 +10,7 @@ import { CounterView } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
-import { SHOP_GAIN, recommendShop, shopItem, shopItems, type ShopItem } from '../shared/economy';
+import { SHOP_GAIN, SHOP_GAIN_SOLO, recommendShop, shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
@@ -954,17 +954,28 @@ export class App {
     const it = shopItem(best[0]);
     if (!it) return null;
     const what = best[0] === 'fryerBasket' ? '바스켓이 모두 차서 감자·사이드를 못 넣은' : '포장 자리가 모두 차서 새 주문표를 못 놓은';
-    const g = SHOP_GAIN[best[0]];
+    const g = (this.solo ? SHOP_GAIN_SOLO : SHOP_GAIN)[best[0]];
     const gain = Array.isArray(g) ? g[0] : g;
-    const pay = gain ? ` · 하루 +${(gain / 10000).toFixed(1).replace(/\.0$/, '')}만 원쯤, ${Math.ceil(it.price / gain)}일이면 본전` : '';
+    if (!gain) return null;
+    const pay = gain ? ` · 하루 +${String(Math.round(gain / 1000) / 10)}만 원쯤, ${Math.ceil(it.price / gain)}일이면 본전` : '';
     return [failed * 3 + 1, `${what} 때가 영업의 ${Math.round(share * 100)}%였어요. 상점의 "${it.name}"(${won(it.price)})가 도와요${pay}`];
+  }
+
+  /** 혼자 하기 상점 카드의 효과 문구(118라운드 혼자 하기 측정값) */
+  private soloPay(it: ShopItem, lvl: number): string {
+    const g0 = SHOP_GAIN_SOLO[it.id] ?? 0;
+    if (it.kind === 'menu' && (Array.isArray(g0) ? g0[0] : g0) < 1000) return '혼자 하기: 손님이 조금 늘어요 · 수익 효과는 작아요';
+    const g = SHOP_GAIN_SOLO[it.id] ?? 0;
+    const gain = Array.isArray(g) ? (g[lvl] ?? 0) : g;
+    if (gain < 1000) return '혼자 하기에선 효과가 거의 없어요 (같이 할 때 좋아요)';
+    return `혼자 하기: 하루 +${String(Math.round(gain / 1000) / 10)}만 원쯤`;
   }
 
   /** 영수증 하단: 오늘 돈이 샌 곳 한 줄 + 내일 팁 한 줄 */
   /** 할 말이 없을 때의 내일 팁: 상점 추천 품목을 이름과 본전 날짜로 알려 줍니다. */
   private shopTip(good: boolean): string {
     const s = this.t.state();
-    const rec = s.phase === 'settlement' ? recommendShop(s, DAYS.length) : null;
+    const rec = s.phase === 'settlement' ? recommendShop(s, DAYS.length, undefined, this.solo ? SHOP_GAIN_SOLO : SHOP_GAIN) : null;
     const it = rec && shopItem(rec.id);
     if (it && rec) return `${good ? '좋았어요! ' : ''}상점의 "${it.name}"부터 사 보세요 · ${rec.days <= 1 ? '하루면' : `${Math.ceil(rec.days)}일이면`} 본전`;
     return good ? '좋았어요! 돈이 모이면 상점에서 장비를 늘려 보세요' : '상점의 "추천" 장비가 내일을 편하게 해 줘요';
@@ -1040,13 +1051,14 @@ export class App {
   private shopHtml(s: SharedState): string {
     const items = shopItems();
     // 추천: 지금 살 수 있는 것 중 가장 빨리 본전을 뽑는 품목 하나(1일 차 뒤 보관함은 이유를 따로 알려 줌)
-    const best = recommendShop(s, DAYS.length, items);
+    const best = recommendShop(s, DAYS.length, items, this.solo ? SHOP_GAIN_SOLO : SHOP_GAIN);
     const card = (it: ShopItem) => {
       const owned = it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) >= it.max;
       const lvl = it.kind === 'upgrade' && it.max > 1 ? ` (${s.owned.upgrades[it.id] ?? 0}/${it.max})` : '';
       const recText = best?.id !== it.id ? '' : it.id === 'phuSlot' && s.day === 1 ? '내일 새우 패티가 추가돼 칸이 모자라요' : best.days <= 1 ? '하루면 본전' : `${Math.ceil(best.days)}일이면 본전`;
       const rec = !!recText;
-      const pay = it.kind === 'upgrade' && (s.owned.upgrades[it.id] ?? 0) > 0 ? (SHOP_PAY_NEXT[it.id] ?? SHOP_PAY[it.id]) : SHOP_PAY[it.id];
+      const teamPay = it.kind === 'upgrade' && (s.owned.upgrades[it.id] ?? 0) > 0 ? (SHOP_PAY_NEXT[it.id] ?? SHOP_PAY[it.id]) : SHOP_PAY[it.id];
+      const pay = this.solo ? this.soloPay(it, s.owned.upgrades[it.id] ?? 0) : teamPay;
       return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>${!owned && pay ? `<div class="si-pay">${esc(pay)}</div>` : ''}
         ${owned ? '<span class="si-owned">보유</span>' : `<button class="arcade ${s.money >= it.price ? 'yellow' : 'grey'} small" data-act="buy:${it.id}">${won(it.price)}</button>`}</div>`;
     };

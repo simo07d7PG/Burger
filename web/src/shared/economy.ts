@@ -84,17 +84,33 @@ export interface ShopRec { id: string; days: number }
  * 상점 추천 하나: 지금 살 수 있고 아직 없는 품목 중 가장 빨리 본전을 뽑는 것.
  * 캠페인 남은 날 안에 본전을 못 뽑으면 추천하지 않습니다(무한 영업은 제한 없음).
  */
+/**
+ * 혼자 하기(2초에 한 번 손 쓰는 사람, 118라운드 600회, 2·3일 차) 하루 수익 효과.
+ * 혼자 하기는 토스터 자동 넣기·패티 자동 옮기기가 원래 있고 손이 하나라 바스켓·포장 자리를 늘려도 ≈0이에요.
+ */
+export const SHOP_GAIN_SOLO: Record<string, number | number[]> = {
+  phuSlot: [12500, 0],
+  'burger:bulgogi': 9300,
+  'burger:bacondeluxe': 6600,
+  dispenser: 5000,
+  'burger:ice': 3900,
+  'burger:haejang': 3800,
+  broilerLane: 1500,
+  'side:onionring': 500,
+};
+
 export function recommendShop(
   s: { money: number; day: number; endless?: boolean; owned: { menus: string[]; upgrades: Record<string, number> } },
   campaignDays: number,
   items: ShopItem[] = shopItems(),
+  gains: Record<string, number | number[]> = SHOP_GAIN,
 ): ShopRec | null {
   const left = s.endless ? Infinity : campaignDays - s.day;
   let best: ShopRec | null = null;
   for (const it of items) {
     const lvl = it.kind === 'menu' ? (s.owned.menus.includes(it.id) ? 1 : 0) : (s.owned.upgrades[it.id] ?? 0);
     if (lvl >= it.max) continue;
-    const g = SHOP_GAIN[it.id] ?? 0;
+    const g = gains[it.id] ?? 0;
     const gain = Array.isArray(g) ? (g[lvl] ?? 0) : lvl === 0 ? g : 0;
     if (gain <= 0 || it.price > s.money) continue;
     const days = it.price / gain;
