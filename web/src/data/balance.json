@@ -19,7 +19,7 @@
       "solo": [ [1, 60], [2, 35], [3, 5] ]
     },
     "setChance": 0.6, "setChanceDeliv": 0.7, "largeShare": 0.15,
-    "loneDrinkChance": 0.3, "modRemoveShare": 0.6, "modAdd": ["cheese", "bacon", "pickle", "onion"], "sideChance": 0.35, "dessertChance": 0.2, "dessertChanceSundae": 0.32
+    "loneDrinkChance": 0.3, "modRemoveShare": 0.6, "modAdd": ["cheese", "bacon", "pickle", "onion"], "sideChance": 0.35, "dessertChance": 0.2, "dessertChanceSundae": 0.32, "dessertChanceBoth": 0.5
   },
   "sos": { "limit": 150, "green": 90, "yellow": 130 },
   "line": { "max": 5, "patience": 75 },

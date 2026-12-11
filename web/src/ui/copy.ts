@@ -63,8 +63,8 @@ export const SHOP_PAY: Record<string, string> = {
   'burger:bacondeluxe': '하루 +3만 원쯤',
   'burger:ice': '하루 +2만 원쯤',
   'burger:haejang': '하루 +2만 원쯤',
-  'dessert:sundae': '하루 +2만 원쯤 · 손님 수는 그대로',
-  'dessert:shake': '하루 +2만 원쯤 · 선데와 둘 다 사도 효과는 하나만큼',
+  'dessert:sundae': '하루 +0.5만 원쯤 · 셰이크와 둘 다면 +1만',
+  'dessert:shake': '하루 +0.5만 원쯤 · 선데와 둘 다면 +1만',
 };
 
 export const HOWTO: Record<Role, string[]> = {

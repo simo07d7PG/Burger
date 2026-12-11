@@ -298,3 +298,8 @@
 .reqs.polaroid { background: #fff; padding: 6px 6px 18px; border-radius: 3px; box-shadow: 0 3px 6px rgba(0, 0, 0, .3); transform: rotate(-2deg); position: relative; }
 .reqs.polaroid::after { content: '늘 먹던 것 ♥'; position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-family: var(--hand); font-size: 11px; color: #8a7a68; }
 .leaving.k-regular.happy { animation: cheer 1.6s ease-in forwards; }
+
+/* 카운터에서 든 물건은 손가락 끝 위로 들어 올려 보이게(컵 몸통이 반투명이라 장갑에 묻히지 않게) */
+.carry.carry-ct > * { translate: -50% -78%; }
+.carry.carry-ct .shake::before { background: rgba(255, 255, 255, .85); }
+.carry.carry-ct .g-shake .shake-meter { box-shadow: 0 0 0 2px #fff; }

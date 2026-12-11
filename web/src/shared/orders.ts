@@ -122,12 +122,19 @@ export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng
     else raw.push({ menuId: s.id, set: 'none', qty: 1 });
   }
   // 선데가 있으면 디저트를 곁들이는 손님이 늘어요(손님 수는 그대로, 객단가↑).
-  if (!deliv && rng.chance(selling.has('dessert:sundae') || selling.has('dessert:shake') ? g.dessertChanceSundae ?? g.dessertChance : g.dessertChance)) {
+  if (!deliv && rng.chance(dessertChance(selling, g))) {
     const ds = MENU.desserts.filter((d) => selling.has(d.id));
     const d = rng.pick(ds);
     raw.push({ menuId: d.id, set: 'none', flavor: d.flavors ? rng.pick(d.flavors).id : undefined, qty: 1 });
   }
   return mergeEntries(raw);
+}
+
+/** 디저트를 곁들일 확률: 선데·셰이크 중 하나면 ↑, 둘 다면 더 ↑ */
+function dessertChance(selling: Set<string>, g: { dessertChance: number; dessertChanceSundae?: number; dessertChanceBoth?: number }): number {
+  const n = Number(selling.has('dessert:sundae')) + Number(selling.has('dessert:shake'));
+  if (n >= 2) return g.dessertChanceBoth ?? g.dessertChanceSundae ?? g.dessertChance;
+  return n === 1 ? g.dessertChanceSundae ?? g.dessertChance : g.dessertChance;
 }
 
 export function entryKey(e: RequestEntry): string {
