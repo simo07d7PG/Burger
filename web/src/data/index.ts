@@ -95,10 +95,10 @@ export function dayDef(day: number): DayDef {
   const extra = day - DAYS.length;
   const base = { ...last, day, rateMult: +(last.rateMult * (1 + ENDLESS_RATE_STEP * extra)).toFixed(3), fixedCost: Math.round(last.fixedCost * (1 + 0.08 * extra)) };
   const head = `무한 영업 ${extra}일째 · 손님 +${Math.round(ENDLESS_RATE_STEP * extra * 100)}%`;
-  // 3일마다 주말 특수: 4일 차(주말)처럼 배달이 늘고 단체 손님이 1.5배
+  // 3일마다 주말 특수: 4일 차(주말)처럼 배달이 늘고 단체 손님이 1.25배(1.5배는 11일 차가 이웃 날보다 7만 원쯤 나빠서 낮춤)
   if (extra % 3 === 0) {
     const weekend = DAYS.find((d) => d.day === 4) ?? last;
-    return { ...base, channels: weekend.channels, groupMult: 1.5, title: `${head} · 주말 특수(배달·단체↑)` };
+    return { ...base, channels: weekend.channels, groupMult: 1.25, title: `${head} · 주말 특수(배달·단체↑)` };
   }
   return { ...base, title: head };
 }

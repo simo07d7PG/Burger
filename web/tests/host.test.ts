@@ -245,10 +245,10 @@ describe('혼자 고정비', () => {
 describe('무한 영업 주말 특수', () => {
   it('5일 뒤 3일마다 배달·단체가 늘어나는 주말 특수', async () => {
     const { dayDef } = await import('../src/data');
-    expect(dayDef(8).groupMult).toBe(1.5);
+    expect(dayDef(8).groupMult).toBe(1.25);
     expect(dayDef(8).title).toContain('주말 특수');
     expect(dayDef(8).channels.deliv).toBeGreaterThan(dayDef(7).channels.deliv);
     expect(dayDef(7).groupMult).toBeUndefined();
-    expect(dayDef(11).groupMult).toBe(1.5);
+    expect(dayDef(11).groupMult).toBe(1.25);
   });
 });

@@ -1,4 +1,4 @@
-import { BALANCE, DAYS } from '../data';
+import { BALANCE, DAYS, SHOP } from '../data';
 import type { LocalTransport } from '../net/local';
 import type { Role } from '../shared/types';
 import { delegate, el, setHtml } from './dom';
@@ -55,7 +55,11 @@ export class DebugPanel {
         break;
       case 'day':
         // 6일 차 이상은 무한 영업 상태로 시작(주말 특수 확인용)
-        if (Number(v) > DAYS.length) h.state.endless = true;
+        // 무한 영업 날은 실제로 거기까지 왔을 때처럼 장비를 모두 갖춘 상태로 엽니다.
+        if (Number(v) > DAYS.length) {
+          h.state.endless = true;
+          for (const u of SHOP.upgrades) h.state.owned.upgrades[u.id] = Math.max(h.state.owned.upgrades[u.id] ?? 0, u.max);
+        }
         h.startDay(Number(v));
         break;
       case 'state':
