@@ -24,6 +24,8 @@ import { isMuted, play, setMuted } from './sfx';
 const RC_ANIM_MS = 2500;
 const RC_STAMP_MS = 1000;
 const OPEN_FX_MS = 1400;
+/** 라스트 오더 알림이 떠 있는 실제 시간(배속과 무관) */
+const LAST_CALL_TAG_MS = 3000;
 /** 이벤트 없는 날 준비 카드의 한 줄 팁(내 포지션 기준) */
 const PREP_HINT: Record<Role, string> = {
   board: '토스터에 번을 미리 구워 두세요',
@@ -685,6 +687,7 @@ export class App {
     renderClock(this.els.clock, s);
     if (s.phase === 'open' && s.clock >= BALANCE.phase.openSeconds - LAST_CALL_SEC && this.lastCallDay !== s.day) {
       this.lastCallDay = s.day;
+      this.lastCallAt = performance.now();
       play('bell');
     }
     const urgent = this.solo ? this.urgent(s) : null;
@@ -1004,6 +1007,7 @@ export class App {
   private prepAt = -1e9;
   private closeAt = -1e9;
   private lastCallDay = 0;
+  private lastCallAt = -1e9;
   private openAt = -1e9;
   private rcKey = '';
   private rcAt = 0;
@@ -1130,7 +1134,7 @@ export class App {
     } else if (s.phase === 'closing') {
       const left = Object.values(s.orders).filter((o) => o.state === 'open').length + s.line.length;
       html = `<div class="closed-sign${performance.now() - this.closeAt < 900 ? ' enter' : ''}"><b>CLOSED</b><small>${left ? `남은 주문 ${left}개 마무리` : '마무리 중'}</small></div>`;
-    } else if (s.phase === 'open' && s.clock >= BALANCE.phase.openSeconds - LAST_CALL_SEC && s.clock < BALANCE.phase.openSeconds - LAST_CALL_SEC + 4) {
+    } else if (s.phase === 'open' && this.lastCallDay === s.day && performance.now() - this.lastCallAt < LAST_CALL_TAG_MS) {
       html = `<div class="last-call-tag">🔔 라스트 오더 · 곧 마감이에요</div>`;
     }
     setHtml(this.els.overlay, html);
