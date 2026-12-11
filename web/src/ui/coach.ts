@@ -275,11 +275,12 @@ export function counterHint(c: CounterState, s: SharedState): Hint | null {
     const dessert = missing.find((k) => k.startsWith('dessert:'));
     if (dessert) {
       const cone = c.cone;
-      const kind = dessert.startsWith('dessert:sundae') ? 'sundae' : 'cone';
+      const kind = dessert.split(':')[1] as 'cone' | 'sundae' | 'shake';
       if (cone && dessertReady(cone) && dessertKind(cone) === dessert) return { sel: '[data-src="cone"]', text: '완성한 디저트를 쟁반·봉투로 끌어요', to: `[data-drop="pack:${i}"]` };
-      if (cone && cone.kind === 'sundae' && cone.done && !cone.syrup && kind === 'sundae') return { sel: `[data-act="syrup:${dessert.split(':')[2]}"]`, text: '시럽 병을 눌러 뿌려요' };
+      if (cone && cone.kind !== 'cone' && cone.done && !cone.syrup && kind === cone.kind) return { sel: `[data-act="syrup:${dessert.split(':')[2]}"]`, text: kind === 'shake' ? '맛 병을 눌러 넣어요' : '시럽 병을 눌러 뿌려요' };
+      if (cone && cone.kind === 'shake' && kind === 'shake' && cone.done && cone.syrup && (cone.shake ?? 0) < 1) return { sel: '[data-src="cone"]', text: '셰이크를 누른 채 좌우로 흔들어 섞어요' };
       if (cone && !cone.done && cone.kind === kind) return { sel: '[data-src="cone"]', text: '아이스크림 기계 아래 대고 꾹 눌러 채워요', to: '[data-drop="softserve"]' };
-      if (!cone) return { sel: `[data-src="conestack:${kind}"]`, text: kind === 'cone' ? '콘을 집어 아이스크림 기계 아래 대고 채워요' : '선데 컵을 집어 아이스크림 기계 아래 대고 채워요', to: '[data-drop="softserve"]' };
+      if (!cone) return { sel: `[data-src="conestack:${kind}"]`, text: `${kind === 'cone' ? '콘' : kind === 'sundae' ? '선데 컵' : '셰이크 컵'}을 집어 아이스크림 기계 아래 대고 채워요`, to: '[data-drop="softserve"]' };
     }
   }
   const line = lineHint(c, s);

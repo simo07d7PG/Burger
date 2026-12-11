@@ -42,7 +42,7 @@
              "overfill": 1.4, "overfillWaste": 0.3 },
   "freezer": { "restockSeconds": 3,
                "bins": { "patty_beef": 12, "patty_big": 8, "patty_chicken": 8, "patty_shrimp": 8, "fries": 8, "nugget": 6, "onionring": 6, "cheesestick": 6 } },
-  "counter": { "cupSlots": 2, "fillM": 3, "fillL": 4, "coneSeconds": 2.5, "coneMin": 0.8, "bags": 2,
+  "counter": { "cupSlots": 2, "fillM": 3, "fillL": 4, "coneSeconds": 2.5, "coneMin": 0.8, "shakeFlips": 8, "shakeSeconds": 2.5, "bags": 2,
                "posErrorSeconds": 2 },
   "delivery": { "driverMin": 40, "driverMax": 100, "driverWaitPenaltyAfter": 60, "driverWaitPenalty": -0.02 },
   "economy": { "startMoney": 100000, "tipRate": 0.10, "freshBurger": 300, "freshFries": 200, "perfectRate": 0.05, "perfectCap": 500, "teamworkTip": 200 },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counterCommand, createCounter, type CounterCommand, type CounterState } from '../src/stations/counter';
+import { counterCommand, createCounter, SHAKE_MAX, type CounterCommand, type CounterState } from '../src/stations/counter';
 
 const run = (s: CounterState, cmd: CounterCommand, now = 0) => counterCommand(s, cmd, now);
 
@@ -68,6 +68,24 @@ describe('counter station', () => {
     s = run(s, { type: 'cone.syrup', flavor: 'choco' }).state;
     s = run(s, { type: 'pack.take.cone', spot: 0 }).state;
     expect(s.packs[0]!.items[0].kind).toBe('dessert:sundae:choco');
+  });
+
+  it('milkshake: pour, flavor, then shake until the meter fills (PERFECT band)', () => {
+    let s = run(createCounter(), { type: 'cone.take', kind: 'shake' }).state;
+    s = run(s, { type: 'cone.pour', dt: 2.4 }).state;
+    s = run(s, { type: 'cone.release' }).state;
+    expect(run(s, { type: 'cone.shake', amount: 0.5 }).ok).toBe(false); // 맛 먼저
+    s = run(s, { type: 'cone.syrup', flavor: 'straw' }).state;
+    s = run(s, { type: 'pack.open', spot: 0, orderId: 1 }).state;
+    s = run(s, { type: 'cone.shake', amount: 0.6, end: true }).state;
+    expect(run(s, { type: 'pack.take.cone', spot: 0 }).ok).toBe(false); // 덜 흔듦
+    const r = counterCommand(s, { type: 'cone.shake', amount: 1.1, end: true }, 0);
+    expect(r.ok && r.perfect).toBe(true);
+    const over = counterCommand(r.state, { type: 'cone.shake', amount: 9, end: true }, 0);
+    expect(over.state.cone!.shake).toBe(SHAKE_MAX);
+    expect(over.perfect).toBe(false);
+    s = run(over.state, { type: 'pack.take.cone', spot: 0 }).state;
+    expect(s.packs[0]!.items[0].kind).toBe('dessert:shake:straw');
   });
 
   it('packing and handover', () => {

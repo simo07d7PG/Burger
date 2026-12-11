@@ -55,6 +55,15 @@ describe('이색 메뉴', () => {
   });
 });
 
+describe('밀크셰이크', () => {
+  it('셰이크를 사면 AI 카운터가 흔들어 담아 낸다', () => {
+    const h = runDay(3, 21, ['dessert:shake']);
+    const done = Object.values(h.state.orders).filter((o) => o.state === 'done');
+    expect(done.some((o) => o.lines.some((l) => l.kind.startsWith('dessert:shake:')))).toBe(true);
+    expect(h.state.lastSettlement!.stats.itemErrors).toBe(0);
+  });
+});
+
 describe('솔로 간소 모드', () => {
   it('매장·포장 손님은 3초 뒤 자동 접수', () => {
     const h = new Host({ seed: 3, mode: 'solo' });

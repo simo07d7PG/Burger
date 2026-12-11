@@ -1,3 +1,4 @@
+import { sellingMenus } from '../shared/orders';
 import { LocalTransport } from '../net/local';
 import { SwitchTransport } from '../net/switch';
 import { WsTransport } from '../net/ws';
@@ -995,7 +996,11 @@ export class App {
       return this.dayTip;
     }
     const seen = this.tipsSeen();
-    const next = SKILL_TIPS[this.view].find(([id]) => !seen.includes(`${this.view}:${id}`));
+    // 상점에서 사야 생기는 조작의 팁은 산 뒤에만
+    const needs: Record<string, string> = { shake: 'dessert:shake' };
+    const st = this.t.state();
+    const selling = sellingMenus(st.day, st.owned.menus);
+    const next = SKILL_TIPS[this.view].find(([id]) => !seen.includes(`${this.view}:${id}`) && (!needs[id] || selling.has(needs[id])));
     this.dayTip = next ? { day, role: this.view, key: `${this.view}:${next[0]}`, text: next[1], shown: true } : null;
     return this.dayTip;
   }

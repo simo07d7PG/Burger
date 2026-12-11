@@ -38,6 +38,8 @@
   "desserts": [
     { "id": "dessert:cone", "name": "소프트콘", "price": 1500, "unlock": "base" },
     { "id": "dessert:sundae", "name": "선데", "price": 2500, "unlock": "shop", "shopPrice": 30000,
+      "flavors": [ { "id": "choco", "name": "초코" }, { "id": "straw", "name": "딸기" } ] },
+    { "id": "dessert:shake", "name": "밀크셰이크", "price": 3000, "unlock": "shop", "shopPrice": 35000,
       "flavors": [ { "id": "choco", "name": "초코" }, { "id": "straw", "name": "딸기" } ] }
   ],
   "sets": {

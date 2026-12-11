@@ -13,6 +13,9 @@ export type CupSize = 'M' | 'L';
 export interface Cup { size: CupSize; flavor: string | null; fill: number; lid: boolean }
 export interface Pack { orderId: number; items: Item[] }
 
+/** 디저트 자리에 놓는 용기 */
+export type DessertCup = 'cone' | 'sundae' | 'shake';
+
 export interface CounterState {
   pos: RequestEntry[];
   posChannel: 'dine' | 'take';
@@ -20,7 +23,7 @@ export interface CounterState {
   posErrorUntil: number;
   cups: (Cup | null)[];
   /** 소프트콘 또는 선데(컵). 선데는 다 채운 뒤 시럽을 골라야 완성 */
-  cone: { kind: 'cone' | 'sundae'; fill: number; done: boolean; syrup: string | null } | null;
+  cone: { kind: DessertCup; fill: number; done: boolean; syrup: string | null; /** 셰이크: 흔든 정도(1 이상이면 완성) */ shake?: number } | null;
   packs: (Pack | null)[];
 }
 
@@ -35,7 +38,8 @@ export type CounterCommand =
   | { type: 'cup.release'; slot: number }
   | { type: 'cup.lid'; slot: number }
   | { type: 'cup.trash'; slot: number }
-  | { type: 'cone.take'; kind?: 'cone' | 'sundae' }
+  | { type: 'cone.take'; kind?: DessertCup }
+  | { type: 'cone.shake'; amount: number; end?: boolean }
   | { type: 'cone.syrup'; flavor: string }
   | { type: 'cone.pour'; dt: number }
   | { type: 'cone.release' }
@@ -70,12 +74,16 @@ export function cupKind(c: Cup): string {
   return `drink:${c.flavor}:${c.size}`;
 }
 
+/** 셰이크 흔들기: 이 범위에서 멈추면 PERFECT, 넘게 흔들어도 완성은 그대로 */
+export const SHAKE_PERFECT: [number, number] = [1, 1.25];
+export const SHAKE_MAX = 1.6;
+
 export function dessertReady(c: CounterState['cone']): boolean {
-  return !!c && c.done && (c.kind === 'cone' || !!c.syrup);
+  return !!c && c.done && (c.kind === 'cone' || !!c.syrup) && (c.kind !== 'shake' || (c.shake ?? 0) >= 1);
 }
 
 export function dessertKind(c: NonNullable<CounterState['cone']>): string {
-  return c.kind === 'cone' ? 'dessert:cone' : `dessert:sundae:${c.syrup}`;
+  return c.kind === 'cone' ? 'dessert:cone' : `dessert:${c.kind}:${c.syrup}`;
 }
 
 export function cupReady(c: Cup | null): boolean {
@@ -173,10 +181,19 @@ function counterCommandInner(s: CounterState, cmd: CounterCommand, now: number, 
       return ok([{ type: 'stock.use', ingredientId: kind, qty: 1 }]);
     }
     case 'cone.syrup':
-      if (!next.cone || next.cone.kind !== 'sundae' || !next.cone.done) return fail(s, '선데를 먼저 채우세요');
+      if (!next.cone || next.cone.kind === 'cone' || !next.cone.done) return fail(s, '컵을 먼저 채우세요');
       if (next.cone.syrup) return fail(s, '이미 시럽을 뿌렸어요');
       next.cone.syrup = cmd.flavor;
       return ok([], { sfx: 'ding' });
+    case 'cone.shake': {
+      const c = next.cone;
+      if (!c || c.kind !== 'shake' || !c.done || !c.syrup) return fail(s, '셰이크 컵을 채우고 맛을 고른 뒤 흔들어요');
+      const before = c.shake ?? 0;
+      c.shake = Math.min(SHAKE_MAX, Math.max(before, cmd.amount));
+      if (!cmd.end) return ok([], { sfx: undefined });
+      const [lo, hi] = SHAKE_PERFECT;
+      return ok([], { perfect: c.shake >= lo && c.shake <= hi, sfx: c.shake >= 1 ? 'ding' : undefined });
+    }
     case 'cone.pour':
       if (!next.cone || next.cone.done) return fail(s, '콘을 먼저 드세요');
       next.cone.fill += cmd.dt / bal.counter.coneSeconds;
@@ -218,7 +235,7 @@ function counterCommandInner(s: CounterState, cmd: CounterCommand, now: number, 
     case 'pack.take.cone': {
       const p = next.packs[cmd.spot];
       if (!p) return fail(s, '먼저 주문표를 눌러 용기를 놓으세요');
-      if (!dessertReady(next.cone)) return fail(s, next.cone?.kind === 'sundae' && next.cone.done ? '시럽을 골라 주세요' : '디저트가 아직이에요');
+      if (!dessertReady(next.cone)) return fail(s, next.cone && next.cone.kind !== 'cone' && next.cone.done ? (next.cone.syrup ? '좌우로 흔들어 섞어요' : '맛을 골라 주세요') : '디저트가 아직이에요');
       p.items.push({ id: -1, kind: dessertKind(next.cone!), fresh: false, defect: false });
       next.cone = null;
       return ok();

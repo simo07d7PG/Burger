@@ -184,6 +184,23 @@
 .sundae.syrup > i { background: linear-gradient(var(--syrup) 0 35%, #fff8ea 35%); }
 .sundae.done > i { box-shadow: inset 0 -4px 0 #eadfc8, 0 0 0 3px #7dff9a; }
 .sundae.mini { width: 22px; height: 30px; } .sundae.mini::before { height: 15px; } .sundae.mini > i { bottom: 10px; height: 14px; }
+.shake { position: relative; display: inline-block; width: 40px; height: 66px; }
+.shake::before { content: ''; position: absolute; left: 4px; right: 4px; bottom: 0; top: 10px; clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%); background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 2px #c9ced2; border-radius: 3px; }
+.shake > i { position: absolute; left: 8px; right: 8px; bottom: 2px; height: calc(min(var(--f), 1.2) * 46px); clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%); background: #fff3e0; }
+.shake.syrup > i { background: repeating-linear-gradient(-30deg, var(--syrup) 0 4px, #fff3e0 4px 10px); }
+.shake.mixed > i { background: color-mix(in srgb, var(--syrup) 55%, #fff3e0); box-shadow: inset 0 6px 0 rgba(255, 255, 255, .7); }
+.shake > s { position: absolute; left: 22px; top: 0; width: 5px; height: 30px; border-radius: 3px; background: repeating-linear-gradient(#e8476a 0 5px, #fff 5px 10px); transform: rotate(12deg); }
+.shake.done > i { outline: 3px solid #7dff9a; outline-offset: 1px; }
+.shake.empty > i { display: none; }
+.shake.mini { width: 20px; height: 32px; } .shake.mini::before { top: 5px; } .shake.mini > i { left: 4px; right: 4px; height: 20px; } .shake.mini > s { left: 10px; height: 14px; width: 3px; }
+.g-shake { display: flex; flex-direction: column; align-items: center; gap: 4px; animation: shake-wob .35s ease-in-out infinite alternate; }
+@keyframes shake-wob { from { rotate: -6deg; } to { rotate: 6deg; } }
+.shake-meter { position: relative; width: 90px; height: 10px; border-radius: 5px; background: rgba(0, 0, 0, .35); overflow: hidden; }
+.shake-meter em { position: absolute; top: 0; bottom: 0; background: #3ecf6b; opacity: .8; }
+.shake-meter i { position: absolute; left: 0; top: 2px; bottom: 2px; background: #fff; border-radius: 3px; }
+.shake-tip { font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; }
+.shake-hint { position: absolute; bottom: -18px; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 12px; color: var(--brown); background: #fffbe6; border-radius: 6px; padding: 1px 6px; }
+@media (prefers-reduced-motion: reduce) { .g-shake { animation: none; } }
 .syrups { position: absolute; top: -58px; left: 50%; translate: -50% 0; display: flex; gap: 6px; z-index: 3; }
 .syrups .tab { position: static; cursor: pointer; }
 .cone-holder { gap: 8px; }

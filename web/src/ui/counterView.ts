@@ -3,10 +3,10 @@ import type { Transport } from '../net/transport';
 import { entryName, kindName, kindRole, sellingMenus } from '../shared/orders';
 import type { Item, Order, SharedState } from '../shared/types';
 import { packMissing } from './coach';
-import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD_FILL, passPlan, PERFECT_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
+import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD_FILL, passPlan, PERFECT_FILL, SHAKE_MAX, SHAKE_PERFECT, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
-import type { Kit } from './kit';
+import { Wiggle, type Kit } from './kit';
 import { play, playSweep } from './sfx';
 
 interface Carry {
@@ -26,6 +26,8 @@ interface Carry {
   reqs?: string[];
   /** 전달대를 쓸어 모은 품목 종류 */
   picks?: string[];
+  /** 셰이크를 좌우로 흔드는 중 */
+  shake?: Wiggle;
 }
 
 const FLAVORS = MENU.drinks.flavors.map((f) => f.id);
@@ -46,6 +48,7 @@ export function itemIcon(kind: string): string {
     const [, f, size] = kind.split(':');
     return `<span class="cup mini s-${size}" style="--drink:${FLAVOR_COLOR[f] ?? '#4a1f10'}"><i style="--f:1"></i><b class="lid"></b></span>`;
   }
+  if (kind.startsWith('dessert:shake')) return `<span class="shake mini syrup" style="--syrup:${SYRUP_COLOR[kind.split(':')[2]] ?? '#4a2412'}"><i style="--f:1"></i><s></s></span>`;
   if (kind.startsWith('dessert:sundae')) return `<span class="sundae mini syrup" style="--syrup:${SYRUP_COLOR[kind.split(':')[2]] ?? '#4a2412'}"><i style="--f:1"></i></span>`;
   if (kind.startsWith('dessert:')) return '<span class="cone mini"><i style="--f:1"></i></span>';
   return '';
@@ -306,15 +309,21 @@ export class CounterView {
       src = `cup:${slot}`;
     }
     if (kind === 'conestack') {
-      if (!this.run({ type: 'cone.take', kind: (arg || 'cone') as 'cone' | 'sundae' })) return;
+      if (!this.run({ type: 'cone.take', kind: (arg || 'cone') as 'cone' | 'sundae' | 'shake' })) return;
       src = 'cone';
     }
     if (kind === 'cup' && this.state.cups[Number(arg)]?.lid) src = `drink:${arg}`;
+    let shake: Wiggle | undefined;
     if (kind === 'cone' && this.state.cone?.done) {
-      if (this.state.cone.kind === 'sundae' && !this.state.cone.syrup) return void this.say('시럽을 먼저 골라요');
-      src = 'dessert';
+      const cone = this.state.cone;
+      if (cone.kind !== 'cone' && !cone.syrup) return void this.say(cone.kind === 'shake' ? '맛을 먼저 골라요' : '시럽을 먼저 골라요');
+      // 셰이크: 맛을 고른 뒤 들고 좌우로 흔들어 섞어요.
+      if (cone.kind === 'shake' && (cone.shake ?? 0) < 1) {
+        src = 'shake';
+        shake = new Wiggle('x', 14);
+      } else src = 'dessert';
     }
-    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct, ...(kind === 'req' ? { reqs: [arg] } : {}), ...(kind === 'pass' ? { picks: [src.slice(5)] } : {}) };
+    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct, ...(kind === 'req' ? { reqs: [arg] } : {}), ...(kind === 'pass' ? { picks: [src.slice(5)] } : {}), ...(shake ? { shake } : {}) };
     this.kit.hold(this.ghostHtml(src), `carry-fry carry-ct`);
     play('place');
     this.kit.follow(ev.clientX, ev.clientY);
@@ -340,6 +349,11 @@ export class CounterView {
     }
     if (kind === 'cup' || kind === 'drink') return `<div class="g-item">${this.cupArt(Number(arg))}</div>`;
     if (kind === 'cone' || kind === 'dessert') return `<div class="g-item">${this.coneArt()}</div>`;
+    if (kind === 'shake') {
+      const f = ((this.state.cone?.shake ?? 0) / SHAKE_MAX) * 100;
+      const [lo, hi] = SHAKE_PERFECT;
+      return `<div class="g-item g-shake">${this.coneArt()}<div class="shake-meter"><em style="left:${(lo / SHAKE_MAX) * 100}%;width:${((hi - lo) / SHAKE_MAX) * 100}%"></em><i style="width:${f}%"></i></div><b class="shake-tip">↔ 흔들기</b></div>`;
+    }
     if (kind === 'pack') return `<div class="g-pack">${this.packArt(Number(arg))}</div>`;
     if (kind === 'bag') return `<div class="g-item"><span class="bag-paper">${arg}</span></div>`;
     return '';
@@ -364,7 +378,8 @@ export class CounterView {
     const c = this.state.cone;
     if (!c) return '';
     const syrup = c.syrup ? ` style="--syrup:${SYRUP_COLOR[c.syrup]}"` : '';
-    return `<span class="${c.kind} ${c.done ? 'done' : ''} ${c.syrup ? 'syrup' : ''}"${syrup}><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i></span>`;
+    const mixed = c.kind === 'shake' && (c.shake ?? 0) >= 1 ? 'mixed' : '';
+    return `<span class="${c.kind} ${c.done ? 'done' : ''} ${c.syrup ? 'syrup' : ''} ${mixed}"${syrup}><i style="--f:${Math.min(1.2, c.fill).toFixed(3)}"></i>${c.kind === 'shake' ? '<s></s>' : ''}</span>`;
   }
 
   private packArt(spot: number): string {
@@ -400,6 +415,14 @@ export class CounterView {
         playSweep(c.picks.length);
       }
     }
+    if (c.held && c.shake && this.state.cone) {
+      const amount = c.shake.feed(ev.clientX, ev.clientY) / BALANCE.counter.shakeFlips;
+      if (amount > (this.state.cone.shake ?? 0) && this.run({ type: 'cone.shake', amount }, true)) {
+        const meter = this.kit.ghost.querySelector<HTMLElement>('.shake-meter i');
+        if (meter) meter.style.width = `${(Math.min(SHAKE_MAX, amount) / SHAKE_MAX) * 100}%`;
+        this.kit.land(ev.clientX, ev.clientY - 20, SYRUP_COLOR[this.state.cone.syrup ?? 'choco'], 2);
+      }
+    }
     if (c.held && this.isPourable()) {
       const at = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root);
       const over = at && (at.startsWith('nozzle:') || at === 'softserve') ? at : null;
@@ -416,6 +439,18 @@ export class CounterView {
     const c = this.carry;
     if (!c || !c.held || !this.active) return;
     c.held = false;
+    if (c.shake) {
+      const r = this.run({ type: 'cone.shake', amount: this.state.cone?.shake ?? 0, end: true }, true);
+      const done = (this.state.cone?.shake ?? 0) >= 1;
+      if (r?.perfect) this.kit.pop('쉐킷 PERFECT!', ev.clientX, ev.clientY - 40, 'gold');
+      else if (done) this.kit.pop('완성! 쟁반에 담아요', ev.clientX, ev.clientY - 40, 'gold');
+      else this.say('좌우로 더 흔들어요');
+      this.endCarry();
+      // 흔들어 완성한 채 쟁반·봉투 위에서 놓으면 바로 담겨요.
+      const target = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root);
+      if (done && target?.startsWith('pack:') && this.run({ type: 'pack.take.cone', spot: Number(target.slice(5)) })) this.kit.land(ev.clientX, ev.clientY, '#fff6d8', 4);
+      return;
+    }
     if (this.isPourable()) {
       // 노즐에서 손을 떼면 판정, 컵·콘은 제자리에
       const wasPouring = c.pourAt !== null;
@@ -694,13 +729,14 @@ export class CounterView {
     // 소프트콘
     const cone = s.cone;
     const sundae = sellingMenus(shared.day, shared.owned.menus).has('dessert:sundae');
-    const syrupBtns = cone?.kind === 'sundae' && cone.done && !cone.syrup
+    const shakeSold = sellingMenus(shared.day, shared.owned.menus).has('dessert:shake');
+    const syrupBtns = cone && cone.kind !== 'cone' && cone.done && !cone.syrup
       ? `<div class="syrups">${Object.keys(SYRUP_COLOR).map((f) => `<button class="syrup-bottle" style="--syrup:${SYRUP_COLOR[f]}" data-act="syrup:${f}" title="눌러서 뿌리기"><i></i><b>${f === 'choco' ? '초코' : '딸기'}</b></button>`).join('')}</div>`
       : '';
     setHtml(
       this.els.cone,
       `<div class="softserve" data-drop="softserve"><div class="ss-top">SOFT</div><i class="ss-nozzle"></i>${c?.pourAt === 'softserve' ? '<em class="stream ice"></em>' : ''}</div>
-       <div class="cone-holder">${cone ? `<div data-src="cone">${this.coneArt()}</div>${syrupBtns}` : `<div class="conestack" data-src="conestack:cone"><span class="cone empty"></span><span class="cone empty"></span></div>${sundae ? '<div class="conestack" data-src="conestack:sundae"><span class="sundae empty"></span></div>' : ''}`}</div>`,
+       <div class="cone-holder">${cone ? `<div data-src="cone">${this.coneArt()}</div>${syrupBtns}` : `<div class="conestack" data-src="conestack:cone"><span class="cone empty"></span><span class="cone empty"></span></div>${sundae ? '<div class="conestack" data-src="conestack:sundae"><span class="sundae empty"></span></div>' : ''}${shakeSold ? '<div class="conestack" data-src="conestack:shake"><span class="shake empty"><s></s></span></div>' : ''}`}${cone?.kind === 'shake' && cone.done && cone.syrup && (cone.shake ?? 0) < 1 ? '<b class="shake-hint">들고 ↔ 흔들기</b>' : ''}</div>`,
     );
 
     // 전달대: 주방에서 넘어온 물건(종류별)

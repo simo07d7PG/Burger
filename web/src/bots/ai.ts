@@ -605,12 +605,14 @@ export class CounterAI extends Worker<CounterState> {
         return true;
       }
       if (k.startsWith('dessert:') && !s.cone) {
-        const sundae = k.startsWith('dessert:sundae');
-        this.run({ type: 'cone.take', kind: sundae ? 'sundae' : 'cone' });
+        const cup = k.split(':')[1] as 'cone' | 'sundae' | 'shake';
+        this.run({ type: 'cone.take', kind: cup });
         this.run({ type: 'cone.pour', dt: BALANCE.counter.coneSeconds * 0.92 });
         this.run({ type: 'cone.release' });
-        if (sundae) this.run({ type: 'cone.syrup', flavor: k.split(':')[2] });
-        this.busyUntil = now + BALANCE.counter.coneSeconds;
+        if (cup !== 'cone') this.run({ type: 'cone.syrup', flavor: k.split(':')[2] });
+        // 셰이크는 좌우로 흔드는 시간이 더 듭니다(한 동작으로 봄).
+        if (cup === 'shake') this.run({ type: 'cone.shake', amount: 1.1, end: true });
+        this.busyUntil = now + BALANCE.counter.coneSeconds + (cup === 'shake' ? BALANCE.counter.shakeSeconds : 0);
         return true;
       }
     }

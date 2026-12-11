@@ -26,5 +26,6 @@
   "cup_M": { "name": "컵+시럽 M", "cost": 300, "emoji": "🥤" },
   "cup_L": { "name": "컵+시럽 L", "cost": 400, "emoji": "🥤" },
   "cone": { "name": "소프트콘", "cost": 350, "emoji": "🍦" },
-  "sundae": { "name": "선데", "cost": 600, "emoji": "🍨" }
+  "sundae": { "name": "선데", "cost": 600, "emoji": "🍨" },
+  "shake": { "name": "셰이크 컵", "cost": 700, "emoji": "🥤" }
 }
