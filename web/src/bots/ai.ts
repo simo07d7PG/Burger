@@ -462,6 +462,23 @@ export class CounterAI extends Worker<CounterState> {
     for (let i = 0; i < s.packs.length; i++) {
       const p = s.packs[i];
       if (!p) continue;
+      // 느린 사람 흉내: 패스 쓸어 담기(R64)는 한 번 끌기로 빠진 종류를 모두 담습니다.
+      if (this.intervalOverride) {
+        let n = 0;
+        for (const kind of this.missing(p.orderId, p.items)) {
+          const it = this.host.state.pass.filter((x) => x.kind === kind).sort((a, b) => Number(a.defect) - Number(b.defect))[0];
+          if (!it) continue;
+          const r = this.op({ type: 'pass.take', itemId: it.id });
+          if (!r.ok) continue;
+          if (n === 0) this.mark('pack.add');
+          const c = counterCommand(this.state, { type: 'pack.add', spot: i, item: r.data as Item }, this.host.state.time);
+          if (!c.ok) { this.op({ type: 'pass.return', item: r.data as Item }); continue; }
+          this.state = c.state;
+          for (const o of c.ops) this.op(o);
+          n++;
+        }
+        if (n > 0) return true;
+      }
       for (const kind of this.missing(p.orderId, p.items)) {
         const it = st.pass.filter((x) => x.kind === kind).sort((a, b) => Number(a.defect) - Number(b.defect))[0];
         if (it) {
