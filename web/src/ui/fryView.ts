@@ -5,7 +5,7 @@ import { burgerDef, sellingMenus } from '../shared/orders';
 import type { SharedState } from '../shared/types';
 import { PATTY_TYPES } from '../stations/board';
 import {
-  BROIL_TYPES, binAmount, broilerSeconds, createFry, fryCommand, isLocked, itemDef, shakeDue, sideSendPlan, updateFry,
+  BROIL_TYPES, binAmount, broilerSeconds, createFry, fryCommand, cookEta, isLocked, itemDef, sameEta, shakeDue, sideSendPlan, updateFry,
   type FryCommand, type FryItem, type FryState, type Size,
 } from '../stations/fry';
 import { delegate, el, esc, setHtml } from './dom';
@@ -489,6 +489,10 @@ export class FryView {
     const up = updateFry(this.state, now);
     this.state = up.state;
     for (const op of up.ops) void this.t.send(op);
+    if (this.canWork()) {
+      const eta = cookEta(this.state);
+      if (!sameEta(shared.eta, eta)) void this.t.send({ type: 'eta', eta });
+    }
     if (up.burnt.length) {
       this.combo = 0;
       play('trash');

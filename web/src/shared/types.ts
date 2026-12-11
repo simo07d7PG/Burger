@@ -132,6 +132,8 @@ export interface SharedState {
   asks?: Record<string, Ping>;
   /** 다음 전달 주문에 얹을 팀워크 팁 */
   teamTip?: number;
+  /** 프라이가 굽는 중인 패티의 가장 이른 완성 시각(종류별) */
+  eta?: Record<string, number>;
   ack: Record<string, number>;
   rngState: number;
 }

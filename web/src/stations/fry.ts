@@ -276,3 +276,22 @@ export function sideSendPlan(swept: string[], tray: Record<string, unknown[]>, s
   }
   return out;
 }
+
+/** 굽는 중인 패티가 다 익는 가장 이른 시각(종류별). 출구 팬·통에 이미 나온 것은 빼요. */
+export function cookEta(f: FryState): Record<string, number> {
+  const eta: Record<string, number> = {};
+  const add = (t: string, at: number) => {
+    if (!t.startsWith('patty_')) return;
+    if (eta[t] === undefined || at < eta[t]) eta[t] = at;
+  };
+  for (const lane of f.lanes) for (const p of lane) add(p.type, p.doneAt);
+  for (const b of f.baskets) if (b.item && b.state === 'cooking') add(b.item, b.doneAt);
+  return eta;
+}
+
+/** 두 eta가 같은지(초 단위 반올림) */
+export function sameEta(a: Record<string, number> | undefined, b: Record<string, number>): boolean {
+  const ka = Object.keys(a ?? {});
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => b[k] !== undefined && Math.round(a![k]) === Math.round(b[k]));
+}

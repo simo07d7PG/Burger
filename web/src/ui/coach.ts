@@ -119,6 +119,12 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
     if ((b.bins.bun ?? 0) > 0 && b.toaster.some((t) => t === null)) return { sel: '.toaster-body', text: '패티를 기다리는 동안 번을 구워 다른 버거부터 만들어요' };
   }
   // 이미 알렸으면 같은 버튼을 또 누르라고 하지 않고, 패티가 오는 중이라고만 알려요(혼자 하기는 프라이로 가야 해요).
+  // 프라이가 이미 굽는 중이면 몇 초 뒤 나오는지 알려 줘요(알리기를 누를 필요 없음).
+  const cooking = waitingPatties(s).map((w) => s.eta?.[w.type]).filter((t): t is number => t !== undefined);
+  if (cooking.length) {
+    // 초는 보관함 위 띠에 보여 주고, 안내 문구는 바뀌지 않게 둬요(말풍선이 매초 흔들리지 않게).
+    return { sel: '.wait-patty, .obj-phu', text: '프라이가 패티를 굽는 중… 남은 초는 보관함 위에', idle: true };
+  }
   const asked = s.mode !== 'solo' && s.pings.some((p) => p.kind === 'patty' && now - p.at < BALANCE.ping.urgentSeconds);
   if (asked) return { sel: '.wait-patty, .obj-phu', text: '프라이에 알렸어요. 패티가 오는 중… 잠깐만요', idle: true };
   return { sel: '[data-act^="ping:patty"], [data-act="go:fry"]', text: '패티가 아직 없어요. 눌러서 프라이에 알려요', idle: true };

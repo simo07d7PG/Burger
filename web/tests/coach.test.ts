@@ -116,6 +116,10 @@ describe('코치: 놓을 곳(to)', () => {
     h.state.pings.push({ from: 'p1', kind: 'patty', at: 0 });
     expect(boardHint(b, h.state, 5)?.text).toContain('패티가 오는 중');
     expect(boardHint(b, h.state, 25)?.text).toContain('프라이에 알려요');
+    // 프라이가 이미 굽는 중이면 알리기 대신 남은 시간 안내
+    h.state.phase = 'open';
+    h.state.eta = { patty_beef: 40 };
+    expect(boardHint(b, h.state, 25)?.text).toContain('굽는 중');
   });
 });
 

@@ -244,3 +244,21 @@ describe('4구 토스터', () => {
     expect(go(false).toasting).toBe(0);
   });
 });
+
+describe('준비 시간 건너뛰기', () => {
+  it('준비 완료로 바로 열면 AI 프라이는 그동안 구워 둔 것으로 친다', () => {
+    const h = new Host({ seed: 5, mode: 'ai' });
+    h.addPlayer('p1', '나', 'board');
+    h.startDay(1);
+    const ai = new FryAI(h, 'fry', 'rookie');
+    ai.tick(0.01);
+    h.apply('p1', { type: 'ready', on: true });
+    expect(h.state.phase).toBe('open');
+    ai.tick(0.01);
+    const st = (ai as unknown as { state: { lanes: { doneAt: number }[][] } }).state;
+    const cooking = st.lanes.flat();
+    expect(cooking.length).toBeGreaterThan(0);
+    expect(Math.min(...cooking.map((p) => p.doneAt)) - h.state.time).toBeLessThan(BALANCE_BROIL - 20);
+  });
+});
+const BALANCE_BROIL = 40;

@@ -163,6 +163,7 @@ export class Host {
     s.deliveryShelf = [];
     s.drivers = [];
     s.asks = {};
+    s.eta = {};
     s.teamTip = 0;
     s.phu = Array.from({ length: this.bal.phu.slots + (s.owned.upgrades.phuSlot ?? 0) }, () => ({ type: null, patties: [] }));
     s.dayStats = emptyStats(s.rating);
@@ -519,6 +520,9 @@ export class Host {
         s.dayStats.ingredientCost += ing.cost * op.qty * (eventDef(s.event)?.costMult ?? 1);
         return { ok: true };
       }
+      case 'eta':
+        s.eta = op.eta;
+        return { ok: true };
       case 'stat.waste':
         s.dayStats.wasted += op.qty;
         return { ok: true };

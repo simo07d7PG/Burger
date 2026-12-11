@@ -5,7 +5,7 @@ import type { Item, Order, Role } from '../shared/types';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import { burgerDef, kindMod, recipeWithMod, sellingMenus } from '../shared/orders';
 import { PATTY_TYPES, boardCommand, createBoard, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
-import { BROIL_TYPES, binAmount, createFry, fryCommand, itemDef, shakeDue, updateFry, type FryCommand, type FryItem, type FryState, type Size } from '../stations/fry';
+import { BROIL_TYPES, binAmount, cookEta, createFry, fryCommand, itemDef, sameEta, shakeDue, updateFry, type FryCommand, type FryItem, type FryState, type Size } from '../stations/fry';
 import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, type CounterCommand, type CounterState, type CupSize } from '../stations/counter';
 
 /**
@@ -61,11 +61,16 @@ abstract class Worker<S> {
 
   protected afterTakeOver(): void {}
 
+  /** 건너뛴 준비 시간(초)만큼 미리 해 둔 일(기본은 없음) */
+  protected headStart(_sec: number): void {}
+
   tick(dt: number): void {
     const s = this.host.state;
     if (s.phase !== this.lastPhase) {
       // 새 하루(준비 시작)마다 작업대를 새로 차립니다. 산 장비가 반영됩니다.
       if (s.phase === 'prep' || this.state === undefined) this.reset();
+      // 모두 '준비 완료'를 눌러 준비 시간을 건너뛰면, AI는 그 시간 동안 미리 해 둔 것으로 칩니다.
+      if (s.phase === 'open' && (this.lastPhase === 'prep' || this.lastPhase === '') && s.prepEndsAt - s.time > 1) this.headStart(s.prepEndsAt - s.time);
       this.lastPhase = s.phase;
     }
     if (s.phase !== 'open' && s.phase !== 'closing' && s.phase !== 'prep') return;
@@ -336,6 +341,20 @@ export class FryAI extends Worker<FryState> {
     return Object.entries(need).some(([t, n]) => n > this.havePatty(t) && this.room(t) === 0);
   }
 
+  /** 준비 시간을 건너뛰면: 그동안 넣었을 패티·바스켓을 넣고, 건너뛴 시간만큼 먼저 익은 것으로 칩니다. */
+  protected headStart(sec: number): void {
+    const n = Math.max(1, Math.floor(sec / (this.intervalOverride || SKILL_INTERVAL[this.skill])));
+    for (let i = 0; i < n; i++) if (!this.act()) break;
+    const now = this.host.state.time;
+    const f = this.state;
+    for (const lane of f.lanes) for (const p of lane) p.doneAt = Math.max(now, p.doneAt - sec);
+    f.laneLast = f.laneLast.map((t) => t - sec);
+    for (const b of f.baskets) if (b.state === 'cooking') {
+      b.start -= sec;
+      b.doneAt = Math.max(now, b.doneAt - sec);
+    }
+  }
+
   private havePatty(type: string): number {
     const st = this.host.state;
     const s = this.state;
@@ -353,6 +372,9 @@ export class FryAI extends Worker<FryState> {
     const up = updateFry(this.state, now);
     this.state = up.state;
     for (const o of up.ops) this.op(o);
+    // 굽는 중인 패티가 언제 나오는지 보드에 알려 줘요(보드 화면 '⏳ 비프 12초').
+    const eta = cookEta(this.state);
+    if (!sameEta(st.eta, eta)) this.op({ type: 'eta', eta });
     const s = this.state;
     // ① 완료된 바스켓 건지기
     for (let i = 0; i < s.baskets.length; i++) {

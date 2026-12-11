@@ -144,3 +144,16 @@ describe('출구 팬 쓸어 옮기기(81라운드)', () => {
     expect(ops).toEqual([{ type: 'phu.put', pattyType: 'patty_beef', count: 2 }, { type: 'phu.put', pattyType: 'patty_big', count: 1 }]);
   });
 });
+
+describe('굽는 중 패티 도착 시각', async () => {
+  const { cookEta, sameEta, createFry, fryCommand } = await import('../src/stations/fry');
+  it('레인·바스켓에서 가장 이른 완성 시각을 종류별로', () => {
+    let f = createFry();
+    f = fryCommand(f, { type: 'broiler.load', lane: 0, patty: 'patty_beef' }, 0).state;
+    const eta = cookEta(f);
+    expect(eta.patty_beef).toBeGreaterThan(0);
+    expect(Object.keys(eta)).toEqual(['patty_beef']);
+    expect(sameEta(eta, { ...eta })).toBe(true);
+    expect(sameEta({}, eta)).toBe(false);
+  });
+});

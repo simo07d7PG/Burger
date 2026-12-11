@@ -190,7 +190,14 @@ export class BoardView {
     if (s.phase !== 'open' && s.phase !== 'closing') return '';
     const w = waitingPatties(s);
     if (!w.length) return '';
-    const names = w.slice(0, 2).map((x) => `${chip(x.type, 's')}${esc(ingName(x.type).replace(' 패티', ''))}${x.need > 1 ? ` ×${x.need}` : ''}`).join(' ');
+    // 프라이가 굽는 중이면 몇 초 뒤 나오는지(게임 시각)도 보여 줘요.
+    const eta = (t: string) => {
+      const at = s.eta?.[t];
+      if (at === undefined) return '';
+      const left = Math.ceil(at - s.time);
+      return left > 0 ? `<b class="wp-eta">${left}초</b>` : '<b class="wp-eta soon">곧!</b>';
+    };
+    const names = w.slice(0, 2).map((x) => `${chip(x.type, 's')}${esc(ingName(x.type).replace(' 패티', ''))}${x.need > 1 ? ` ×${x.need}` : ''}${eta(x.type)}`).join(' ');
     const btn = s.mode === 'solo' ? '<button class="wp-ping" data-act="go:fry">프라이로 ▶</button>' : `<button class="wp-ping" data-act="ping:patty">${performance.now() - this.pingAt < 8000 ? '알렸어요 ✓' : '알리기'}</button>`;
     return `<div class="wait-patty"><span title="보관함에 없는 패티">⏳ ${names}</span>${btn}</div>`;
   }
