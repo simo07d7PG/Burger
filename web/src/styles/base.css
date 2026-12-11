@@ -109,7 +109,8 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 2px; b
 .shop-item.owned { opacity: .55; }
 .si-name { font-size: 15px; }
 .si-desc { grid-column: 1; font-size: 11px; color: #c9b9a6; }
-.shop-item .arcade, .si-owned { grid-row: 1 / span 2; grid-column: 2; }
+.shop-item .arcade, .si-owned { grid-row: 1 / span 3; grid-column: 2; }
+.si-pay { grid-column: 1; font-size: 11px; font-weight: 700; color: #8fe39f; }
 .shop-item .arcade.small { padding: 4px 10px; font-size: 13px; }
 .si-owned { font-size: 12px; color: #7dff9a; }
 .sb-msg { min-height: 20px; margin-top: 8px; color: var(--mustard); font-size: 14px; text-align: center; }

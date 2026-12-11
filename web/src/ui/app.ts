@@ -75,6 +75,25 @@ const SHOP_DESC: Record<string, string> = {
   'burger:bulgogi': '새 메뉴 · 달콤 짭짤한 불고기 소스, 손님 +4%',
 };
 
+/** 사면 하루에 얼마쯤 더 버는지(신입 AI 동료와 3일 차, 36~42라운드 밸런스 실행 기준 대략값) */
+const SHOP_PAY: Record<string, string> = {
+  phuSlot: '하루 +3만 원쯤',
+  fryerBasket: '하루 +3만 원쯤',
+  packStation: '하루 +3만 원쯤',
+  broilerLane: '하루 +1만 원쯤',
+  kiosk: '하루 +1만 원쯤',
+  toaster4: '보드가 번을 기다릴 때 효과',
+  dispenser: '음료가 밀릴 때 효과',
+  'side:onionring': '하루 +3만 원쯤',
+  'side:cheesestick': '하루 +3만 원쯤',
+  'burger:bulgogi': '하루 +2만 원쯤',
+  'burger:doublecheese': '하루 +1만 원쯤',
+  'burger:bacondeluxe': '하루 +4만 원쯤',
+  'burger:ice': '하루 +2만 원쯤',
+  'burger:haejang': '하루 +1만 원쯤',
+  'dessert:sundae': '단가는 높지만 카운터 손이 더 가요',
+};
+
 const HOWTO: Record<Role, string[]> = {
   board: [
     '왼쪽 토스터를 눌러 번을 굽고, 구운 번을 포장지로 끌어와요',
@@ -930,7 +949,7 @@ export class App {
       // 추천: 1일 차 뒤 보관함 확장(새우 패티로 칸 부족), 2일 차 뒤 4구 토스터(번이 밀림)
       const recText = !(s.owned.upgrades[it.id] ?? 0) ? (it.id === 'phuSlot' && s.day === 1 ? '내일 새우 패티가 추가돼 칸이 모자라요' : it.id === 'toaster4' && s.day === 2 ? '손님이 늘면 번 굽기가 밀려요' : '') : '';
       const rec = !!recText;
-      return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>
+      return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>${!owned && SHOP_PAY[it.id] ? `<div class="si-pay">${esc(SHOP_PAY[it.id])}</div>` : ''}
         ${owned ? '<span class="si-owned">보유</span>' : `<button class="arcade ${s.money >= it.price ? 'yellow' : 'grey'} small" data-act="buy:${it.id}">${won(it.price)}</button>`}</div>`;
     };
     return `<div class="shop-board"><div class="sb-head"><b>상점</b><span>자금 <b>${won(s.money)}</b></span></div>
