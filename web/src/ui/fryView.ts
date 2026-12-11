@@ -61,6 +61,9 @@ export class FryView {
   }
   /** 브로일러 3레인이 패티를 보관함에 저절로 옮긴 때(보관함 테두리 반짝 + 자동 표시) */
   private autoAt = -1e9;
+  /** 출구 팬 패티 수(떨어지는 순간 연출용) */
+  private panCount = 0;
+  private panDropAt = -1e9;
   private combo = 0;
   /** 바스켓별로 완료 알림을 낸 doneAt */
   private beeped: number[] = [];
@@ -574,15 +577,23 @@ export class FryView {
         const ps = lane
           .map((p) => {
             const prog = Math.min(1, 1 - (p.doneAt - now) / broilerSeconds(s, bal));
-            return `<span class="bp-belt" style="left:${(prog * 88).toFixed(1)}%">${chip(p.type, 'm')}</span>`;
+            // 얼어 있던 패티가 레인을 지나며 점점 갈색으로 익어요(마지막 15%는 지글지글).
+            return `<span class="bp-belt ${prog > 0.85 ? 'sizzle' : ''}" style="left:${(prog * 88).toFixed(1)}%; --prog:${prog.toFixed(2)}">${chip(p.type, 'm')}</span>`;
           })
           .join('');
         return `<div class="lane ${ready ? 'ready' : ''}" data-drop="lane:${i}"><div class="feed">${ready ? '넣기' : '…'}</div><div class="belt">${ps}<div class="flame"></div></div></div>`;
       })
       .join('');
+    // 출구 팬에 패티가 떨어지면 '톡' 하고 튀어요(마지막 한 장).
+    if (s.pan.length > this.panCount) {
+      this.panDropAt = performance.now();
+      if (this.canWork()) play('place');
+    }
+    this.panCount = s.pan.length;
+    const dropping = performance.now() - this.panDropAt < 350;
     const panGroups = BROIL_TYPES.map((t) => [t, s.pan.filter((p) => p.type === t).length] as const)
       .filter(([, n]) => n > 0)
-      .map(([t, n]) => `<div class="pan-grp" data-src="pan:${t}">${Array.from({ length: n }, (_, k) => `<span style="--k:${k}">${chip(t, 'm')}</span>`).join('')}</div>`)
+      .map(([t, n]) => `<div class="pan-grp" data-src="pan:${t}">${Array.from({ length: n }, (_, k) => `<span class="${dropping && k === n - 1 && s.pan.at(-1)?.type === t ? 'drop' : ''}" style="--k:${k}">${chip(t, 'm')}</span>`).join('')}</div>`)
       .join('');
     const panFull = s.pan.length >= bal.broiler.exitTray;
     setHtml(
