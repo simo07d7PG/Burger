@@ -473,6 +473,13 @@ export class BoardView {
       return; // 계속 손에 든 채로
     }
     if (c.src === 'handful' && (!c.moved || this.binAt(ev.clientX, ev.clientY))) return; // 계속 쥔 채로
+    if (!c.moved && c.src.startsWith('crown:')) {
+      // 뚜껑은 눌러도 덮여요(가운데에). 끌어서 버거 위에 놓으면 놓은 자리에 덮여 쌓인 쪽에 맞출 수 있어요.
+      const act = c.src;
+      this.endCarry();
+      this.act(act);
+      return;
+    }
     if (!c.moved) {
       // 한 번 누르기: 버거의 맨 위를 누르면 되돌리기, 그 밖에는 손에 든 상태 유지
       if (c.src.startsWith('burger:')) {
@@ -811,7 +818,7 @@ export class BoardView {
         this.els[`spot${i}`],
         `<div class="wrapper ${sel ? 'selected' : ''} ${defect ? 'defect' : ''}" data-drop="spot:${i}"><div class="paper-sheet"></div></div>
          <div class="stack ${stack.length ? 'has' : ''} ${Math.abs(lean) > 2 ? 'wobbly' : ''}" style="--lean:${lean.toFixed(1)}deg" ${stack.length ? `data-src="burger:${i}" data-drop="spot:${i}"` : ''}>${layers}</div>
-         ${crownReady ? `<div class="crown-side" data-act="crown:${i}">${layer('bun_top')}<span>뚜껑 덮기</span></div>` : ''}
+         ${crownReady ? `<div class="crown-side" data-act="crown:${i}" data-src="crown:${i}">${layer('bun_top')}<span>뚜껑 덮기</span></div>` : ''}
          ${hint ? `<div class="cut-hint ${done ? 'top-hint' : ''}">${hint}</div>` : ''}
          ${fresh ? '<div class="fresh-tag">갓 구움!</div>' : ''}
          ${tag}${defectBox}`,

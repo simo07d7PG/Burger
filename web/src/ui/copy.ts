@@ -134,7 +134,7 @@ export const CHATTER = {
 export const SKILL_TIPS: Record<Role, [string, string][]> = {
   board: [
     ['sweep', '재료 레일을 누른 채 옆으로 쓱 훑으면 지나간 재료를 한 번에 집어요'],
-    ['crown', '뚜껑을 버거 한가운데에 덮으면 PERFECT, 이어지면 연속 보너스'],
+    ['crown', '오른쪽 위 뚜껑을 끌어 쌓인 버거 한가운데에 놓으면 PERFECT, 이어지면 연속 보너스 (눌러도 덮여요)'],
     ['lever', '토스터 옆 레버를 누른 채 아래로 당기면 빈 칸에 번이 한 번에 들어가요'],
     ['teamwork', '무전기 화면에 동료 부탁이 노랗게 뜨면 20초 안에 그걸 보내 줘요. 팀워크 팁이 다음 주문에 얹혀요'],
   ],
