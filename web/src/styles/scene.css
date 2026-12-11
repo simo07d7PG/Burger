@@ -190,3 +190,9 @@
 .stage.small-screen .chute-label, .stage.small-screen .bin-lip, .stage.small-screen .clock-label, .stage.small-screen .tk-head .ch,
 .stage.small-screen .tk-line, .stage.small-screen .tab-pos { font-size: 16px; }
 .stage.small-screen .cut-hint, .stage.small-screen .build-tag, .stage.small-screen .coach-text { font-size: 17px; }
+/* 러시 배너: 벽 맨 위 리본 한 줄(주문표·레시피 내용을 가리지 않게) */
+.rush-banner { top: 0; flex-direction: row; align-items: baseline; gap: 10px; padding: 3px 18px 5px; border-width: 3px; border-top: 0; border-radius: 0 0 14px 14px; white-space: nowrap; }
+.rush-banner b { font-size: 22px; }
+.rush-banner b em { font-size: 15px; }
+.rush-banner span { font-size: 14px; }
+.rush-banner small { font-size: 12px; }

@@ -826,7 +826,9 @@ export class App {
     const x = (r.left + r.width / 2 - st.left) / scale;
     const y = (r.top - st.top) / scale;
     this.els.coach.classList.remove('hidden');
-    this.els.coach.style.left = `${Math.min(1180, Math.max(100, x))}px`;
+    // 말풍선이 화면 밖으로 잘리지 않게(작은 화면에선 글씨가 커져 폭이 넓어요)
+    const half = Math.max(100, this.els.coach.offsetWidth / 2 + 6);
+    this.els.coach.style.left = `${Math.min(1280 - half, Math.max(half, x))}px`;
     this.els.coach.style.top = `${Math.max(70, y)}px`;
     setHtml(this.els.coach, `<div class="coach-text">${esc(hint.text)}</div><div class="coach-arrow"></div>`);
   }
