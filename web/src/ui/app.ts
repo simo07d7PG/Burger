@@ -917,6 +917,15 @@ export class App {
   }
 
   /** 영수증 하단: 오늘 돈이 샌 곳 한 줄 + 내일 팁 한 줄 */
+  /** 할 말이 없을 때의 내일 팁: 상점 추천 품목을 이름과 본전 날짜로 알려 줍니다. */
+  private shopTip(good: boolean): string {
+    const s = this.t.state();
+    const rec = s.phase === 'settlement' ? recommendShop(s, DAYS.length) : null;
+    const it = rec && shopItem(rec.id);
+    if (it && rec) return `${good ? '좋았어요! ' : ''}상점의 "${it.name}"부터 사 보세요 · ${rec.days <= 1 ? '하루면' : `${Math.ceil(rec.days)}일이면`} 본전`;
+    return good ? '좋았어요! 돈이 모이면 상점에서 장비를 늘려 보세요' : '상점의 "추천" 장비가 내일을 편하게 해 줘요';
+  }
+
   private causeLine(r: Settlement): string {
     const st = r.stats;
     const leaks: [number, string][] = [];
@@ -933,7 +942,7 @@ export class App {
       [st.wasted * 0.6, '버린 음식이 많았어요. 주문 화면을 보고 필요한 만큼만 만들어요'],
     ];
     tips.sort((a, b) => b[0] - a[0]);
-    const tip = total === 0 && st.ordersFailed > 0 ? `주문이 하나도 나가지 못했어요. 손가락 안내를 따라 ${this.solo ? '무전기 탭을 오가며' : `내 자리(${ROLE_NAME[this.view]}) 음식부터`} 만들어 보세요` : tips[0][0] >= 3 ? tips[0][1] : r.net >= 0 ? '좋았어요! 돈이 모이면 상점에서 장비를 늘려 보세요' : '상점의 "추천" 장비가 내일을 편하게 해 줘요';
+    const tip = total === 0 && st.ordersFailed > 0 ? `주문이 하나도 나가지 못했어요. 손가락 안내를 따라 ${this.solo ? '무전기 탭을 오가며' : `내 자리(${ROLE_NAME[this.view]}) 음식부터`} 만들어 보세요` : tips[0][0] >= 3 ? tips[0][1] : this.shopTip(r.net >= 0);
     return `<div class="rc-cause">${leaks.length ? `<div><b>돈이 샌 곳</b> ${leaks.slice(0, 2).map((l) => l[1]).join(' · ')}</div>` : ''}<div><b>내일 팁</b> ${tip}</div></div>`;
   }
 
