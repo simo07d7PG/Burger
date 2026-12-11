@@ -15,6 +15,3 @@ export function gameClock(clock: number): string {
 export function ingName(id: string): string {
   return INGREDIENTS[id]?.name ?? id;
 }
-export function ingEmoji(id: string): string {
-  return INGREDIENTS[id]?.emoji ?? '';
-}

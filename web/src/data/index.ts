@@ -69,7 +69,6 @@ export const DAYS = daysRaw as DayDef[];
 export const SHOP = shopRaw;
 
 /** 특별 손님과 하루 이벤트(2회차 추가) */
-export type CustKind = 'normal' | 'rush' | 'critic' | 'group' | 'kid' | 'regular';
 export interface DayEvent { id: string; name: string; desc: string; weight: number; rateMult: number; delivMult: number; dineMult: number; costMult: number; tipMult: number; criticMult?: number }
 export const EVENTS = eventsRaw as {
   customers: { rush: { name: string; patienceMult: number; tipMult: number }; critic: { name: string; ratingGood: number; ratingBad: number }; group: { name: string; extraRequests: number; tipMult: number }; kid: { name: string; patienceMult: number; tipMult: number }; regular: { name: string; patienceMult: number; tipMult: number } };
