@@ -109,7 +109,8 @@ export function generateRequest(channel: Channel, selling: Set<string>, rng: Rng
     if (s.sizes) raw.push({ menuId: `fries:${rng.pick(Object.keys(s.sizes))}`, set: 'none', qty: 1 });
     else raw.push({ menuId: s.id, set: 'none', qty: 1 });
   }
-  if (!deliv && rng.chance(g.dessertChance)) {
+  // 선데가 있으면 디저트를 곁들이는 손님이 늘어요(손님 수는 그대로, 객단가↑).
+  if (!deliv && rng.chance(selling.has('dessert:sundae') ? g.dessertChanceSundae ?? g.dessertChance : g.dessertChance)) {
     const ds = MENU.desserts.filter((d) => selling.has(d.id));
     const d = rng.pick(ds);
     raw.push({ menuId: d.id, set: 'none', flavor: d.flavors ? rng.pick(d.flavors).id : undefined, qty: 1 });

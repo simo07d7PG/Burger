@@ -112,3 +112,16 @@ describe('변형 주문', () => {
     }
   });
 });
+
+describe('선데', () => {
+  it('선데를 팔면 디저트를 곁들이는 주문이 늘어요', () => {
+    const count = (menus: string[]) => {
+      const sell = sellingMenus(3, menus);
+      const rng = new Rng(5);
+      let n = 0;
+      for (let i = 0; i < 2000; i++) if (generateRequest('dine', sell, rng).some((e) => e.menuId.startsWith('dessert:'))) n++;
+      return n;
+    };
+    expect(count(['dessert:sundae'])).toBeGreaterThan(count([]) * 1.3);
+  });
+});

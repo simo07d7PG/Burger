@@ -169,7 +169,7 @@ export class Host {
 
   private meanInterval(): number {
     const s = this.state;
-    return meanInterval(s.clock, { day: s.day, rating: s.rating, boughtMenus: s.owned.menus.length, solo: this.solo }, this.bal) / (eventDef(s.event)?.rateMult ?? 1);
+    return meanInterval(s.clock, { day: s.day, rating: s.rating, boughtMenus: s.owned.menus.filter((m) => !m.startsWith('dessert:')).length, solo: this.solo }, this.bal) / (eventDef(s.event)?.rateMult ?? 1);
   }
 
   private finishDay(): void {

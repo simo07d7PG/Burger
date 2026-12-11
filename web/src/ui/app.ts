@@ -73,6 +73,7 @@ const SHOP_DESC: Record<string, string> = {
   'burger:ice': '이색 · 빙수 얼음 한 층을 올린 시원한 버거',
   'burger:haejang': '이색 · 반숙 에그를 올린 든든한 해장 버거',
   'burger:bulgogi': '새 메뉴 · 달콤 짭짤한 불고기 소스, 손님 +4%',
+  'dessert:sundae': '디저트 · 시럽 선데, 디저트를 곁들이는 손님 ↑',
 };
 
 /** 사면 하루에 얼마쯤 더 버는지(신입 AI 동료와 3일 차, 36~42라운드 밸런스 실행 기준 대략값) */
@@ -91,7 +92,7 @@ const SHOP_PAY: Record<string, string> = {
   'burger:bacondeluxe': '하루 +4만 원쯤',
   'burger:ice': '하루 +2만 원쯤',
   'burger:haejang': '하루 +1만 원쯤',
-  'dessert:sundae': '단가는 높지만 카운터 손이 더 가요',
+  'dessert:sundae': '하루 +1만 원쯤 · 손님 수는 그대로',
 };
 
 const HOWTO: Record<Role, string[]> = {

@@ -608,7 +608,7 @@ export class CounterView {
     const cone = s.cone;
     const sundae = sellingMenus(shared.day, shared.owned.menus).has('dessert:sundae');
     const syrupBtns = cone?.kind === 'sundae' && cone.done && !cone.syrup
-      ? `<div class="syrups">${Object.keys(SYRUP_COLOR).map((f) => `<button class="tab warn" data-act="syrup:${f}">${f === 'choco' ? '초코' : '딸기'}</button>`).join('')}</div>`
+      ? `<div class="syrups">${Object.keys(SYRUP_COLOR).map((f) => `<button class="syrup-bottle" style="--syrup:${SYRUP_COLOR[f]}" data-act="syrup:${f}" title="눌러서 뿌리기"><i></i><b>${f === 'choco' ? '초코' : '딸기'}</b></button>`).join('')}</div>`
       : '';
     setHtml(
       this.els.cone,
