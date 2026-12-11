@@ -10,7 +10,7 @@ import { CounterView } from './counterView';
 import { Kit } from './kit';
 import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
-import { shopItem, shopItems, type ShopItem } from '../shared/economy';
+import { recommendShop, shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
@@ -984,11 +984,12 @@ export class App {
   /** 정산 뒤 상점: 장비와 메뉴. 산 것은 다음 날부터 적용됩니다. */
   private shopHtml(s: SharedState): string {
     const items = shopItems();
+    // 추천: 지금 살 수 있는 것 중 가장 빨리 본전을 뽑는 품목 하나(1일 차 뒤 보관함은 이유를 따로 알려 줌)
+    const best = recommendShop(s, DAYS.length, items);
     const card = (it: ShopItem) => {
       const owned = it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) >= it.max;
       const lvl = it.kind === 'upgrade' && it.max > 1 ? ` (${s.owned.upgrades[it.id] ?? 0}/${it.max})` : '';
-      // 추천: 1일 차 뒤 보관함 확장(2일 차 새우 패티로 칸 부족), 2일 차 뒤 4구 토스터(번이 밀림)
-      const recText = !(s.owned.upgrades[it.id] ?? 0) ? (it.id === 'phuSlot' && s.day === 1 ? '내일 새우 패티가 추가돼 칸이 모자라요' : it.id === 'toaster4' && s.day === 2 ? '손님이 늘면 번 굽기가 밀려요' : '') : '';
+      const recText = best?.id !== it.id ? '' : it.id === 'phuSlot' && s.day === 1 ? '내일 새우 패티가 추가돼 칸이 모자라요' : best.days <= 1 ? '하루면 본전' : `${Math.ceil(best.days)}일이면 본전`;
       const rec = !!recText;
       return `<div class="shop-item ${owned ? 'owned' : ''} ${rec ? 'rec' : ''}">${rec ? `<span class="si-rec">추천 · ${recText}</span>` : ''}<div class="si-name">${esc(it.name)}${lvl}</div><div class="si-desc">${esc(SHOP_DESC[it.id] ?? '새 메뉴 · 손님 +4%')}</div>${!owned && SHOP_PAY[it.id] ? `<div class="si-pay">${esc(SHOP_PAY[it.id])}</div>` : ''}
         ${owned ? '<span class="si-owned">보유</span>' : `<button class="arcade ${s.money >= it.price ? 'yellow' : 'grey'} small" data-act="buy:${it.id}">${won(it.price)}</button>`}</div>`;

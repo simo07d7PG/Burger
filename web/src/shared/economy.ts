@@ -53,3 +53,50 @@ export function shopItems(): ShopItem[] {
 export function shopItem(id: string): ShopItem | undefined {
   return shopItems().find((x) => x.id === id);
 }
+
+/**
+ * 상점 품목이 하루 순이익을 얼마나 늘리는지(원). 신입 AI 3명, 3일 차, 600회 평균(92~94라운드 측정, README 표).
+ * 상점 '추천'이 본전 뽑는 날짜를 계산할 때 씁니다. 장비는 첫 단계 기준입니다.
+ */
+export const SHOP_GAIN: Record<string, number> = {
+  phuSlot: 72000,
+  'burger:bulgogi': 41000,
+  'burger:bacondeluxe': 32000,
+  fryerBasket: 25000,
+  'burger:ice': 22000,
+  'burger:haejang': 22000,
+  packStation: 16000,
+  dispenser: 11000,
+  toaster4: 9000,
+  'side:onionring': 9000,
+  'burger:doublecheese': 9000,
+  'side:cheesestick': 6000,
+  'dessert:sundae': 5000,
+  'dessert:shake': 5000,
+  kiosk: 4000,
+  broilerLane: 0,
+};
+
+export interface ShopRec { id: string; days: number }
+
+/**
+ * 상점 추천 하나: 지금 살 수 있고 아직 없는 품목 중 가장 빨리 본전을 뽑는 것.
+ * 캠페인 남은 날 안에 본전을 못 뽑으면 추천하지 않습니다(무한 영업은 제한 없음).
+ */
+export function recommendShop(
+  s: { money: number; day: number; endless?: boolean; owned: { menus: string[]; upgrades: Record<string, number> } },
+  campaignDays: number,
+  items: ShopItem[] = shopItems(),
+): ShopRec | null {
+  const left = s.endless ? Infinity : campaignDays - s.day;
+  let best: ShopRec | null = null;
+  for (const it of items) {
+    const gain = SHOP_GAIN[it.id] ?? 0;
+    if (gain <= 0 || it.price > s.money) continue;
+    if (it.kind === 'menu' ? s.owned.menus.includes(it.id) : (s.owned.upgrades[it.id] ?? 0) > 0) continue;
+    const days = it.price / gain;
+    if (days > left) continue;
+    if (!best || days < best.days) best = { id: it.id, days };
+  }
+  return best;
+}

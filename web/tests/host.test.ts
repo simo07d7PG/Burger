@@ -1,3 +1,4 @@
+import { recommendShop } from '../src/shared/economy';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/data';
 import { Host } from '../src/shared/host';
@@ -373,5 +374,18 @@ describe('팀워크', () => {
     h.apply('ai:board', { type: 'pass.put', kind: 'burger:classic', fresh: 1, defect: false } as never);
     expect(ev.map((e) => [e.by, e.tip])).toEqual([['ai:board', 0]]);
     expect(h.state.dayStats.teamwork).toBe(0);
+  });
+});
+
+describe('상점 추천', () => {
+  const st = (money: number, day: number, upgrades: Record<string, number> = {}, menus: string[] = []) => ({ money, day, owned: { menus, upgrades } });
+  it('살 수 있는 것 중 가장 빨리 본전을 뽑는 품목', () => {
+    expect(recommendShop(st(100000, 1), 5)?.id).toBe('phuSlot');
+    expect(recommendShop(st(100000, 2, { phuSlot: 1 }), 5)?.id).toBe('burger:bulgogi');
+    expect(recommendShop(st(35000, 2, { phuSlot: 1 }), 5)?.id).toBe('burger:ice');
+  });
+  it('캠페인 남은 날 안에 본전을 못 뽑으면 추천하지 않음', () => {
+    expect(recommendShop(st(80000, 4, { phuSlot: 1 }, ['burger:bulgogi', 'burger:ice', 'burger:bacondeluxe']), 5)).toBeNull();
+    expect(recommendShop({ ...st(80000, 4, { phuSlot: 1 }, ['burger:bulgogi', 'burger:ice', 'burger:bacondeluxe']), endless: true }, 5)?.id).toBe('burger:haejang');
   });
 });
