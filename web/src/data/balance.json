@@ -1,6 +1,6 @@
 {
   "tickMs": 100,
-  "phase": { "prepSeconds": 30, "openSeconds": 900, "gameHourSeconds": 90, "openHour": 11, "firstArrivalMax": 8 },
+  "phase": { "prepSeconds": 30, "openSeconds": 900, "gameHourSeconds": 90, "openHour": 11, "firstArrivalMax": 8, "soloGapShape": 2, "soloGapMax": 120 },
   "arrival": [
     { "until": 45, "interval": 40 },
     { "until": 90, "interval": 28 },
@@ -11,7 +11,7 @@
     { "until": 765, "interval": 19 },
     { "until": 900, "interval": 30 }
   ],
-  "multipliers": { "ratingBase": 0.7, "ratingPer": 0.1, "menuPer": 0.04, "modeSolo": 0.45, "modeSoloFixed": 0.25, "soloFixedGrowth": 0.3 },
+  "multipliers": { "ratingBase": 0.7, "ratingPer": 0.1, "menuPer": 0.04, "modeSolo": 0.45, "modeSoloFixed": 0.3, "soloFixedGrowth": 0.3 },
   "orderGen": {
     "burgerCount": {
       "walk": [ [1, 40], [2, 35], [3, 20], [4, 5] ],

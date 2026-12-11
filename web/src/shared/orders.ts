@@ -63,6 +63,18 @@ export function meanInterval(clock: number, r: RateInput, bal: Balance = BALANCE
   return baseInterval(clock, bal) / rateMultiplier(r, bal);
 }
 
+/**
+ * 다음 손님까지 걸리는 시간. 팀은 지수분포 그대로.
+ * 혼자 하기는 손님이 적어 긴 공백이 잦으므로, 덜 들쭉날쭉한 감마(모양 soloGapShape)로 뽑고 soloGapMax로 자릅니다.
+ */
+export function arrivalGap(rng: Rng, mean: number, solo: boolean, bal: Balance = BALANCE): number {
+  if (!solo) return rng.exp(mean);
+  const k = Math.max(1, Math.round(bal.phase.soloGapShape ?? 1));
+  let g = 0;
+  for (let i = 0; i < k; i++) g += rng.exp(mean / k);
+  return Math.min(g, bal.phase.soloGapMax ?? Infinity);
+}
+
 function pickFlavor(rng: Rng): string {
   return rng.weighted(MENU.drinks.flavors.map((f) => [f.id, f.weight] as [string, number]));
 }

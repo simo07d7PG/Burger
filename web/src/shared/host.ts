@@ -2,7 +2,7 @@ import { BALANCE, INGREDIENTS, DAYS, EVENTS, MENU, dayDef, eventDef, type Balanc
 import type { Customer, Order, SharedState, Role } from './types';
 import type { Op, Reply } from './ops';
 import { Rng } from './rng';
-import { expandEntries, generateRequest, meanInterval, pickChannel, sameRequest, sellingMenus } from './orders';
+import { arrivalGap, expandEntries, generateRequest, meanInterval, pickChannel, sameRequest, sellingMenus } from './orders';
 import { clampRating, judgeOrder } from './judge';
 import { emptyStats, fixedCost, settle, shopItem } from './economy';
 
@@ -186,7 +186,7 @@ export class Host {
     s.phase = 'open';
     s.clock = 0;
     // 첫 손님은 문을 열고 곧 옵니다(오픈 직후 1~2분씩 아무 일 없이 서 있지 않게).
-    s.nextCustomerAt = Math.min(this.rng((r) => r.exp(this.meanInterval())), this.bal.phase.firstArrivalMax ?? Infinity);
+    s.nextCustomerAt = Math.min(this.rng((r) => arrivalGap(r, this.meanInterval(), this.solo, this.bal)), this.bal.phase.firstArrivalMax ?? Infinity);
     s.players.forEach((p) => (p.ready = false));
   }
 
@@ -239,7 +239,7 @@ export class Host {
     if (s.phase === 'open') {
       while (s.clock >= s.nextCustomerAt && s.clock < this.bal.phase.openSeconds) {
         this.spawnArrival();
-        s.nextCustomerAt += this.rng((r) => r.exp(this.meanInterval()));
+        s.nextCustomerAt += this.rng((r) => arrivalGap(r, this.meanInterval(), this.solo, this.bal));
       }
       if (s.clock >= this.bal.phase.openSeconds) s.phase = 'closing';
     }

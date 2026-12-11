@@ -125,3 +125,21 @@ describe('선데', () => {
     expect(count(['dessert:sundae'])).toBeGreaterThan(count([]) * 1.3);
   });
 });
+
+describe('arrivalGap (혼자 하기 손님 공백)', () => {
+  it('혼자 하기는 soloGapMax를 넘지 않고 평균은 크게 안 바뀌어요; 팀은 그대로 지수분포', async () => {
+    const { arrivalGap } = await import('../src/shared/orders');
+    const r = new Rng(7);
+    const mean = 200;
+    const solo = Array.from({ length: 4000 }, () => arrivalGap(r, mean, true));
+    expect(Math.max(...solo)).toBeLessThanOrEqual(BALANCE.phase.soloGapMax);
+    const avg = solo.reduce((a, b) => a + b, 0) / solo.length;
+    expect(avg).toBeLessThanOrEqual(BALANCE.phase.soloGapMax);
+    const team = Array.from({ length: 4000 }, () => arrivalGap(r, 30, false));
+    expect(Math.max(...team)).toBeGreaterThan(BALANCE.phase.soloGapMax);
+    const short = Array.from({ length: 4000 }, () => arrivalGap(r, 30, true));
+    const savg = short.reduce((a, b) => a + b, 0) / short.length;
+    expect(savg).toBeGreaterThan(27);
+    expect(savg).toBeLessThan(33);
+  });
+});
