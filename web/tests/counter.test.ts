@@ -70,6 +70,20 @@ describe('counter station', () => {
     expect(s.packs[0]!.items[0].kind).toBe('dessert:sundae:choco');
   });
 
+  it('dispenser upgrade auto-lids a cup released in the gold band only', () => {
+    let s: CounterState = { ...createCounter(), autoLid: true };
+    s = run(s, { type: 'cup.place', size: 'M' }).state;
+    s = run(s, { type: 'cup.pour', slot: 0, flavor: 'cola', dt: 3 * 0.95 }).state;
+    const r = counterCommand(s, { type: 'cup.release', slot: 0 }, 0);
+    expect(r.autoLid).toBe(true);
+    expect(r.state.cups[0]!.lid).toBe(true);
+    let t: CounterState = { ...createCounter(), autoLid: true };
+    t = run(t, { type: 'cup.place', size: 'M' }).state;
+    t = run(t, { type: 'cup.pour', slot: 0, flavor: 'cola', dt: 3 * 0.85 }).state;
+    t = run(t, { type: 'cup.release', slot: 0 }).state;
+    expect(t.cups[0]!.lid).toBe(false);
+  });
+
   it('milkshake: pour, flavor, then shake until the meter fills (PERFECT band)', () => {
     let s = run(createCounter(), { type: 'cone.take', kind: 'shake' }).state;
     s = run(s, { type: 'cone.pour', dt: 2.4 }).state;

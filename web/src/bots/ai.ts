@@ -352,7 +352,16 @@ export class FryAI extends Worker<FryState> {
     // '사이드 급해요': 소금 치고 모자란 감자·사이드부터 보냅니다.
     const sideRush = this.urgent('side');
     if (sideRush && this.sendShort()) return true;
-    // ③ 출구 팬 → 보관함
+    // ③ 출구 팬 → 보관함(브로일러 3레인은 다 구운 패티가 보관함으로 저절로 미끄러져요: 손이 들지 않음)
+    if (st.owned.upgrades.broilerLane) {
+      for (const t of BROIL_TYPES) {
+        if (!s.pan.some((p) => p.type === t) || this.room(t) <= 0) continue;
+        const r = fryCommand(this.state, { type: 'pan.move', patty: t, room: this.room(t) }, now);
+        if (!r.ok) continue;
+        this.state = r.state;
+        for (const o of r.ops) this.op(o);
+      }
+    }
     for (const t of BROIL_TYPES) if (s.pan.some((p) => p.type === t) && this.room(t) > 0) return this.run({ type: 'pan.move', patty: t, room: this.room(t) });
     // 보드가 '패티 알리기'를 누르면 잠시 동안 모자란 패티부터 굽습니다.
     if (this.urgent('patty') && this.urgentPatty()) return true;
@@ -495,7 +504,7 @@ export class CounterAI extends Worker<CounterState> {
 
   protected create(): CounterState {
     const up = this.host.state.owned.upgrades;
-    return createCounter(BALANCE, BALANCE.counter.cupSlots + (up.dispenser ? 2 : 0), BALANCE.counter.bags + (up.packStation ?? 0));
+    return { ...createCounter(BALANCE, BALANCE.counter.cupSlots + (up.dispenser ? 2 : 0), BALANCE.counter.bags + (up.packStation ?? 0)), ...(up.dispenser ? { autoLid: true } : {}) };
   }
 
   private run(cmd: CounterCommand): boolean {

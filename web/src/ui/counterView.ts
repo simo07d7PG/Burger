@@ -106,7 +106,7 @@ export class CounterView {
 
   reset(): void {
     const up = this.t.state().owned.upgrades;
-    this.state = createCounter(BALANCE, BALANCE.counter.cupSlots + (up.dispenser ? 2 : 0), BALANCE.counter.bags + (up.packStation ?? 0));
+    this.state = { ...createCounter(BALANCE, BALANCE.counter.cupSlots + (up.dispenser ? 2 : 0), BALANCE.counter.bags + (up.packStation ?? 0)), ...(up.dispenser ? { autoLid: true } : {}) };
     this.endCarry();
   }
 
@@ -464,6 +464,7 @@ export class CounterView {
         const slot = Number(c.src.slice(4));
         const r = this.run({ type: 'cup.release', slot }, true);
         if (r?.spilled) this.spill(ev.clientX, ev.clientY, '넘쳤어요!');
+        else if (r?.autoLid) this.kit.pop('찰랑 PERFECT! 뚜껑 착', ev.clientX, ev.clientY - 40, 'gold');
         else if (r?.perfect) this.kit.pop('찰랑 PERFECT!', ev.clientX, ev.clientY - 40, 'gold');
         else if (wasPouring && (this.state.cups[slot]?.fill ?? 1) < GOOD_FILL) this.say('조금 더 채워요');
         if (c.moved) {

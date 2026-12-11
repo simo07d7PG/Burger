@@ -500,8 +500,12 @@ export class FryView {
         if (this.active) play('beep');
       }
     });
-    if (this.solo && this.canWork()) {
+    // 혼자 하기, 또는 브로일러 3레인(자동 슬라이드)을 샀으면 다 구운 패티가 보관함으로 저절로 들어가요.
+    const autoPan = this.solo || !!shared.owned.upgrades.broilerLane;
+    if (autoPan && this.canWork()) {
       for (const t of BROIL_TYPES) if (this.state.pan.some((p) => p.type === t) && this.phuRoom(t) > 0) this.dispatch({ type: 'pan.move', patty: t, room: this.phuRoom(t) }, true);
+    }
+    if (this.solo && this.canWork()) {
       this.state.baskets.forEach((b, i) => shakeDue(b, now) && this.dispatch({ type: 'basket.shake', basket: i }, true));
       if (!this.state.salted && this.state.bin.length) this.dispatch({ type: 'salt' }, true);
     }

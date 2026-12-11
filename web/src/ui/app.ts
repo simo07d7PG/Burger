@@ -82,6 +82,8 @@ export class App {
   private retryAt = 0;
   private reportAt = 0;
   private lastPhase = '';
+  /** 준비 중에 장비가 바뀌면(점검 패널 등) 작업대를 다시 차리기 위한 표식 */
+  private prepKey = '';
   private pendingResume: { role: Role; state: unknown } | null = null;
   private dbgBtn: HTMLElement;
   /** M7 플레이 기록: 하루마다 한 줄. 정산 화면에서 내려받습니다. */
@@ -601,6 +603,15 @@ export class App {
       }
       this.lastPhase = s.phase;
     }
+    if (s.phase === 'prep') {
+      const key = `${s.day}|${JSON.stringify(s.owned.upgrades)}`;
+      if (this.prepKey && key !== this.prepKey) {
+        this.board.reset();
+        this.fry.reset();
+        this.counter.reset();
+      }
+      this.prepKey = key;
+    } else this.prepKey = '';
     if (this.pendingResume && this.t.online?.ready) {
       const { role, state } = this.pendingResume;
       const copy = structuredClone(state);

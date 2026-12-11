@@ -23,6 +23,8 @@ export interface CounterState {
   posErrorUntil: number;
   cups: (Cup | null)[];
   /** 소프트콘 또는 선데(컵). 선데는 다 채운 뒤 시럽을 골라야 완성 */
+  /** 디스펜서 확장: 금색 선(PERFECT)에서 멈춘 컵은 뚜껑이 저절로 */
+  autoLid?: boolean;
   cone: { kind: DessertCup; fill: number; done: boolean; syrup: string | null; /** 셰이크: 흔든 정도(1 이상이면 완성) */ shake?: number } | null;
   packs: (Pack | null)[];
 }
@@ -99,6 +101,8 @@ export interface CounterResult extends StationResult<CounterState> {
   spilled?: boolean;
   /** 꽉 맞게 채웠음 */
   perfect?: boolean;
+  /** 디스펜서가 뚜껑을 덮어 줌 */
+  autoLid?: boolean;
 }
 
 export function counterCommand(s: CounterState, cmd: CounterCommand, now: number, bal: Balance = BALANCE): CounterResult {
@@ -158,7 +162,12 @@ function counterCommandInner(s: CounterState, cmd: CounterCommand, now: number, 
         next.cups[cmd.slot] = null;
         return ok([{ type: 'stat.waste', ingredientId: `cup_${c.size}`, qty: 1 }], { spilled: true, sfx: 'trash' });
       }
-      return ok([], { perfect: c.fill >= PERFECT_FILL, sfx: undefined });
+      const perfect = c.fill >= PERFECT_FILL;
+      if (perfect && next.autoLid) {
+        c.lid = true;
+        return ok([], { perfect, autoLid: true, sfx: 'ding' });
+      }
+      return ok([], { perfect, sfx: undefined });
     }
     case 'cup.lid': {
       const c = next.cups[cmd.slot];
