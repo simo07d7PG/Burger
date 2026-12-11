@@ -1,6 +1,6 @@
 {
   "tickMs": 100,
-  "phase": { "prepSeconds": 30, "openSeconds": 900, "gameHourSeconds": 90, "openHour": 11 },
+  "phase": { "prepSeconds": 30, "openSeconds": 900, "gameHourSeconds": 90, "openHour": 11, "firstArrivalMax": 8 },
   "arrival": [
     { "until": 45, "interval": 40 },
     { "until": 90, "interval": 28 },

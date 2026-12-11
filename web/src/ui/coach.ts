@@ -50,7 +50,12 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
   const i = spot < 0 ? b.selected : spot;
   const stack = b.spots[i].map((l) => l.ing);
   if (stack.at(-1) === 'bun_top') return { sel: '.chute-slide', text: '버거를 슈트로 밀어 보내요' };
-  if (!kinds.length) return null;
+  if (!kinds.length) {
+    // 주문이 없을 때도 손이 놀지 않게: 번을 두어 개 미리 구워 두면 첫 주문이 빨라요
+    const toasting = b.toaster.filter((t) => t !== null).length;
+    if (stack.length === 0 && b.rack + toasting < 2) return { sel: '.toaster-body', text: '주문을 기다리는 동안 토스터를 눌러 번을 미리 구워 둬요' };
+    return null;
+  }
   if (stack.length === 0) {
     if (b.rack > 0) return { sel: '.tray-rack', text: '구운 번을 포장지로 끌어와요' };
     if (b.toaster.some((t) => t !== null)) return { sel: '.toaster-body', text: '번이 구워지는 중… 잠깐만요' };

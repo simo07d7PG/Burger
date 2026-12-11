@@ -185,7 +185,8 @@ export class Host {
     const s = this.state;
     s.phase = 'open';
     s.clock = 0;
-    s.nextCustomerAt = this.rng((r) => r.exp(this.meanInterval()));
+    // 첫 손님은 문을 열고 곧 옵니다(오픈 직후 1~2분씩 아무 일 없이 서 있지 않게).
+    s.nextCustomerAt = Math.min(this.rng((r) => r.exp(this.meanInterval())), this.bal.phase.firstArrivalMax ?? Infinity);
     s.players.forEach((p) => (p.ready = false));
   }
 

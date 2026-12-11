@@ -53,3 +53,19 @@ describe('waitingPatties (보드: 기다리는 패티)', () => {
     expect(waitingPatties(s)).toEqual([]);
   });
 });
+
+describe('보드 코치: 주문이 없을 때', () => {
+  it('번이 두 개 미만이면 미리 굽자고 하고, 충분하면 조용하다', async () => {
+    const { boardHint } = await import('../src/ui/coach');
+    const { createBoard } = await import('../src/stations/board');
+    const h = new Host({ seed: 3, mode: 'ai' });
+    h.addPlayer('p', '나', 'board');
+    h.startDay(1);
+    h.state.orders = {};
+    const b = createBoard();
+    b.rack = 0;
+    expect(boardHint(b, h.state, h.state.time)?.sel).toBe('.toaster-body');
+    b.rack = 2;
+    expect(boardHint(b, h.state, h.state.time)).toBeNull();
+  });
+});

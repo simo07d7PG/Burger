@@ -323,3 +323,16 @@ describe('개발자 도구 이벤트 고르기', () => {
     expect(h.state.featured).toBeNull();
   });
 });
+
+describe('첫 손님', () => {
+  it('문을 열면 몇 초 안에 첫 손님이 온다', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const h = new Host({ seed, mode: 'ai' });
+      h.addPlayer('p', 'P', 'board');
+      h.startDay(1);
+      h.apply('p', { type: 'ready', on: true });
+      expect(h.state.phase).toBe('open');
+      expect(h.state.nextCustomerAt).toBeLessThanOrEqual(BALANCE.phase.firstArrivalMax);
+    }
+  });
+});
