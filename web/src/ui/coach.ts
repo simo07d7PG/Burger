@@ -7,7 +7,7 @@ import { binAmount, itemDef, shakeDue, type FryState } from '../stations/fry';
 import { cupKind, dessertKind, dessertReady, GOOD_FILL, SPLASH_FILL, type CounterState } from '../stations/counter';
 
 /** 첫 플레이 안내: 지금 손댈 물건(선택자)과 한 줄 설명 */
-export interface Hint { sel: string; text: string; /** 끌어다 놓을 곳(있을 때) */ to?: string }
+export interface Hint { sel: string; text: string; /** 끌어다 놓을 곳(있을 때) */ to?: string; /** 기다리기·미리 하기처럼 급하지 않은 안내(혼자 하기에선 다른 자리 일이 먼저) */ idle?: boolean }
 
 /** 2일 차부터 손을 이만큼(게임 초) 놓고 있으면 안내를 살짝 띄웁니다 */
 export const COACH_IDLE_SEC = 10;
@@ -65,8 +65,8 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
   if (!kinds.length) {
     // 주문이 없을 때도 손이 놀지 않게: 번을 두어 개 미리 구워 두면 첫 주문이 빨라요
     const toasting = b.toaster.filter((t) => t !== null).length;
-    if (stack.length === 0 && b.rack + toasting < 2 && (b.bins.bun ?? 0) <= 3 && b.lockBin !== 'bun') return { sel: '[data-act="restock:bun"]', text: '번이 얼마 안 남았어요. 한가할 때 채워 둬요' };
-    if (stack.length === 0 && b.rack + toasting < 2) return { sel: '.toaster-body', text: '주문을 기다리는 동안 토스터를 눌러 번을 미리 구워 둬요' };
+    if (stack.length === 0 && b.rack + toasting < 2 && (b.bins.bun ?? 0) <= 3 && b.lockBin !== 'bun') return { sel: '[data-act="restock:bun"]', text: '번이 얼마 안 남았어요. 한가할 때 채워 둬요', idle: true };
+    if (stack.length === 0 && b.rack + toasting < 2) return { sel: '.toaster-body', text: '주문을 기다리는 동안 토스터를 눌러 번을 미리 구워 둬요', idle: true };
     return null;
   }
   if (stack.length === 0) {
@@ -75,8 +75,8 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
     const toasting = b.toaster.filter((t) => t !== null).length;
     const want = Object.values(short).reduce((a, n) => a + n, 0);
     if (toasting > 0 && toasting < b.toaster.length && toasting < want && (b.bins.bun ?? 0) > 0) return { sel: '.toaster-body', text: '빈 토스터 칸에 번을 하나 더 넣어요 (주문이 밀려 있어요)' };
-    if (toasting > 0) return { sel: '.toaster-body', text: '번이 구워지는 중… 잠깐만요' };
-    if ((b.bins.bun ?? 0) <= 0) return b.lockBin === 'bun' ? { sel: '.bun-cart', text: '번을 채우는 중… 잠깐만요' } : { sel: '[data-act="restock:bun"]', text: '번이 떨어졌어요! 채우기를 눌러요' };
+    if (toasting > 0) return { sel: '.toaster-body', text: '번이 구워지는 중… 잠깐만요', idle: true };
+    if ((b.bins.bun ?? 0) <= 0) return b.lockBin === 'bun' ? { sel: '.bun-cart', text: '번을 채우는 중… 잠깐만요', idle: true } : { sel: '[data-act="restock:bun"]', text: '번이 떨어졌어요! 채우기를 눌러요' };
     return { sel: '.toaster-body', text: '토스터를 눌러 번을 구워요' };
   }
   // 쌓인 재료를 모두 담고 있는 주문 버거 하나를 목표로(패티가 보관함에 있는 버거 우선)
@@ -118,7 +118,7 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
     if (b.rack > 0) return { sel: '.tray-rack', text: '패티를 기다리는 동안 옆 포장지에서 다른 버거부터 만들어요', to: `[data-drop="spot:${empty}"]` };
     if ((b.bins.bun ?? 0) > 0 && b.toaster.some((t) => t === null)) return { sel: '.toaster-body', text: '패티를 기다리는 동안 번을 구워 다른 버거부터 만들어요' };
   }
-  return { sel: '[data-act^="ping:patty"], [data-act="go:fry"]', text: '패티가 아직 없어요. 눌러서 프라이에 알려요' };
+  return { sel: '[data-act^="ping:patty"], [data-act="go:fry"]', text: '패티가 아직 없어요. 눌러서 프라이에 알려요', idle: true };
   void now;
   return null;
 }
@@ -140,6 +140,7 @@ export function fryHint(f: FryState, s: SharedState, now: number): Hint | null {
   // 튀김기에서 익히는 패티(치킨 등)는 바스켓으로
   if (deficit && itemDef(deficit) && emptyBasket >= 0) return { sel: `[data-src="frz:${deficit}"]`, text: '보드가 이 패티를 기다려요! 냉동 봉지를 빈 바스켓 위에 대고 있어요', to: `[data-drop="basket:${emptyBasket}"]` };
   if (lane >= 0 && deficit && !itemDef(deficit)) return { sel: `[data-src="frz:${deficit}"]`, text: '보드가 이 패티를 기다려요! 냉동 패티를 집어 브로일러 레인들을 훑어요', to: `[data-drop="lane:${lane}"]` };
+  if (deficit && !itemDef(deficit) && lane < 0) return { sel: '[data-src="frz:' + deficit + '"]', text: '브로일러 레인이 비면 바로 이 패티를 넣어요', idle: true };
   const short = computeShortage(openOrders(s), s.pass, sharedBags(s), 'fry');
   const fries = Object.keys(short).find((k) => k.startsWith('fries:'));
   if (fries) {
@@ -217,7 +218,7 @@ export function deliveryHint(c: CounterState, s: SharedState): Hint | null {
     }
     return null;
   }
-  if (s.deliveryShelf.length) return { sel: '.bag-on-shelf', text: '선반에서 기사님을 기다려요. 오시면 봉투를 건네요' };
+  if (s.deliveryShelf.length) return { sel: '.bag-on-shelf', text: '선반에서 기사님을 기다려요. 오시면 봉투를 건네요', idle: true };
   const o = Object.values(s.orders).find((x) => x.state === 'open' && x.channel === 'deliv');
   if (o && c.packs.some((p) => !p)) return { sel: `[data-act="open:${o.id}"]`, text: '배달 주문이에요! 주문표를 눌러 봉투를 놓아요' };
   return null;
@@ -301,4 +302,18 @@ export function waitingPatties(s: SharedState): { type: string; need: number }[]
     .filter(([t]) => !have.has(t))
     .map(([type, n]) => ({ type, need: n }))
     .sort((a, b) => b.need - a.need);
+}
+
+/**
+ * 혼자 하기: 지금 자리에 급한 일이 없으면, 가서 바로 할 일이 있는 다른 자리 탭을 짚어요
+ * (급한 자리 → 할 일이 많은 자리). 가 봐도 기다리기만 할 자리로는 보내지 않아요(헛걸음 방지).
+ */
+export function soloTabHint(view: string, hints: Record<string, Hint | null>, urgent: Record<string, string | null>, badges: Record<string, number>, names: Record<string, string>): Hint | null {
+  const here = hints[view];
+  if (here && !here.idle) return null;
+  const doable = Object.keys(hints).filter((r) => r !== view && hints[r] && !hints[r]!.idle);
+  const u = doable.find((r) => urgent[r]);
+  if (u) return { sel: `[data-act="tab:${u}"]`, text: `${names[u]}: ${urgent[u]}! 무전기의 ${names[u]} 탭을 눌러 가요` };
+  const busy = doable.sort((a, b) => (badges[b] ?? 0) - (badges[a] ?? 0))[0];
+  return busy ? { sel: `[data-act="tab:${busy}"]`, text: `${names[busy]}에 할 일이 있어요. 무전기 탭을 눌러 가요` } : null;
 }

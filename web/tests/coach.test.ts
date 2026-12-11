@@ -264,3 +264,20 @@ describe('보드: 뚜껑·불량', () => {
     expect(boardHint(b, h.state, 0)?.sel).toBe('[data-act="defect.trash"]');
   });
 });
+
+describe('혼자 하기: 다른 자리 탭 안내', () => {
+  it('지금 자리에 급한 일이 없으면, 바로 할 일이 있는 자리 탭만 짚어요', async () => {
+    const { soloTabHint } = await import('../src/ui/coach');
+    const names = { board: '보드', fry: '프라이', counter: '카운터' };
+    const none = { board: null, fry: null, counter: null };
+    const work = { sel: '.x', text: '일' };
+    const wait = { sel: '.x', text: '기다려요', idle: true };
+    const badges = { board: 1, fry: 2, counter: 3 };
+    expect(soloTabHint('board', { board: work, fry: work, counter: work }, { ...none, fry: '바스켓 완료' }, badges, names)).toBeNull();
+    expect(soloTabHint('board', { board: wait, fry: work, counter: work }, { ...none, fry: '바스켓 완료' }, badges, names)?.sel).toBe('[data-act="tab:fry"]');
+    expect(soloTabHint('board', { board: wait, fry: work, counter: work }, none, badges, names)?.sel).toBe('[data-act="tab:counter"]');
+    // 가 봐도 기다리기만 하는 자리로는 안 보내요
+    expect(soloTabHint('board', { board: wait, fry: wait, counter: null }, { ...none, fry: '패티 없음' }, badges, names)).toBeNull();
+    expect(soloTabHint('board', { board: null, fry: null, counter: null }, none, badges, names)).toBeNull();
+  });
+});

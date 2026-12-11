@@ -13,7 +13,7 @@ import { shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
-import { boardHint, counterHint, deliveryHint, fryHint, nudgeDue, waitingPatties } from './coach';
+import { boardHint, counterHint, deliveryHint, fryHint, nudgeDue, pattyDeficit, soloTabHint, type Hint } from './coach';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
@@ -764,7 +764,20 @@ export class App {
     if (allowed && this.coachOn && !talking) {
       hint = delivLearn ? this.delivLearnHint(s, nudge || this.coachAll) : this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
     }
-    const root = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;
+    let root: HTMLElement = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;
+    if (allowed && this.coachOn && !talking && this.solo) {
+      const hints: Record<Role, Hint | null> = {
+        board: boardHint(this.board.state, s, s.time),
+        fry: fryHint(this.fry.state, s, s.time),
+        counter: counterHint(this.counter.state, s),
+      };
+      hints[this.view] = hint && root.querySelector(hint.sel) ? hint : null;
+      const tab = soloTabHint(this.view, hints, this.urgent(s), this.badges(s), ROLE_NAME);
+      if (tab) {
+        hint = tab;
+        root = this.els.radio;
+      }
+    }
     const target = hint ? root.querySelector<HTMLElement>(hint.sel) : null;
     // 놓을 곳 표시: 이전 표시를 지우고, 대상이 있으면 점선 테두리로 짚어 줍니다.
     const dest = hint?.to && target ? root.querySelector<HTMLElement>(hint.to) : null;
@@ -840,7 +853,7 @@ export class App {
     });
     return {
       board: lateFor('board') ? '늦은 주문' : null,
-      fry: done ? '바스켓 완료' : lateFor('fry') ? '늦은 주문' : waitingPatties(s).length ? '패티 없음' : null,
+      fry: done ? '바스켓 완료' : lateFor('fry') ? '늦은 주문' : pattyDeficit(this.fry.state, s) ? '패티 없음' : null,
       counter: driver ? '기사님 대기' : kitchenDone ? '음식 나옴' : null,
     };
   }
