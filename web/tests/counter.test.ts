@@ -79,3 +79,14 @@ describe('counter station', () => {
     expect(r.state.packs[0]).toBeNull();
   });
 });
+
+describe('passPlan (전달대 쓸어 담기)', () => {
+  it('쓸고 지나간 종류마다 빠진 개수만큼, 전달대에 있는 만큼만 담는다', async () => {
+    const { passPlan } = await import('../src/stations/counter');
+    const order = { lines: [{ kind: 'burger:cheese', qty: 2 }, { kind: 'fries:M', qty: 1 }, { kind: 'nuggets', qty: 1 }] };
+    const pass = [{ kind: 'burger:cheese' }, { kind: 'burger:cheese' }, { kind: 'burger:cheese' }, { kind: 'fries:M' }, { kind: 'burger:big' }];
+    expect(passPlan(['burger:cheese', 'fries:M', 'burger:big', 'nuggets'], [], order, pass)).toEqual(['burger:cheese', 'burger:cheese', 'fries:M']);
+    expect(passPlan(['burger:cheese', 'fries:M'], [{ kind: 'burger:cheese' }], order, pass)).toEqual(['burger:cheese', 'fries:M']);
+    expect(passPlan(['burger:cheese', 'burger:cheese'], [{ kind: 'burger:cheese' }, { kind: 'burger:cheese' }], order, pass)).toEqual([]);
+  });
+});

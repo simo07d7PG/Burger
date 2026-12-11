@@ -235,3 +235,24 @@ function counterCommandInner(s: CounterState, cmd: CounterCommand, now: number, 
     }
   }
 }
+
+/**
+ * 전달대를 쓸어 담을 때 실제로 집을 품목 목록. 쓸고 지나간 종류마다
+ * 이 용기의 주문에 아직 빠진 개수만큼(전달대에 있는 만큼만) 담습니다.
+ */
+export function passPlan(
+  swept: string[],
+  packed: { kind: string }[],
+  order: { lines: { kind: string; qty: number }[] },
+  pass: { kind: string }[],
+): string[] {
+  const need = new Map<string, number>();
+  for (const l of order.lines) need.set(l.kind, (need.get(l.kind) ?? 0) + l.qty);
+  for (const it of packed) if (need.has(it.kind)) need.set(it.kind, need.get(it.kind)! - 1);
+  const out: string[] = [];
+  for (const k of new Set(swept)) {
+    const n = Math.min(need.get(k) ?? 0, pass.filter((p) => p.kind === k).length);
+    for (let i = 0; i < n; i++) out.push(k);
+  }
+  return out;
+}

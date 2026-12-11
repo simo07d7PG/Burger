@@ -3,7 +3,7 @@ import type { Transport } from '../net/transport';
 import { entryName, kindName, kindRole, sellingMenus } from '../shared/orders';
 import type { Item, Order, SharedState } from '../shared/types';
 import { packMissing } from './coach';
-import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD_FILL, PERFECT_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
+import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD_FILL, passPlan, PERFECT_FILL, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
 import type { Kit } from './kit';
@@ -21,6 +21,8 @@ interface Carry {
   tapAct: string | null;
   /** 말풍선 주문 줄을 쓸어 담은 목록(req의 인덱스 또는 'ch') */
   reqs?: string[];
+  /** 전달대를 쓸어 모은 품목 종류 */
+  picks?: string[];
 }
 
 const FLAVORS = MENU.drinks.flavors.map((f) => f.id);
@@ -286,7 +288,7 @@ export class CounterView {
       if (this.state.cone.kind === 'sundae' && !this.state.cone.syrup) return void this.say('시럽을 먼저 골라요');
       src = 'dessert';
     }
-    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct, ...(kind === 'req' ? { reqs: [arg] } : {}) };
+    this.carry = { src, held: true, startX: ev.clientX, startY: ev.clientY, moved: false, pourAt: null, tapAct, ...(kind === 'req' ? { reqs: [arg] } : {}), ...(kind === 'pass' ? { picks: [src.slice(5)] } : {}) };
     this.kit.hold(this.ghostHtml(src), `carry-fry carry-ct`);
     play('place');
     this.kit.follow(ev.clientX, ev.clientY);
@@ -305,7 +307,11 @@ export class CounterView {
       const list = this.carry?.reqs ?? [src.slice(4)];
       return `<div class="g-reqs">${list.map((a, i) => `<div class="g-req" style="--i:${i}">${this.reqLabel(`req:${a}`)}</div>`).join('')}${list.length > 1 ? `<b class="g-count">×${list.length}</b>` : ''}</div>`;
     }
-    if (kind === 'pass') return `<div class="g-item">${itemIcon(arg)}</div>`;
+    if (kind === 'pass') {
+      const list = this.carry?.picks ?? [arg];
+      if (list.length < 2) return `<div class="g-item">${itemIcon(arg)}</div>`;
+      return `<div class="g-item g-picks">${list.map((k, i) => `<span style="--i:${i}">${itemIcon(k)}</span>`).join('')}<b class="g-count">×${list.length}</b></div>`;
+    }
     if (kind === 'cup' || kind === 'drink') return `<div class="g-item">${this.cupArt(Number(arg))}</div>`;
     if (kind === 'cone' || kind === 'dessert') return `<div class="g-item">${this.coneArt()}</div>`;
     if (kind === 'pack') return `<div class="g-pack">${this.packArt(Number(arg))}</div>`;
@@ -356,6 +362,16 @@ export class CounterView {
         this.kit.hold(this.ghostHtml(c.src), 'carry-fry carry-ct');
         this.root.querySelector(`[data-src="${over}"]`)?.classList.add('swept');
         playSweep(c.reqs.length);
+      }
+    }
+    // 전달대 물건을 든 채 다른 묶음 위를 지나가면 그 종류도 함께 집습니다.
+    if (c.held && c.picks) {
+      const over = this.kit.attrAt(ev.clientX, ev.clientY, 'src', this.root);
+      if (over?.startsWith('pass:') && !c.picks.includes(over.slice(5))) {
+        c.picks.push(over.slice(5));
+        this.kit.hold(this.ghostHtml(c.src), 'carry-fry carry-ct');
+        this.root.querySelector(`[data-src="${over}"]`)?.classList.add('swept');
+        playSweep(c.picks.length);
       }
     }
     if (c.held && this.isPourable()) {
@@ -430,7 +446,8 @@ export class CounterView {
     }
     if (kind === 'pass') {
       if (tk !== 'pack') return void this.kit.pop('쟁반·봉투에 담아요', cx, cy, 'dim');
-      void this.packFromPass(Number(tv), arg, cx, cy);
+      if ((c.picks?.length ?? 1) > 1) void this.packSweep(Number(tv), c.picks!, cx, cy);
+      else void this.packFromPass(Number(tv), arg, cx, cy);
       return;
     }
     if (kind === 'drink') {
@@ -491,6 +508,33 @@ export class CounterView {
     if (!r.ok) return;
     if (!this.run({ type: 'pack.add', spot, item: r.data as Item })) void this.t.send({ type: 'pass.return', item: r.data as Item });
     else this.kit.land(cx, cy, '#e3a24d', 4);
+  }
+
+  /** 쓸어 모은 종류들을 이 용기에 빠진 만큼 한꺼번에 담습니다. */
+  private async packSweep(spot: number, picks: string[], cx: number, cy: number): Promise<void> {
+    const p = this.state.packs[spot];
+    if (!p) return void this.say('먼저 주문표를 눌러 용기를 놓으세요');
+    const o = this.t.state().orders[p.orderId];
+    if (!o) return;
+    const plan = passPlan(picks, p.items, o, this.t.state().pass);
+    if (!plan.length) {
+      play('error');
+      return void this.kit.pop(`${o.id}번 주문에 더 담을 게 없어요`, cx, cy, 'bad');
+    }
+    let n = 0;
+    for (const kind of plan) {
+      const cand = this.t.state().pass.filter((x) => x.kind === kind).sort((a, b) => Number(a.defect) - Number(b.defect) || Number(b.fresh) - Number(a.fresh));
+      if (!cand.length) continue;
+      const r = await this.t.send({ type: 'pass.take', itemId: cand[0].id });
+      if (!r.ok) continue;
+      if (this.run({ type: 'pack.add', spot, item: r.data as Item })) n++;
+      else void this.t.send({ type: 'pass.return', item: r.data as Item });
+    }
+    if (!n) return;
+    this.kit.land(cx, cy, '#e3a24d', 4 + n * 2);
+    this.kit.pop(n > 1 ? `착착! ×${n}` : '착!', cx, cy - 10, n >= 3 ? 'gold' : 'hot');
+    const skipped = new Set(picks).size - new Set(plan).size;
+    if (skipped > 0) this.kit.pop(`필요 없는 ${skipped}가지는 두고`, cx + 40, cy + 20, 'dim');
   }
 
   private spill(cx: number, cy: number, text: string): void {
