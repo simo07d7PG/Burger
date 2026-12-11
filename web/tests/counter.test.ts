@@ -17,6 +17,14 @@ describe('counter station', () => {
     expect(run(s, { type: 'pos.clear' }).state.pos).toEqual([]);
   });
 
+  it('drink: 지나가다 몇 방울 묻은 컵은 다른 음료로 채울 수 있어요', () => {
+    let s = run(createCounter(), { type: 'cup.place', size: 'M' }).state;
+    s = run(s, { type: 'cup.pour', slot: 0, flavor: 'cola', dt: 0.05 }).state;
+    const r = run(s, { type: 'cup.pour', slot: 0, flavor: 'cider', dt: 0.5 });
+    expect(r.ok).toBe(true);
+    expect(r.state.cups[0]?.flavor).toBe('cider');
+  });
+
   it('drink: pour to fill, overflow spills, lid only when full enough', () => {
     let s = createCounter();
     let r = run(s, { type: 'cup.place', size: 'M' });

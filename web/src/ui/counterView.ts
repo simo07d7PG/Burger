@@ -17,6 +17,9 @@ interface Carry {
   moved: boolean;
   /** 컵·콘을 노즐 아래 대고 채우는 중 */
   pourAt: string | null;
+  /** 지금 손이 머무는 노즐과 머물기 시작한 시각(스치기 방지) */
+  overAt?: string | null;
+  overSince?: number;
   /** 끌지 않고 떼면 실행할 버튼 동작 */
   tapAct: string | null;
   /** 말풍선 주문 줄을 쓸어 담은 목록(req의 인덱스 또는 'ch') */
@@ -31,6 +34,8 @@ const FLAVOR_COLOR: Record<string, string> = { cola: '#4a1f10', zero: '#1d1d1d',
 const SYRUP_COLOR: Record<string, string> = { choco: '#4a2412', straw: '#e8476a' };
 const HAIR = ['#2b1810', '#6b3a1e', '#d9a441', '#1d1d1d', '#a23a2a', '#7a7a7a'];
 const SKIN = ['#f6d2b0', '#e8b48a', '#c98d5f', '#a86b43'];
+/** 노즐 위에 이만큼 머물러야 따르기 시작(지나가며 스친 노즐 맛이 섞이지 않게) */
+const POUR_DWELL_MS = 140;
 
 /** 품목 하나의 작은 그림 */
 export function itemIcon(kind: string): string {
@@ -397,7 +402,13 @@ export class CounterView {
     }
     if (c.held && this.isPourable()) {
       const at = this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root);
-      c.pourAt = at && (at.startsWith('nozzle:') || at === 'softserve') ? at : null;
+      const over = at && (at.startsWith('nozzle:') || at === 'softserve') ? at : null;
+      // 지나가다 스친 노즐에서는 따르지 않아요: 잠깐(POUR_DWELL_MS) 머물러야 나옵니다.
+      if (over !== c.overAt) {
+        c.overAt = over;
+        c.overSince = performance.now();
+      }
+      c.pourAt = over && performance.now() - (c.overSince ?? 0) >= POUR_DWELL_MS ? over : null;
     } else c.pourAt = null;
   }
 
@@ -582,6 +593,7 @@ export class CounterView {
     this.lastFrame = frame;
     const now = shared.time;
     const c = this.carry;
+    if (c?.held && !c.pourAt && c.overAt && frame - (c.overSince ?? frame) >= POUR_DWELL_MS) c.pourAt = c.overAt;
     if (c?.pourAt && c.held) {
       if (c.src === 'cone') this.run({ type: 'cone.pour', dt }, true);
       else this.run({ type: 'cup.pour', slot: Number(c.src.slice(4)), flavor: c.pourAt.slice(7), dt }, true);
@@ -694,9 +706,12 @@ export class CounterView {
     // 전달대: 주방에서 넘어온 물건(종류별)
     const groups = new Map<string, Item[]>();
     for (const it of shared.pass) groups.set(it.kind, [...(groups.get(it.kind) ?? []), it]);
+    // 펼친 쟁반·봉투에 아직 없는 것부터 앞에(전달대가 넘쳐도 필요한 것이 보이게)
+    const want = new Set(s.packs.flatMap((p) => (p && shared.orders[p.orderId] ? packMissing(p.items, shared.orders[p.orderId]) : [])));
+    const passList = [...groups.entries()].sort((a, b) => Number(want.has(b[0])) - Number(want.has(a[0])));
     setHtml(
       this.els.pass,
-      `<div class="pass-shelf"><div class="ps-label">전달대</div>${[...groups.entries()]
+      `<div class="pass-shelf"><div class="ps-label">전달대</div>${passList
         .map(([k, list]) => `<div class="pass-grp" data-src="pass:${k}" title="${esc(kindName(k))}">${itemIcon(k)}<span>${esc(kindName(k))}</span><b>${list.length}</b></div>`)
         .join('') || '<span class="hint">주방에서 만든 것이 여기로 와요</span>'}</div>`,
     );

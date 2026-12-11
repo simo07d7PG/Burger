@@ -24,9 +24,11 @@ describe('배달 첫 안내', () => {
     c.packs[0].items = o.lines.flatMap((l) => Array.from({ length: l.qty }, () => ({ id: -1, kind: l.kind, fresh: false, defect: false })));
     expect(packMissing(c.packs[0].items, o)).toEqual([]);
     expect(deliveryHint(c, h.state)?.sel).toBe('[data-src="pack:0"]');
+    expect(deliveryHint(c, h.state)?.to).toBe('[data-drop="driverzone"]');
     const saved = h.state.drivers;
     h.state.drivers = [{ id: 7, orderId: o.id, arrivedAt: h.state.time }];
     expect(deliveryHint(c, h.state)?.text).toContain('기사님께 바로');
+    expect(deliveryHint(c, h.state)?.to).toBe('[data-drop="driver:7"]');
     h.state.drivers = saved;
     c.packs[0] = null;
     h.state.drivers = h.state.drivers.map((d) => ({ ...d, arrivedAt: h.state.time + 60 }));
@@ -34,6 +36,7 @@ describe('배달 첫 안내', () => {
     expect(deliveryHint(c, h.state)?.sel).toBe('.bag-on-shelf');
     h.state.drivers = [{ id: 9, orderId: o.id, arrivedAt: h.state.time }];
     expect(deliveryHint(c, h.state)?.sel).toBe(`[data-src="bag:${o.id}"]`);
+    expect(deliveryHint(c, h.state)?.to).toBe('[data-drop="driver:9"]');
   });
 });
 
@@ -67,5 +70,91 @@ describe('보드 코치: 주문이 없을 때', () => {
     expect(boardHint(b, h.state, h.state.time)?.sel).toBe('.toaster-body');
     b.rack = 2;
     expect(boardHint(b, h.state, h.state.time)).toBeNull();
+  });
+});
+
+describe('코치: 놓을 곳(to)', () => {
+  it('안내가 가리키는 놓을 곳 이름은 모두 화면에 실제로 있는 data-drop', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/ui/coach.ts', 'utf8');
+    const views = ['boardView', 'fryView', 'counterView'].map((v) => readFileSync(`src/ui/${v}.ts`, 'utf8')).join('\n');
+    const names = [...src.matchAll(/data-drop="([a-z]+)/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(8);
+    for (const n of new Set(names)) expect(views, n).toMatch(new RegExp(`data-drop="${n}[":]`));
+  });
+
+  it('보드: 패티 안내는 지금 쌓는 자리로 놓으라고 짚어 줘요', async () => {
+    const { boardHint } = await import('../src/ui/coach');
+    const { createBoard } = await import('../src/stations/board');
+    const h = new Host({ seed: 3, mode: 'ai' });
+    h.addPlayer('p', '나', 'board');
+    h.startDay(1);
+    h.state.orders = { 1: { id: 1, state: 'open', channel: 'dine', lines: [{ kind: 'burger:classic', qty: 1 }] } as never };
+    h.state.pass = [];
+    h.state.bags = {};
+    const b = createBoard();
+    b.rack = 1;
+    expect(boardHint(b, h.state, 0)?.to).toBe(`[data-drop="spot:${b.selected}"]`);
+    b.spots[1] = [{ ing: 'bun_bottom' } as never];
+    const hint = boardHint(b, h.state, 0)!;
+    expect(hint.sel).toContain('patty:');
+    expect(hint.to).toBe('[data-drop="spot:1"]');
+  });
+});
+
+describe('카운터 코치: 음료·디저트', () => {
+  function setup(lines: { kind: string; qty: number }[]) {
+    const h = openHost();
+    h.state.orders = { 5: { id: 5, state: 'open', channel: 'dine', lines } as never };
+    h.state.line = [];
+    h.state.pass = [];
+    const c = createCounter();
+    c.packs[0] = { orderId: 5, items: [] };
+    return { h, c };
+  }
+  it('덜 찬 컵이 있으면 새 컵 대신 그 컵을 노즐로, 자리가 꽉 차면 안 쓰는 컵을 버리라고', async () => {
+    const { counterHint } = await import('../src/ui/coach');
+    const { h, c } = setup([{ kind: 'drink:cola:M', qty: 1 }]);
+    expect(counterHint(c, h.state)?.sel).toBe('[data-src="cupstack:M"]');
+    c.cups[1] = { size: 'M', flavor: 'cola', fill: 0.4, lid: false };
+    expect(counterHint(c, h.state)).toMatchObject({ sel: '[data-src="cup:1"]', to: '[data-drop="nozzle:cola"]' });
+    c.cups = c.cups.map(() => ({ size: 'L', flavor: 'zero', fill: 0.3, lid: false }));
+    expect(counterHint(c, h.state)).toMatchObject({ sel: '[data-src="cup:0"]', to: '[data-drop="trash"]' });
+  });
+  it('소프트콘: 콘 집기 → 기계 → 쟁반', async () => {
+    const { counterHint } = await import('../src/ui/coach');
+    const { h, c } = setup([{ kind: 'dessert:cone', qty: 1 }]);
+    expect(counterHint(c, h.state)).toMatchObject({ sel: '[data-src="conestack:cone"]', to: '[data-drop="softserve"]' });
+    c.cone = { kind: 'cone', fill: 0.3, done: false, syrup: null };
+    expect(counterHint(c, h.state)?.to).toBe('[data-drop="softserve"]');
+    c.cone = { kind: 'cone', fill: 0.9, done: true, syrup: null };
+    expect(counterHint(c, h.state)).toMatchObject({ sel: '[data-src="cone"]', to: '[data-drop="pack:0"]' });
+  });
+});
+
+describe('프라이 코치: 보드가 기다리는 패티', () => {
+  it('굽는 중·보관함을 빼고 모자란 패티 종류를 레인으로 안내', async () => {
+    const { fryHint, pattyDeficit } = await import('../src/ui/coach');
+    const { createFry } = await import('../src/stations/fry');
+    const h = new Host({ seed: 3, mode: 'ai' });
+    h.addPlayer('p', '나', 'fry');
+    h.startDay(1);
+    const s = h.state;
+    s.orders = { 1: { id: 1, state: 'open', channel: 'dine', lines: [{ kind: 'burger:chicken', qty: 2 }] } as never };
+    s.pass = [];
+    s.bags = {};
+    s.phu = [{ type: 'patty_beef', patties: [{ enteredAt: 0 }] }, { type: null, patties: [] }, { type: null, patties: [] }];
+    const f = createFry();
+    expect(pattyDeficit(f, s)).toBe('patty_chicken');
+    // 치킨 패티는 튀김기에서: 빈 바스켓으로
+    expect(fryHint(f, s, 100)).toMatchObject({ sel: '[data-src="frz:patty_chicken"]', to: '[data-drop="basket:0"]' });
+    f.baskets[0] = { ...f.baskets[0], item: 'patty_chicken' as never, qty: 2, state: 'cooking', doneAt: 999 };
+    expect(pattyDeficit(f, s)).toBeNull();
+    // 브로일러 패티는 레인으로
+    s.orders = { 2: { id: 2, state: 'open', channel: 'dine', lines: [{ kind: 'burger:deluxe', qty: 1 }] } as never };
+    s.phu = [{ type: null, patties: [] }, { type: null, patties: [] }, { type: null, patties: [] }];
+    const hint = fryHint(f, s, 100);
+    expect(hint?.to).toMatch(/^\[data-drop="lane:/);
+    expect(hint?.sel).toBe('[data-src="frz:patty_big"]');
   });
 });

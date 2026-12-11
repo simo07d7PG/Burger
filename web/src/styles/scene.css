@@ -204,3 +204,8 @@
 .coach.below .coach-arrow { border-top: 0; border-bottom: 20px solid var(--mustard); margin: 0 0 -2px; }
 .coach.mini .coach-text { display: none; }
 .chalk-feat { position: absolute; left: 22px; right: 18px; bottom: 6px; font-size: 13px; color: #ffe08a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 안내: 끌어다 놓을 곳 */
+.coach-dest { outline: 3px dashed var(--mustard); outline-offset: 3px; animation: coachDest 1s ease-in-out infinite; }
+@keyframes coachDest { 50% { outline-color: rgba(255, 216, 74, 0.35); outline-offset: 6px; } }
+@media (prefers-reduced-motion: reduce) { .coach-dest { animation: none; } }

@@ -47,6 +47,8 @@ export type CounterCommand =
   | { type: 'pack.close'; spot: number };
 
 export const GOOD_FILL = 0.8;
+/** 이보다 적게 따른 컵은 다른 음료로 바꿔 채울 수 있어요 */
+export const SPLASH_FILL = 0.06;
 /** 이 이상(넘치기 전)에서 멈추면 PERFECT */
 export const PERFECT_FILL = 0.93;
 
@@ -135,7 +137,8 @@ function counterCommandInner(s: CounterState, cmd: CounterCommand, now: number, 
       const c = next.cups[cmd.slot];
       if (!c) return fail(s, '컵을 먼저 놓으세요');
       if (c.lid) return fail(s, '이미 뚜껑을 덮었어요');
-      if (c.flavor && c.flavor !== cmd.flavor) return fail(s, '다른 음료가 섞여요');
+      // 몇 방울(SPLASH_FILL 미만)은 맛이 정해지지 않은 것으로 봐요
+      if (c.flavor && c.flavor !== cmd.flavor && c.fill >= SPLASH_FILL) return fail(s, '다른 음료가 섞여요');
       c.flavor = cmd.flavor;
       c.fill += cmd.dt / (c.size === 'M' ? bal.counter.fillM : bal.counter.fillL);
       return ok([], { sfx: undefined });

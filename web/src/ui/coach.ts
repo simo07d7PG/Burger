@@ -3,11 +3,11 @@ import { computeShortage, sharedBags } from '../shared/coverage';
 import { burgerDef, kindMod, recipeWithMod } from '../shared/orders';
 import type { SharedState } from '../shared/types';
 import { PATTY_TYPES, type BoardState } from '../stations/board';
-import { binAmount, shakeDue, type FryState } from '../stations/fry';
-import { cupKind, type CounterState } from '../stations/counter';
+import { binAmount, itemDef, shakeDue, type FryState } from '../stations/fry';
+import { cupKind, dessertKind, dessertReady, GOOD_FILL, SPLASH_FILL, type CounterState } from '../stations/counter';
 
 /** 첫 플레이 안내: 지금 손댈 물건(선택자)과 한 줄 설명 */
-export interface Hint { sel: string; text: string }
+export interface Hint { sel: string; text: string; /** 끌어다 놓을 곳(있을 때) */ to?: string }
 
 const SAUCES = new Set(['ketchup', 'mayo', 'bbq', 'bulgogi']);
 
@@ -49,16 +49,18 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
   const spot = b.spots[b.selected].length ? b.selected : b.spots.findIndex((x) => x.length > 0);
   const i = spot < 0 ? b.selected : spot;
   const stack = b.spots[i].map((l) => l.ing);
-  if (stack.at(-1) === 'bun_top') return { sel: '.chute-slide', text: '버거를 슈트로 밀어 보내요' };
+  if (stack.at(-1) === 'bun_top') return { sel: `[data-src="burger:${i}"]`, text: '다 만든 버거를 슈트로 끌어 보내요', to: '[data-drop="chute"]' };
   if (!kinds.length) {
     // 주문이 없을 때도 손이 놀지 않게: 번을 두어 개 미리 구워 두면 첫 주문이 빨라요
     const toasting = b.toaster.filter((t) => t !== null).length;
+    if (stack.length === 0 && b.rack + toasting < 2 && (b.bins.bun ?? 0) <= 3 && b.lockBin !== 'bun') return { sel: '[data-act="restock:bun"]', text: '번이 얼마 안 남았어요. 한가할 때 채워 둬요' };
     if (stack.length === 0 && b.rack + toasting < 2) return { sel: '.toaster-body', text: '주문을 기다리는 동안 토스터를 눌러 번을 미리 구워 둬요' };
     return null;
   }
   if (stack.length === 0) {
-    if (b.rack > 0) return { sel: '.tray-rack', text: '구운 번을 포장지로 끌어와요' };
+    if (b.rack > 0) return { sel: '.tray-rack', text: '구운 번을 포장지로 끌어와요', to: `[data-drop="spot:${b.selected}"]` };
     if (b.toaster.some((t) => t !== null)) return { sel: '.toaster-body', text: '번이 구워지는 중… 잠깐만요' };
+    if ((b.bins.bun ?? 0) <= 0) return b.lockBin === 'bun' ? { sel: '.bun-cart', text: '번을 채우는 중… 잠깐만요' } : { sel: '[data-act="restock:bun"]', text: '번이 떨어졌어요! 채우기를 눌러요' };
     return { sel: '.toaster-body', text: '토스터를 눌러 번을 구워요' };
   }
   // 쌓인 재료를 모두 담고 있는 주문 버거 하나를 목표로
@@ -67,10 +69,10 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
     if (!rest) continue;
     const next = rest.find((r) => PATTY_TYPES.includes(r)) ?? rest.find((r) => r !== 'bun_top' && !SAUCES.has(r)) ?? rest.find((r) => SAUCES.has(r)) ?? 'bun_top';
     if (next === 'bun_top') return { sel: '.crown-side', text: '뚜껑을 눌러 덮어요' };
-    if (PATTY_TYPES.includes(next)) return { sel: `[data-src="patty:${next}"]`, text: '보관함의 패티를 버거로 끌어와요' };
-    if (SAUCES.has(next)) return { sel: `[data-src="sauce:${next}"]`, text: '소스 병을 잡고 버거 위를 쓱 그어요' };
+    if (PATTY_TYPES.includes(next)) return { sel: `[data-src="patty:${next}"]`, text: '보관함의 패티를 버거로 끌어와요', to: `[data-drop="spot:${i}"]` };
+    if (SAUCES.has(next)) return { sel: `[data-src="sauce:${next}"]`, text: '소스 병을 잡고 버거 위를 쓱 그어요', to: `[data-drop="spot:${i}"]` };
     if ((b.bins[next] ?? 0) <= 0) return { sel: `[data-act="restock:${next}"]`, text: '재료통을 채워요' };
-    return { sel: `[data-src="ing:${next}"]`, text: '재료를 버거 위로 끌어다 놓아요' };
+    return { sel: `[data-src="ing:${next}"]`, text: '재료를 버거 위로 끌어다 놓아요', to: `[data-drop="spot:${i}"]` };
   }
   void now;
   return null;
@@ -80,29 +82,56 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
 export function fryHint(f: FryState, s: SharedState, now: number): Hint | null {
   for (let i = 0; i < f.baskets.length; i++) {
     const b = f.baskets[i];
-    if (b.state === 'cooking' && now >= b.doneAt) return { sel: `[data-src="basket:${i}"]`, text: '다 익었어요! 바스켓을 들어 통·받침대로 옮겨요' };
+    if (b.state === 'cooking' && now >= b.doneAt) return { sel: `[data-src="basket:${i}"]`, text: '다 익었어요! 바스켓을 들어 통·받침대로 옮겨요', to: `[data-drop="${b.item ? itemDef(b.item)?.to ?? 'tray' : 'tray'}"]` };
     if (shakeDue(b, now)) return { sel: `[data-src="basket:${i}"]`, text: '바스켓을 잡고 좌우로 흔들어요' };
-    if (b.state === 'loading') return { sel: `[data-src="basket:${i}"]`, text: '바스켓을 아래로 끌어 기름에 담가요' };
+    if (b.state === 'loading') return { sel: `[data-src="basket:${i}"]`, text: '바스켓을 아래로 끌어 기름에 담가요', to: '[data-drop="oil"]' };
   }
-  if (f.pan.length) return { sel: `[data-src="pan:${f.pan[0].type}"]`, text: '출구 팬의 패티를 패티 보관함으로 옮겨요' };
-  if (f.bin.length && !f.salted) return { sel: '[data-src="salt"]', text: '소금통을 통 위에서 위아래로 흔들어요' };
+  if (f.pan.length) return { sel: `[data-src="pan:${f.pan[0].type}"]`, text: '출구 팬의 패티를 패티 보관함으로 옮겨요', to: '[data-drop="phu"]' };
+  if (f.bin.length && !f.salted) return { sel: '[data-src="salt"]', text: '소금통을 통 위에서 위아래로 흔들어요', to: '[data-drop="bin"]' };
+  // 보드가 기다리는 패티(레인·팬·보관함에 있는 것을 빼고 모자란 종류)부터: 굽는 데 오래 걸려요
+  const lane = f.lanes.findIndex((_, i) => now - f.laneLast[i] >= BALANCE.broiler.laneGap);
+  const deficit = pattyDeficit(f, s);
+  const emptyBasket = f.baskets.findIndex((b) => b.state === 'empty');
+  // 튀김기에서 익히는 패티(치킨 등)는 바스켓으로
+  if (deficit && itemDef(deficit) && emptyBasket >= 0) return { sel: `[data-src="frz:${deficit}"]`, text: '보드가 이 패티를 기다려요! 냉동 봉지를 빈 바스켓 위에 대고 있어요', to: `[data-drop="basket:${emptyBasket}"]` };
+  if (lane >= 0 && deficit && !itemDef(deficit)) return { sel: `[data-src="frz:${deficit}"]`, text: '보드가 이 패티를 기다려요! 냉동 패티를 집어 브로일러 레인들을 훑어요', to: `[data-drop="lane:${lane}"]` };
   const short = computeShortage(openOrders(s), s.pass, sharedBags(s), 'fry');
   const fries = Object.keys(short).find((k) => k.startsWith('fries:'));
   if (fries) {
     const size = fries.slice(6) as 'S' | 'M' | 'L';
-    if (binAmount(f) >= BALANCE.fryer.scoop[size].portion) return { sel: `[data-src="carton:${size}"]`, text: `${size} 상자를 통에 대어 채우고 슈트로 보내요` };
+    if (binAmount(f) >= BALANCE.fryer.scoop[size].portion) return { sel: `[data-src="carton:${size}"]`, text: `${size} 상자를 통에 대어 채우고 슈트로 보내요`, to: '[data-drop="chute"]' };
   }
   const side = Object.keys(short).find((k) => k.startsWith('side:'));
-  if (side && f.tray[side.slice(5)]?.length) return { sel: `[data-src="side:${side.slice(5)}"]`, text: '받침대의 사이드를 슈트로 끌어요' };
+  if (side && f.tray[side.slice(5)]?.length) return { sel: `[data-src="side:${side.slice(5)}"]`, text: '받침대의 사이드를 슈트로 끌어요', to: '[data-drop="chute"]' };
   const empty = f.baskets.findIndex((b) => b.state === 'empty');
   if (empty >= 0 && (fries || side)) {
     const item = fries ? 'fries' : side!.slice(5);
-    return { sel: `[data-src="frz:${item}"]`, text: '냉동 봉지를 빈 바스켓 위에 대고 있으면 부어져요' };
+    return { sel: `[data-src="frz:${item}"]`, text: '냉동 봉지를 빈 바스켓 위에 대고 있으면 부어져요', to: `[data-drop="basket:${empty}"]` };
   }
-  const lane = f.lanes.findIndex((_, i) => now - f.laneLast[i] >= BALANCE.broiler.laneGap);
   const beefLow = s.phu.filter((p) => p.type === 'patty_beef').reduce((n, p) => n + p.patties.length, 0) + f.lanes.flat().length + f.pan.length < 3;
-  if (lane >= 0 && beefLow) return { sel: '[data-src="frz:patty_beef"]', text: '냉동 패티를 집어 브로일러 레인들을 훑어요' };
+  if (lane >= 0 && beefLow) return { sel: '[data-src="frz:patty_beef"]', text: '냉동 패티를 집어 브로일러 레인들을 훑어요', to: `[data-drop="lane:${lane}"]` };
   return null;
+}
+
+/** 보드 주문에 필요한 패티 중 보관함·레인·출구 팬을 다 합쳐도 모자란 종류(가장 많이 모자란 것). 보관함 자리가 없으면 제외. */
+export function pattyDeficit(f: FryState, s: SharedState): string | null {
+  const need: Record<string, number> = {};
+  for (const [k, n] of Object.entries(computeShortage(openOrders(s), s.pass, sharedBags(s), 'board'))) {
+    const def = burgerDef(k);
+    if (!def) continue;
+    for (const r of recipeWithMod(def.recipe, kindMod(k))) if (PATTY_TYPES.includes(r)) need[r] = (need[r] ?? 0) + n;
+  }
+  let best: string | null = null;
+  let gap = 0;
+  for (const [t, n] of Object.entries(need)) {
+    const have = s.phu.filter((x) => x.type === t).reduce((a, x) => a + x.patties.length, 0) + f.lanes.flat().filter((p) => p.type === t).length + f.pan.filter((p) => p.type === t).length + f.baskets.filter((b) => b.item === t).reduce((a, b) => a + b.qty, 0);
+    const room = s.phu.some((x) => x.type === t || (x.type === null && x.patties.length === 0));
+    if (room && n - have > gap) {
+      gap = n - have;
+      best = t;
+    }
+  }
+  return best;
 }
 
 /** 카운터: 주문 받기 → 결제 → 담기 → 건네기 */
@@ -123,17 +152,23 @@ export function driverHere(s: SharedState, orderId: number): boolean {
   return s.drivers.some((d) => d.orderId === orderId && s.time >= d.arrivedAt);
 }
 
+/** 이 주문 기사님의 놓을 곳 */
+function driverDrop(s: SharedState, orderId: number): string {
+  const d = s.drivers.find((x) => x.orderId === orderId);
+  return d ? `[data-drop="driver:${d.id}"]` : '[data-drop="driverzone"]';
+}
+
 /** 2일 차부터 처음 만나는 배달: 첫 배달을 마칠 때까지 배달 흐름만 짚어 줍니다. */
 export function deliveryHint(c: CounterState, s: SharedState): Hint | null {
   const d = s.drivers.find((x) => s.time >= x.arrivedAt && s.deliveryShelf.some((b) => b.orderId === x.orderId));
-  if (d) return { sel: `[data-src="bag:${d.orderId}"]`, text: '기사님이 왔어요! 봉투를 기사님께 끌어 건네요' };
+  if (d) return { sel: `[data-src="bag:${d.orderId}"]`, text: '기사님이 왔어요! 봉투를 기사님께 끌어 건네요', to: `[data-drop="driver:${d.id}"]` };
   for (let i = 0; i < c.packs.length; i++) {
     const p = c.packs[i];
     const o = p && s.orders[p.orderId];
     if (!p || !o || o.channel !== 'deliv') continue;
     if (!packMissing(p.items, o).length) {
-      if (driverHere(s, o.id)) return { sel: `[data-src="pack:${i}"]`, text: '기사님이 와 계세요! 봉투를 기사님께 바로 끌어요' };
-      return { sel: `[data-src="pack:${i}"]`, text: '배달 봉투 완성! 아래 배달 선반으로 끌어요' };
+      if (driverHere(s, o.id)) return { sel: `[data-src="pack:${i}"]`, text: '기사님이 와 계세요! 봉투를 기사님께 바로 끌어요', to: driverDrop(s, o.id) };
+      return { sel: `[data-src="pack:${i}"]`, text: '배달 봉투 완성! 아래 배달 선반으로 끌어요', to: '[data-drop="driverzone"]' };
     }
     return null;
   }
@@ -151,24 +186,41 @@ export function counterHint(c: CounterState, s: SharedState): Hint | null {
     const o = s.orders[p.orderId];
     if (!o) continue;
     const missing = packMissing(p.items, o);
-    if (!missing.length) return { sel: `[data-src="pack:${i}"]`, text: o.channel === 'deliv' ? (driverHere(s, o.id) ? '기사님께 봉투를 바로 끌어 건네요' : '봉투를 배달 선반으로 끌어요') : '다 담았어요! 손님 창으로 끌어 건네요' };
+    if (!missing.length) return { sel: `[data-src="pack:${i}"]`, text: o.channel === 'deliv' ? (driverHere(s, o.id) ? '기사님께 봉투를 바로 끌어 건네요' : '봉투를 배달 선반으로 끌어요') : '다 담았어요! 손님 창으로 끌어 건네요', to: o.channel === 'deliv' ? (driverHere(s, o.id) ? driverDrop(s, o.id) : '[data-drop="driverzone"]') : '[data-drop="handoff"]' };
     const inPass = missing.find((k) => s.pass.some((x) => x.kind === k));
-    if (inPass) return { sel: `[data-src="pass:${inPass}"]`, text: '전달대의 물건을 쟁반·봉투로 끌어 담아요' };
+    if (inPass) return { sel: `[data-src="pass:${inPass}"]`, text: '전달대의 물건을 쟁반·봉투로 끌어 담아요', to: `[data-drop="pack:${i}"]` };
     const drink = missing.find((k) => k.startsWith('drink:'));
     if (drink) {
       const ready = c.cups.findIndex((x) => x && x.lid && cupKind(x) === drink);
-      if (ready >= 0) return { sel: `[data-src="cup:${ready}"]`, text: '뚜껑 덮은 음료를 쟁반·봉투로 끌어요' };
-      const full = c.cups.findIndex((x) => x && !x.lid && x.fill >= 0.8);
+      if (ready >= 0) return { sel: `[data-src="cup:${ready}"]`, text: '뚜껑 덮은 음료를 쟁반·봉투로 끌어요', to: `[data-drop="pack:${i}"]` };
+      const full = c.cups.findIndex((x) => x && !x.lid && x.fill >= GOOD_FILL);
       if (full >= 0) return { sel: `[data-act="lid:${full}"]`, text: '뚜껑을 눌러 덮어요' };
-      const size = drink.split(':')[2];
-      return { sel: `[data-src="cupstack:${size}"]`, text: `${size} 컵을 집어 노즐 아래 대고 선까지 채워요` };
+      const [, flavor, size] = drink.split(':');
+      // 덜 찬 컵이 이미 있으면 그 컵부터 마저 채웁니다(컵 자리가 막혀 새 컵을 못 놓는 일 방지).
+      const half = c.cups.findIndex((x) => x && !x.lid && x.size === size && (x.flavor === null || x.flavor === flavor || x.fill < SPLASH_FILL));
+      if (half >= 0) return { sel: `[data-src="cup:${half}"]`, text: c.cups[half]!.fill > 0 ? '컵을 다시 노즐 아래 대고 선까지 마저 채워요' : '컵을 노즐 아래 대고 선까지 채워요', to: `[data-drop="nozzle:${flavor}"]` };
+      if (c.cups.every((x) => x)) {
+        // 자리가 꽉 찼는데 쓸 컵이 없으면 주문에 없는 컵을 버려요
+        const junk = c.cups.findIndex((x) => x && !x.lid);
+        if (junk >= 0) return { sel: `[data-src="cup:${junk}"]`, text: '주문에 없는 컵이에요. 휴지통에 버려 자리를 비워요', to: '[data-drop="trash"]' };
+      }
+      return { sel: `[data-src="cupstack:${size}"]`, text: `${size} 컵을 집어 노즐 아래 대고 선까지 채워요`, to: `[data-drop="nozzle:${flavor}"]` };
+    }
+    const dessert = missing.find((k) => k.startsWith('dessert:'));
+    if (dessert) {
+      const cone = c.cone;
+      const kind = dessert.startsWith('dessert:sundae') ? 'sundae' : 'cone';
+      if (cone && dessertReady(cone) && dessertKind(cone) === dessert) return { sel: '[data-src="cone"]', text: '완성한 디저트를 쟁반·봉투로 끌어요', to: `[data-drop="pack:${i}"]` };
+      if (cone && cone.kind === 'sundae' && cone.done && !cone.syrup && kind === 'sundae') return { sel: `[data-act="syrup:${dessert.split(':')[2]}"]`, text: '시럽 병을 눌러 뿌려요' };
+      if (cone && !cone.done && cone.kind === kind) return { sel: '[data-src="cone"]', text: '아이스크림 기계 아래 대고 꾹 눌러 채워요', to: '[data-drop="softserve"]' };
+      if (!cone) return { sel: `[data-src="conestack:${kind}"]`, text: kind === 'cone' ? '콘을 집어 아이스크림 기계 아래 대고 채워요' : '선데 컵을 집어 아이스크림 기계 아래 대고 채워요', to: '[data-drop="softserve"]' };
     }
   }
   const cust = s.line[0];
   if (cust) {
     const allIn = cust.request.every((e) => c.pos.some((x) => x.menuId === e.menuId && x.set === e.set && x.flavor === e.flavor && x.mod === e.mod && x.qty >= e.qty));
-    if (!allIn) return { sel: '.bubble .req:not(.in)', text: '말풍선을 누른 채 주문 줄들을 훑어 POS로 가져가요' };
-    if (c.posChannel !== cust.channel) return { sel: '[data-src="req:ch"]', text: '"여기서 먹을게요/포장"도 POS로 끌어요' };
+    if (!allIn) return { sel: '.bubble .req:not(.in)', text: '말풍선을 누른 채 주문 줄들을 훑어 POS로 가져가요', to: '[data-drop="pos"]' };
+    if (c.posChannel !== cust.channel) return { sel: '[data-src="req:ch"]', text: '"여기서 먹을게요/포장"도 POS로 끌어요', to: '[data-drop="pos"]' };
     return { sel: '[data-act="pay"]', text: '결제를 눌러요' };
   }
   const waiting = Object.values(s.orders).find((o) => o.state === 'open' && !c.packs.some((p) => p?.orderId === o.id));

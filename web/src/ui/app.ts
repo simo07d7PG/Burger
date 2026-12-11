@@ -755,11 +755,16 @@ export class App {
     }
     const root = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;
     const target = hint ? root.querySelector<HTMLElement>(hint.sel) : null;
+    // 놓을 곳 표시: 이전 표시를 지우고, 대상이 있으면 점선 테두리로 짚어 줍니다.
+    const dest = hint?.to && target ? root.querySelector<HTMLElement>(hint.to) : null;
+    for (const e of this.stageEl.querySelectorAll('.coach-dest')) if (e !== dest) e.classList.remove('coach-dest');
+    dest?.classList.add('coach-dest');
     if (!hint || !target) {
       this.els.coach.classList.add('hidden');
       return;
     }
     this.els.coach.dataset.sel = hint.sel; // 자동 점검 스크립트가 가리키는 대상을 찾을 수 있게
+    this.els.coach.dataset.to = hint.to ?? '';
     const st = this.stageEl.getBoundingClientRect();
     const scale = st.width / 1280;
     const toStage = (b: DOMRect) => ({ l: (b.left - st.left) / scale, t: (b.top - st.top) / scale, r: (b.right - st.left) / scale, b: (b.bottom - st.top) / scale });
