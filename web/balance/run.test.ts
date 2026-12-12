@@ -88,6 +88,7 @@ function runDay(seed: number) {
     green: `${Math.round((st.zones.green / n) * 100)}%`,
     errors: st.itemErrors,
     wasted: st.wasted,
+    burnt: st.burnt ?? 0,
     revenue: r.revenue,
     cost: r.ingredientCost,
     net: r.net,
