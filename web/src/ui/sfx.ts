@@ -46,6 +46,26 @@ const SOUNDS: Record<Sfx, Note[]> = {
   team: [[784, 0.06, 'triangle'], [1047, 0.06, 'triangle', 0.08], [1568, 0.16, 'sine', 0.16], [2093, 0.12, 'sine', 0.24]],
 };
 
+/** 배경음(환풍기·웅성·지글)만 끄기. 효과음은 그대로. */
+let ambOff = (() => {
+  try {
+    return localStorage.getItem('bt.amb') === '0';
+  } catch {
+    return false;
+  }
+})();
+export function isAmbientOff(): boolean {
+  return ambOff;
+}
+export function setAmbientOff(v: boolean): void {
+  ambOff = v;
+  try {
+    localStorage.setItem('bt.amb', v ? '0' : '1');
+  } catch {
+    /* 무시 */
+  }
+}
+
 export function isMuted(): boolean {
   return muted;
 }
@@ -117,7 +137,7 @@ export function playLayer(ing: string): void {
 let amb: { hum: GainNode; crowd: GainNode; fry: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
 /** fry: 튀김기 지글(0~1, 프라이 자리에서 튀기는 바스켓 비율) */
 export function ambient(level: number | null, fry = 0): void {
-  const on = level !== null && !muted;
+  const on = level !== null && !muted && !ambOff;
   try {
     if (!on) {
       if (amb && ctx) {

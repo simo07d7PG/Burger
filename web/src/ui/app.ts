@@ -21,7 +21,7 @@ import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { CHATTER, FIRST_DAY, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, SHOP_PAY_NEXT, pickArt } from './copy';
-import { ambient, isMuted, play, setMuted } from './sfx';
+import { ambient, isAmbientOff, isMuted, play, setAmbientOff, setMuted } from './sfx';
 
 /** 무전기 알리기 → 대답하는 AI 자리와 말 */
 const PING_REPLY: Record<string, [Role, keyof typeof CHATTER]> = { patty: ['fry', 'pingPatty'], side: ['fry', 'pingSide'], burger: ['board', 'pingBurger'] };
@@ -136,7 +136,14 @@ export class App {
     });
     this.stageEl = stage;
     this.els.muteBtn = el('button', 'mute-toggle', stage);
-    this.els.muteBtn.addEventListener('click', () => setMuted(!isMuted()));
+    // 소리 버튼 3단계: 전부 켬 → 배경음 끔(효과음만) → 음소거 → 전부 켬
+    this.els.muteBtn.addEventListener('click', () => {
+      if (isMuted()) {
+        setMuted(false);
+        setAmbientOff(false);
+      } else if (!isAmbientOff()) setAmbientOff(true);
+      else setMuted(true);
+    });
     const kit = new Kit(stage);
     stage.addEventListener('pointerdown', () => this.touch(), true);
     this.board = new BoardView(this.els.boardRoot, this.t, stage, kit);
@@ -840,8 +847,8 @@ export class App {
     setHtml(this.els.coachBtn, this.coachOn ? '💡' : '<s>💡</s>');
     this.els.coachBtn.title = this.coachOn ? '안내 끄기' : '안내 켜기';
     this.els.coachBtn.classList.toggle('off', !this.coachOn);
-    setHtml(this.els.muteBtn, isMuted() ? '🔇' : '🔊');
-    this.els.muteBtn.title = isMuted() ? '소리 켜기' : '소리 끄기';
+    setHtml(this.els.muteBtn, isMuted() ? '🔇' : isAmbientOff() ? '🔉' : '🔊');
+    this.els.muteBtn.title = isMuted() ? '소리 켜기' : isAmbientOff() ? '효과음만 (누르면 음소거)' : '소리 켬 (누르면 배경음 끄기)';
     let hint = null;
     const talking = this.view === 'board' ? this.board.talking : this.view === 'fry' ? this.fry.talking : this.counter.talking;
     if (allowed && this.coachOn && !talking) {
