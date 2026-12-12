@@ -66,6 +66,8 @@ export class CounterView {
   state: CounterState = createCounter();
   /** 전달대에서 이미 본 물건 id(새로 넘어온 것 연출용) */
   private passSeen = new Set<number>();
+  /** 오래 기다려 경적을 울린 기사님 */
+  private honked = new Set<number>();
   private passNew: Record<string, number> = {};
   private passWanted: Record<string, number> = {};
   private passInit = false;
@@ -941,8 +943,15 @@ export class CounterView {
     const shelf = shared.deliveryShelf.map((b) => `<div class="bag-on-shelf" data-src="bag:${b.orderId}"><span class="bag-paper">${b.orderId}</span></div>`).join('');
     const drivers = shared.drivers
       .filter((d) => now >= d.arrivedAt)
-      .map((d) => `<div class="driver" data-drop="driver:${d.id}"><span class="head small helmet" style="--skin:${SKIN[d.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span><b>${d.orderId}번 기사</b><span>${Math.floor(now - d.arrivedAt)}초</span></div>`)
+      .map((d) => {
+        // 기다림이 길어지면 시계를 톡톡(초조), 벌점 시간을 넘기면 화난 얼굴로 경적 빵빵.
+        const wait = now - d.arrivedAt;
+        const limit = BALANCE.delivery.driverWaitPenaltyAfter;
+        const mood = wait > limit ? 'angry' : wait > limit * 0.5 ? 'impatient' : '';
+        return `<div class="driver ${mood}" data-k="${d.id}" data-drop="driver:${d.id}"><span class="head small helmet" style="--skin:${SKIN[d.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span><b>${d.orderId}번 기사</b><span class="dw">${mood ? '⌚ ' : ''}${Math.floor(wait)}초</span></div>`;
+      })
       .join('');
+    const angry = shared.drivers.find((d) => now - d.arrivedAt > BALANCE.delivery.driverWaitPenaltyAfter && !this.honked.has(d.id));
     const hasDeliv = dayDef(shared.day).channels.deliv > 0;
     setHtml(
       this.els.delivery,
@@ -950,6 +959,12 @@ export class CounterView {
        <div class="drivers">${drivers || '<span class="hint">기사님 대기 없음</span>'}</div>` : '<div class="deliv-off">배달은 2일 차부터</div>'}
        <div class="trash ct-trash" data-drop="trash"><div class="lid"></div><div class="can"></div></div>`,
     );
+    if (angry && (shared.phase === 'open' || shared.phase === 'closing')) {
+      this.honked.add(angry.id);
+      play('honk');
+      const r = this.els.delivery.querySelector(`[data-drop="driver:${angry.id}"]`)?.getBoundingClientRect();
+      if (r && r.width > 0) this.kit.pop('빵빵! 늦어요', r.left + r.width / 2, r.top, 'hot');
+    }
 
     const m = this.msg && performance.now() < this.msg.until ? this.msg.text : '';
     setHtml(this.els.msg, m ? `<span>${esc(m)}</span>` : '');

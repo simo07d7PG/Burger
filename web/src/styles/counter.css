@@ -339,3 +339,11 @@
 .pack.dense .pi { zoom: .62; }
 .pack.dense .pack-order { font-size: 9.5px; line-height: 1.12; }
 .pack.dense .pack-order .arcade.small { padding: 1px 6px; font-size: 11px; }
+/* R134 오래 기다리는 기사님: 초조(시계 톡톡) → 화남(빨간 얼굴, 들썩) */
+.driver.impatient .dw { color: #c46a00; font-weight: 700; }
+.driver.impatient .head { animation: driverTap .6s ease-in-out infinite; }
+.driver.angry { background: rgba(255, 120, 100, .45); }
+.driver.angry .dw { color: var(--ketchup); font-weight: 700; }
+.driver.angry .head { filter: hue-rotate(-20deg) saturate(1.6); animation: driverFume .35s ease-in-out infinite; }
+@keyframes driverTap { 0%, 100% { rotate: 0deg; } 50% { rotate: -8deg; } }
+@keyframes driverFume { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
