@@ -135,7 +135,7 @@ export function playLayer(ing: string): void {
 
 /** 영업 중 주방 분위기: 낮은 환풍기 웅웅 + 손님 웅성(줄이 길수록 조금 커짐). 아주 작게, 음소거면 꺼짐. */
 let amb: { hum: GainNode; crowd: GainNode; fry: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
-/** fry: 튀김기 지글(0~1, 프라이 자리에서 튀기는 바스켓 비율) */
+/** level: 손님 웅성(0~1, 음수면 환풍기만, null이면 끔). fry: 튀김기 지글(0~1) */
 export function ambient(level: number | null, fry = 0): void {
   const on = level !== null && !muted && !ambOff;
   try {
@@ -211,7 +211,8 @@ export function ambient(level: number | null, fry = 0): void {
     const t = ctx.currentTime;
     // 크기(OfflineAudioContext로 잰 RMS): 효과음 −25dB, 환풍기 약 −42dB, 웅성 −46dB(한산)~−38dB(줄 6명+)
     amb.hum.gain.setTargetAtTime(0.115, t, 0.5);
-    amb.crowd.gain.setTargetAtTime(0.045 + Math.min(1, level!) * 0.065, t, 0.8);
+    // level < 0: 준비·마감(손님 없음) → 환풍기만
+    amb.crowd.gain.setTargetAtTime(level! < 0 ? 0 : 0.045 + Math.min(1, level!) * 0.065, t, 0.8);
     amb.fry.gain.setTargetAtTime(Math.min(1, fry) * 0.022, t, 0.4); // 바스켓 2개 이상이면 약 −42dB
   } catch {
     /* 오디오를 못 쓰는 환경은 무시 */

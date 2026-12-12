@@ -643,7 +643,13 @@ export class App {
     const aiOn = this.mode === 'online' ? this.onlineBots(s) : this.local.bots.enabled;
     renderChalk(this.els.chalk, s);
     ambient(
-      s.phase === 'open' && !(this.mode !== 'online' && this.local.paused) ? s.line.length / 6 + (this.inRush ? 0.4 : 0) : null,
+      this.mode !== 'online' && this.local.paused
+        ? null
+        : s.phase === 'open'
+          ? s.line.length / 6 + (this.inRush ? 0.4 : 0)
+          : s.phase === 'prep' || s.phase === 'closing'
+            ? -1
+            : null,
       // 튀기는 바스켓(크게) + 패티가 지나가는 브로일러 레인(작게)
       this.view === 'fry' ? this.fry.state.baskets.filter((b) => b.state === 'cooking').length / 2 + this.fry.state.lanes.filter((l) => l.length > 0).length * 0.25 : 0,
     );
