@@ -317,3 +317,17 @@
 .pay-card:hover { filter: drop-shadow(0 0 6px rgba(255, 194, 26, .95)); }
 .pay-card.ghost { position: relative; left: 0; top: 0; animation: none; transform: translate(-29px, -19px) rotate(-6deg); }
 @keyframes cardOffer { from { translate: 0 0; } to { translate: 0 -5px; } }
+/* R127 결제 영수증: POS 윗변에서 출력되어 올라왔다가 툭 떨어짐 */
+.pos-receipt { position: absolute; left: 112px; top: 330px; z-index: 6; width: 100px; padding: 6px 7px 8px; background: #fffdf6; color: #333; font-size: 10px; line-height: 1.3; border-radius: 2px 2px 0 0; box-shadow: 0 3px 6px rgba(0, 0, 0, .25); pointer-events: none; transform-origin: 50% 100%; animation: receiptPrint 2.6s ease-out forwards; }
+.pos-receipt::after { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 6px; background: linear-gradient(135deg, #fffdf6 50%, transparent 50%) 0 0 / 8px 6px, linear-gradient(-135deg, #fffdf6 50%, transparent 50%) 0 0 / 8px 6px; }
+.pos-receipt b { display: block; text-align: center; font-family: var(--display); font-size: 11px; letter-spacing: 1px; }
+.pos-receipt em { display: block; text-align: center; font-style: normal; color: #777; border-bottom: 1px dashed #bbb; padding-bottom: 3px; margin-bottom: 3px; }
+.pos-receipt ul { margin: 0; padding: 0; list-style: none; }
+.pos-receipt li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pos-receipt i { display: block; font-style: normal; font-weight: 700; text-align: right; border-top: 1px dashed #bbb; margin-top: 3px; padding-top: 3px; }
+@keyframes receiptPrint {
+  0% { translate: 0 0; clip-path: inset(100% 0 0 0); }
+  30% { translate: 0 -34px; clip-path: inset(0 0 0 0); }
+  70% { translate: 0 -34px; rotate: 0deg; opacity: 1; }
+  100% { translate: 34px 40px; rotate: 24deg; opacity: 0; }
+}

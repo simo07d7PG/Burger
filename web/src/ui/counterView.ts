@@ -211,9 +211,21 @@ export class CounterView {
       this.say(r.error === 'mismatch' ? '주문과 달라요! 말풍선을 다시 보세요' : '결제 실패');
       return;
     }
+    this.printSlip(Number(r.data));
     this.run({ type: 'pos.clear' });
     this.kit.pop(`주문 ${r.data} 접수!`, cx, cy - 20, 'big');
     play('register');
+  }
+
+  /** 결제가 끝나면 POS 위로 영수증이 찌익 올라왔다가 떨어집니다 (화면 연출만, 조작은 막지 않아요). */
+  private printSlip(orderId: number): void {
+    const o = this.t.state().orders[orderId];
+    const pos = this.state.pos;
+    const lines = pos.slice(0, 3).map((e) => `<li>${esc(entryName(e))}</li>`).join('') + (pos.length > 3 ? `<li>외 ${pos.length - 3}줄</li>` : '');
+    const slip = el('div', 'pos-receipt', this.root);
+    slip.dataset.k = String(orderId);
+    slip.innerHTML = `<b>BURGER TOWN</b><em>#${orderId} · ${CHANNEL_NAME[this.state.posChannel]}</em><ul>${lines}</ul><i>합계 ${o ? won(o.price) : ''}</i>`;
+    setTimeout(() => slip.remove(), 2600);
   }
 
   /** 다 담은 배달 봉투를 기다리던 기사님께 바로: 선반에 올리고 곧장 건넵니다. */
