@@ -8,13 +8,15 @@ const PHASE_NAME: Record<SharedState['phase'], string> = {
 };
 
 /** 벽에 걸린 칠판: 날짜, 금고, 오늘 번 돈, 별점 */
+import { dailyGoal } from '../shared/goals';
+
 export function renderChalk(root: HTMLElement, s: SharedState): void {
   const st = s.dayStats;
   const net = st.revenue + st.tips + st.freshBonus - st.ingredientCost;
   const stars = Array.from({ length: 5 }, (_, i) => `<span class="star"><i style="width:${Math.max(0, Math.min(1, s.rating - i)) * 100}%"></i></span>`).join('');
   setHtml(
     root,
-    `<div class="chalk-day">${s.day}일 차${eventDef(s.event) ? `<span class="chalk-ev">${esc(eventDef(s.event)!.name)}</span>` : ''}</div>
+    `<div class="chalk-day">${s.day}일 차${eventDef(s.event) ? `<span class="chalk-ev">${esc(eventDef(s.event)!.name)}</span>` : ''}${goalBadge(s)}</div>
      <div class="chalk-row"><span>금고</span><b>${Math.round(s.money).toLocaleString('ko-KR')}원</b></div>
      <div class="chalk-row"><span>오늘</span><b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : ''}${Math.round(net).toLocaleString('ko-KR')}</b></div>
      <div class="chalk-stars">${stars}<small>${s.rating.toFixed(2)}</small></div>
@@ -64,4 +66,12 @@ export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs
      <div class="mates">${mates}</div>
      <div class="queue">${Array.from({ length: BALANCE.line.max }, (_, i) => `<i class="${i < s.line.length ? 'on' : ''}"></i>`).join('')}<small>줄 ${s.line.length}</small></div>`,
   );
+}
+
+/** 칠판 귀퉁이의 오늘의 목표 진행(마우스를 올리면 전체 문구) */
+function goalBadge(s: SharedState): string {
+  const g = dailyGoal(s.day, s.dayStats, s.mode);
+  if (!g) return '';
+  const label = g.need === 0 ? (g.lost ? '✗' : '○') : g.done ? '✓' : `${g.cur}/${g.need}`;
+  return `<span class="chalk-goal ${g.done ? 'done' : g.lost ? 'lost' : ''}" title="오늘의 목표: ${esc(g.text)}">목표 ${label}</span>`;
 }

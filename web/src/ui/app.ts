@@ -12,6 +12,7 @@ import { DebugPanel } from './debug';
 import { delegate, el, esc, setHtml, won } from './dom';
 import { SHOP_GAIN_SEAT, SHOP_GAIN_SOLO, recommendShop, shopGains, shopItem, shopItems, type ShopItem } from '../shared/economy';
 import { BALANCE, DAYS, MENU, dayDef, eventDef } from '../data';
+import { dailyGoal, goalFinal } from '../shared/goals';
 import { CHANNEL_NAME, ROLE_NAME, ingName } from './format';
 import { renderKds } from './kds';
 import { boardHint, counterHint, deliveryHint, fryHint, nudgeDue, pattyDeficit, soloTabHint, type Hint } from './coach';
@@ -927,6 +928,9 @@ export class App {
     if (h.combo >= 2) parts.push(`최고 콤보 <b>×${h.combo}</b>`);
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
     if (h.influencers) parts.push(`인플루언서 업로드 <b>${h.influencers}번</b> · 친구들이 찾아왔어요`);
+    const g = r ? dailyGoal(r.day, r.stats, this.t.state().mode) : null;
+    const goal = g ? `<div class="rc-goal ${goalFinal(g) ? 'ok' : 'no'}">${goalFinal(g) ? '🎯 오늘의 목표 달성!' : '오늘의 목표는 아쉽게'} · ${esc(g.text)}${g.need ? ` (${g.cur}/${g.need})` : ''}</div>` : '';
+    if (goal) return goal + (parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '');
     return parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '';
   }
 
@@ -1238,6 +1242,10 @@ export class App {
           ${(() => {
             const tip = this.coachOn && !this.firstTime() ? this.skillTip(s.day) : null;
             return tip ? `<div class="pc-tip"><span class="tip-hand" aria-hidden="true">👆</span><b>손맛 팁</b> ${esc(tip.text)}</div>` : '';
+          })()}
+          ${(() => {
+            const g = dailyGoal(s.day, s.dayStats, s.mode);
+            return g ? `<div class="pc-goal"><b>오늘의 목표</b> ${esc(g.text)}</div>` : '';
           })()}
           <div class="pc-foot">오픈까지 <b>${left}</b>초 <button class="arcade yellow" data-act="ready">${online ? this.prepReadyLabel(s) : '바로 오픈'}</button></div>
         </div>${left <= 3 && left > 0 ? `<div class="count-big" aria-hidden="true">${left}</div>` : ''}`;

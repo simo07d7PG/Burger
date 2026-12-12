@@ -226,3 +226,12 @@
 .restock-bar { background: linear-gradient(90deg, #2f8f4f calc(var(--p) * 100%), #4a5056 calc(var(--p) * 100%)) !important; color: #fff; }
 .restock-box { position: absolute; left: 30%; top: 2px; z-index: 4; width: 44px; height: 32px; margin-left: -22px; border-radius: 3px; background: linear-gradient(#d9a866, #b88442); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 3px 4px rgba(0, 0, 0, .25); pointer-events: none; transform-origin: 85% 100%; rotate: calc(var(--p) * 130deg - 10deg); translate: 0 calc(var(--p) * 8px); opacity: calc(1.5 - var(--p)); }
 .restock-box::after { content: ''; position: absolute; left: 4px; right: 4px; top: 4px; height: 3px; background: rgba(90, 45, 10, .35); }
+/* R146 오늘의 목표 */
+.chalk-goal { position: absolute; right: 2px; top: -12px; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: #2c3e33; box-shadow: 0 2px 3px rgba(0, 0, 0, .3); border: 1.5px dashed #bfe3ff; color: #bfe3ff; vertical-align: middle; font-family: var(--ui); }
+.chalk-goal.done { border-style: solid; border-color: #7dff9a; color: #7dff9a; }
+.chalk-goal.lost { border-color: #ff9a8a; color: #ff9a8a; text-decoration: line-through; }
+.pc-goal { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: rgba(191, 227, 255, .18); border: 1.5px dashed #bfe3ff; font-size: 15px; }
+.pc-goal b { color: #bfe3ff; margin-right: 6px; }
+.rc-goal { margin-top: 8px; padding: 6px 10px; border-radius: 8px; font-weight: 700; text-align: center; }
+.rc-goal.ok { background: #d9f7df; color: #1f6f3a; }
+.rc-goal.no { background: #f1ece4; color: #8a7a68; font-weight: 400; }
