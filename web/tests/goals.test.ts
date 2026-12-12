@@ -17,5 +17,7 @@ describe('오늘의 목표', () => {
     expect(goalFinal(dailyGoal(4, st, 'ai')!)).toBe(false);
     // 혼자 하기에는 무전 부탁 목표가 없어요
     for (let d = 2; d < 12; d++) expect(dailyGoal(d, st, 'solo')!.id).not.toBe('team');
+    // 혼자 하기는 손님이 적어 수치를 낮춰요
+    expect(dailyGoal(3, st, 'solo')!.need).toBeLessThan(dailyGoal(3, st, 'ai')!.need);
   });
 });
