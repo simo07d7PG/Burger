@@ -692,7 +692,9 @@ export class FryView {
           } else if (left <= 0) {
             const burn = Math.max(0, bal.fryer.grace + left);
             cls += burn < 4 ? ' done burning' : ' done';
-            status = `<span class="bs go">건지기! ${Math.ceil(burn)}</span>`;
+            // 패티 바스켓인데 보관함에 자리가 없으면: 건져도 못 옮겨요(보드가 패티를 꺼내 가야 자리가 나요)
+            const full = itemDef(b.item!)!.to === 'phu' && this.phuRoom(b.item!) < b.qty;
+            status = full ? `<span class="bs alert">보관함 꽉 참! ${Math.ceil(burn)}</span>` : `<span class="bs go">건지기! ${Math.ceil(burn)}</span>`;
             src = `data-src="basket:${i}"`;
           } else status = `<span class="bs">${Math.ceil(left)}초</span><div class="ring" style="--p:${pct.toFixed(0)}"></div>`;
         }
