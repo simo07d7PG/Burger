@@ -332,3 +332,4 @@
   100% { translate: 34px 40px; rotate: 24deg; opacity: 0; }
 }
 .slip.ghost { transform: translate(-30px, -16px) rotate(-4deg); box-shadow: 0 8px 12px rgba(0, 0, 0, .3); }
+.syrup-bottle.ghost { animation: none; transform: translate(-17px, -40px) rotate(160deg); }
