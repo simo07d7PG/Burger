@@ -112,8 +112,9 @@ export function playLayer(ing: string): void {
 }
 
 /** 영업 중 주방 분위기: 낮은 환풍기 웅웅 + 손님 웅성(줄이 길수록 조금 커짐). 아주 작게, 음소거면 꺼짐. */
-let amb: { hum: GainNode; crowd: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
-export function ambient(level: number | null): void {
+let amb: { hum: GainNode; crowd: GainNode; fry: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
+/** fry: 튀김기 지글(0~1, 프라이 자리에서 튀기는 바스켓 비율) */
+export function ambient(level: number | null, fry = 0): void {
   const on = level !== null && !muted;
   try {
     if (!on) {
@@ -121,6 +122,7 @@ export function ambient(level: number | null): void {
         const t = ctx.currentTime;
         amb.hum.gain.setTargetAtTime(0, t, 0.3);
         amb.crowd.gain.setTargetAtTime(0, t, 0.3);
+        amb.fry.gain.setTargetAtTime(0, t, 0.3);
         const old = amb;
         amb = null;
         setTimeout(() => old.srcs.forEach((s) => s.stop()), 1500);
@@ -161,15 +163,34 @@ export function ambient(level: number | null): void {
       lfoGain.gain.value = 60;
       lfo.connect(lfoGain).connect(bp.frequency);
       n2.connect(bp).connect(crowd).connect(ctx.destination);
+      // 튀김기: 고역 잡음이 빠르게 들쭉날쭉(기름 튀는 소리)
+      const n3 = noise();
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 2800;
+      const fry = ctx.createGain();
+      fry.gain.value = 0;
+      const pop = ctx.createGain();
+      pop.gain.value = 0.6;
+      const crackle = ctx.createOscillator();
+      crackle.type = 'sawtooth';
+      crackle.frequency.value = 11;
+      const crackleDepth = ctx.createGain();
+      crackleDepth.gain.value = 0.4;
+      crackle.connect(crackleDepth).connect(pop.gain);
+      n3.connect(hp).connect(pop).connect(fry).connect(ctx.destination);
       n1.start();
       n2.start();
+      n3.start();
       lfo.start();
-      amb = { hum, crowd, srcs: [n1, n2, lfo] };
+      crackle.start();
+      amb = { hum, crowd, fry, srcs: [n1, n2, n3, lfo, crackle] };
     }
     const t = ctx.currentTime;
     // 크기(OfflineAudioContext로 잰 RMS): 효과음 −25dB, 환풍기 약 −42dB, 웅성 −46dB(한산)~−38dB(줄 6명+)
     amb.hum.gain.setTargetAtTime(0.115, t, 0.5);
     amb.crowd.gain.setTargetAtTime(0.045 + Math.min(1, level!) * 0.065, t, 0.8);
+    amb.fry.gain.setTargetAtTime(Math.min(1, fry) * 0.022, t, 0.4); // 바스켓 2개 이상이면 약 −42dB
   } catch {
     /* 오디오를 못 쓰는 환경은 무시 */
   }
