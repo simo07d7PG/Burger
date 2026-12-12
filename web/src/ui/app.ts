@@ -653,7 +653,7 @@ export class App {
       this.mode !== 'online' && this.local.paused
         ? null
         : s.phase === 'open'
-          ? s.line.length / 6 + (this.inRush ? 0.4 : 0)
+          ? s.line.length / 6 + (this.inRush ? 0.4 : 0) + (s.event === 'festival' ? 0.25 : 0) // 축제 날은 밖이 더 시끌시끌
           : s.phase === 'prep' || s.phase === 'closing'
             ? -1
             : null,
