@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Host } from '../src/shared/host';
 import { createCounter } from '../src/stations/counter';
-import { deliveryHint, packMissing } from '../src/ui/coach';
+import { counterHint, deliveryHint, packMissing } from '../src/ui/coach';
 
 function openHost(): Host {
   const h = new Host({ seed: 3 });
@@ -37,6 +37,8 @@ describe('배달 첫 안내', () => {
     h.state.drivers = [{ id: 9, orderId: o.id, arrivedAt: h.state.time }];
     expect(deliveryHint(c, h.state)?.sel).toBe(`[data-src="bag:${o.id}"]`);
     expect(deliveryHint(c, h.state)?.to).toBe('[data-drop="driver:9"]');
+    // 첫 배달을 배운 뒤(일반 안내)에도 와 계신 기사님께 봉투 건네기를 짚어 줘요
+    expect(counterHint(c, h.state)?.sel).toBe(`[data-src="bag:${o.id}"]`);
   });
 });
 

@@ -255,6 +255,9 @@ export function counterHint(c: CounterState, s: SharedState): Hint | null {
     const h = lineHint(c, s);
     if (h) return { ...h, text: `손님이 기다려요! ${h.text}` };
   }
+  // 선반의 봉투를 기다리는 기사님이 와 계시면 먼저 건네기(첫 배달을 배운 뒤에도)
+  const d = s.drivers.find((x) => s.time >= x.arrivedAt && s.deliveryShelf.some((b) => b.orderId === x.orderId));
+  if (d) return { sel: `[data-src="bag:${d.orderId}"]`, text: '기사님이 왔어요! 봉투를 기사님께 끌어 건네요', to: `[data-drop="driver:${d.id}"]` };
   // 완성된 용기부터 건네기
   for (let i = 0; i < c.packs.length; i++) {
     const p = c.packs[i];

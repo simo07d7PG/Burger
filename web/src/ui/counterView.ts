@@ -928,7 +928,8 @@ export class CounterView {
             .join('');
           const items = p.items.map((it, k) => `<span class="pi" data-act="unpack:${i}.${k}">${itemIcon(it.kind)}</span>`).join('');
           const bag = o.channel !== 'dine';
-          return `<div class="pack ${bag ? 'is-bag' : 'is-tray'}" data-drop="pack:${i}">
+          const dense = p.items.length > 8 || o.lines.length > 6 ? ' dense' : '';
+          return `<div class="pack ${bag ? 'is-bag' : 'is-tray'}${dense}" data-drop="pack:${i}">
             <div class="container" data-src="pack:${i}"><span class="${bag ? 'bag-paper' : 'tray-red'}">${items || '<em>비어 있음</em>'}</span></div>
             <div class="pack-order"><div class="po-head"><b>${o.id}</b> ${CHANNEL_NAME[o.channel]}</div><ul>${lines}</ul>
             <button class="arcade red small" data-act="hand:${i}">${o.channel === 'deliv' ? '선반으로' : '전달'}</button></div></div>`;

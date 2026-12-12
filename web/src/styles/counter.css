@@ -333,3 +333,9 @@
 }
 .slip.ghost { transform: translate(-30px, -16px) rotate(-4deg); box-shadow: 0 8px 12px rgba(0, 0, 0, .3); }
 .syrup-bottle.ghost { animation: none; transform: translate(-17px, -40px) rotate(160deg); }
+/* R131 단체 주문: 쟁반·봉투가 위로 넘쳐 주문표 레일을 가리지 않게 */
+.pack { min-height: 0; overflow: hidden; }
+.pack.dense .tray-red, .pack.dense .bag-paper { min-height: 0; max-height: 120px; gap: 0; padding: 3px; overflow: hidden; }
+.pack.dense .pi { zoom: .62; }
+.pack.dense .pack-order { font-size: 9.5px; line-height: 1.12; }
+.pack.dense .pack-order .arcade.small { padding: 1px 6px; font-size: 11px; }
