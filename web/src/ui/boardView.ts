@@ -71,6 +71,12 @@ export class BoardView {
   private combo = 0;
   /** 솔로 간소: 번이 늘 구워져 있음 */
   solo = false;
+  /** 스테인리스 위 소스 자국(보기만, 점수 영향 없음). 한가할 때 행주로 닦아요. */
+  private mess: { x: number; y: number; c: string; k: number }[] = [];
+  private messKey = 0;
+  private wipe: { n: number } | null = null;
+  /** 오늘 닦은 자국 수 */
+  wiped = 0;
 
   constructor(private root: HTMLElement, private t: Transport, private stage: HTMLElement, kit: Kit) {
     root.classList.add('board');
@@ -88,7 +94,7 @@ export class BoardView {
     window.addEventListener('pointermove', (ev) => this.onMove(ev));
     window.addEventListener('pointerup', (ev) => this.onUp(ev));
     // 터치가 취소되면(전화·알림 등) 든 물건을 내려놓습니다.
-    window.addEventListener('pointercancel', () => this.carry && this.dropCarry());
+    window.addEventListener('pointercancel', () => (this.wipe ? this.endWipe() : this.carry && this.dropCarry()));
     window.addEventListener('contextmenu', (ev) => {
       if (this.carry) {
         ev.preventDefault();
@@ -96,6 +102,9 @@ export class BoardView {
       }
     });
     this.els.msg = el('div', 'board-msg', root);
+    this.els.mess = el('div', 'mess-layer', root);
+    this.els.rag = el('div', 'rag', root);
+    this.els.rag.title = '행주: 누른 채 소스 자국 위를 문질러요';
     this.hand = kit.hand;
     delegate(root, (act, target) => {
       this.reach(target);
@@ -106,6 +115,52 @@ export class BoardView {
   reset(): void {
     const up = this.t.state().owned.upgrades;
     this.state = createBoard(BALANCE, up.toaster4 ? 4 : BALANCE.board.toasterSlots);
+    this.mess = [];
+    this.wiped = 0;
+    this.drawMess();
+  }
+
+  /** 소스를 짜고 나면 가끔 도마 위 스테인리스에 자국이 튀어요(최대 6개). */
+  private splat(color: string): void {
+    if (this.mess.length >= 6 || Math.random() > 0.5) return;
+    this.mess.push({ x: 280 + Math.random() * 490, y: 392 + Math.random() * 58, c: color, k: this.messKey++ });
+    this.drawMess();
+  }
+
+  /** 점검용: 소스 자국 4개 */
+  messy(): void {
+    for (let i = 0; i < 4 && this.mess.length < 6; i++) this.mess.push({ x: 300 + i * 120, y: 400 + (i % 2) * 40, c: ['#d8241a', '#fff6d8', '#6e2a10'][i % 3], k: this.messKey++ });
+    this.drawMess();
+  }
+
+  private drawMess(): void {
+    this.els.mess.innerHTML = this.mess
+      .map((m) => `<i class="splat" style="left:${m.x.toFixed(0)}px;top:${m.y.toFixed(0)}px;background:${m.c};rotate:${(m.k * 47) % 360}deg"></i>`)
+      .join('');
+    this.els.rag.classList.toggle('want', this.mess.length >= 3);
+  }
+
+  /** 행주를 문지르는 중: 행주 아래 자국을 지워요. */
+  private wipeAt(cx: number, cy: number): void {
+    // 보드 화면은 무대보다 옆으로 밀려 있을 수 있어요: 보드 기준 좌표로 계산
+    const r = this.root.getBoundingClientRect();
+    const sc = r.width / 1280;
+    const p = { x: (cx - r.left) / sc, y: (cy - r.top) / sc };
+    this.els.rag.style.transform = `translate(${(p.x - 605).toFixed(0)}px, ${(p.y - 354).toFixed(0)}px) rotate(${((p.x % 40) - 20) / 4}deg)`;
+    const before = this.mess.length;
+    this.mess = this.mess.filter((m) => Math.hypot(m.x - p.x, m.y - p.y) > 38);
+    if (this.mess.length === before) return;
+    this.wipe!.n += before - this.mess.length;
+    this.wiped += before - this.mess.length;
+    play('place');
+    this.drawMess();
+    if (this.mess.length === 0) this.pop(this.wipe!.n >= 2 ? `반짝반짝! ×${this.wipe!.n}` : '반짝!', cx, cy - 40, 'gold');
+  }
+
+  private endWipe(): void {
+    this.wipe = null;
+    this.els.rag.classList.remove('held');
+    this.els.rag.style.transform = '';
   }
 
   /** 장갑 낀 손이 누른 물건으로 뻗었다가 돌아옵니다. */
@@ -275,6 +330,14 @@ export class BoardView {
   }
   private onDown(ev: PointerEvent): void {
     if (ev.button !== 0) return;
+    if (!this.carry && (ev.target as HTMLElement).closest('.rag')) {
+      ev.stopPropagation();
+      ev.preventDefault();
+      this.wipe = { n: 0 };
+      this.els.rag.classList.add('held');
+      this.wipeAt(ev.clientX, ev.clientY);
+      return;
+    }
     if (!this.carry && (ev.target as HTMLElement).closest('.lever') && this.canWork()) {
       ev.stopPropagation();
       ev.preventDefault();
@@ -372,6 +435,10 @@ export class BoardView {
   }
 
   private onMove(ev: PointerEvent): void {
+    if (this.wipe) {
+      this.wipeAt(ev.clientX, ev.clientY);
+      return;
+    }
     if (this.lever && ev.clientY - this.lever.y > 26 * this.toStage(0, 0).scale) {
       this.lever = null;
       this.leverAt = performance.now();
@@ -447,6 +514,7 @@ export class BoardView {
       const dx = this.clampDx(q.sumDx / q.n, spot);
       this.applyAdd({ type: 'add', ingredient: sauce, dx }, ev.clientX, ev.clientY);
       if (q.turns >= 2) this.pop(`지그재그 소스! ×${q.turns}`, ev.clientX, ev.clientY - 54, 'gold');
+      this.splat(color);
       this.fadeTrail(spot);
       c.squeeze = null;
       this.endCarry();
@@ -469,6 +537,11 @@ export class BoardView {
   }
 
   private onUp(ev: PointerEvent): void {
+    if (this.wipe) {
+      if (this.wipe.n === 0 && this.mess.length === 0) this.say('지금은 깨끗해요');
+      this.endWipe();
+      return;
+    }
     if (this.lever) {
       // 당기지 않고 놓으면 그냥 한 개
       this.lever = null;

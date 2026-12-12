@@ -12,7 +12,7 @@ export class DebugPanel {
   private showState = false;
   open = false;
 
-  constructor(parent: HTMLElement, private t: LocalTransport, private api: { view: () => Role; setView: (r: Role) => void; coachAll: (on?: boolean) => boolean }) {
+  constructor(parent: HTMLElement, private t: LocalTransport, private api: { view: () => Role; setView: (r: Role) => void; coachAll: (on?: boolean) => boolean; messy: () => void }) {
     this.box = el('div', 'debug hidden', parent);
     this.body = el('div', '', this.box);
     delegate(this.box, (act) => this.act(act));
@@ -63,6 +63,9 @@ export class DebugPanel {
         });
         break;
       }
+      case 'messy':
+        this.api.messy();
+        break;
       case 'ownall':
         // 점검용: 장비 최대 + 상점 메뉴 전부(다음 '날짜' 시작부터 반영)
         for (const it of shopItems()) {
@@ -116,7 +119,7 @@ export class DebugPanel {
        <div class="row">무한 ${[6, 8, 11].map((d) => btn(`day:${d}`, `${d}일 차${d % 3 === 2 ? '(주말)' : ''}`, s.day === d)).join('')}</div>
        <div class="row">화면 ${roles.map((r) => btn(`view:${r}`, ROLE_NAME[r], this.api.view() === r)).join('')}</div>
        <div class="row">AI ${roles.map((r) => btn(`stub:${r}`, `${ROLE_NAME[r]} ${t.bots.enabled[r] ? 'ON' : 'OFF'}`, t.bots.enabled[r])).join('')}</div>
-       <div class="row">상점 ${btn('ownall', '장비·메뉴 모두 갖추기')} ${btn('fillphu', '패티 보관함 가득')}</div>
+       <div class="row">상점 ${btn('ownall', '장비·메뉴 모두 갖추기')} ${btn('fillphu', '패티 보관함 가득')} ${btn('messy', '소스 자국')}</div>
        <div class="row">안내 ${btn('coachall', this.api.coachAll() ? '매일 전부 ON' : '매일 전부 OFF', this.api.coachAll())}</div>
        <div class="row">실력 ${btn('skill:rookie', '신입', t.bots.workers.board.skill === 'rookie')}${btn('skill:pro', '숙련', t.bots.workers.board.skill === 'pro')}</div>
        <div class="row">${btn('state', this.showState ? '공유 상태 숨기기' : '공유 상태 보기', this.showState)}</div>
