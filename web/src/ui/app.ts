@@ -221,6 +221,7 @@ export class App {
       const sos = (o.closedAt ?? s.time) - o.createdAt;
       if (!r.errors.length && (this.hl.fastest === null || sos < this.hl.fastest.sos)) this.hl.fastest = { id: o.id, sos };
       if (o.kind === 'critic' && r.zone === 'green' && !r.errors.length) this.hl.critics++;
+      if (o.kind === 'influencer' && r.perfect) this.hl.influencers++;
       const critic = o.kind === 'critic' ? (r.zone === 'green' && !r.errors.length ? ' <span class="good">평론가 만족 ★</span>' : ' <span class="bad">평론가 불만</span>') : o.kind === 'influencer' && r.perfect ? ' <span class="good">인플루언서 업로드 · 친구들 방문</span>' : '';
       this.log.push(`<i class="dot z-${r.zone}"></i>${o.id} ${CHANNEL_NAME[o.channel]} <b>+${won(r.revenue + r.tip + r.freshBonus)}</b>${err}${critic}`);
       if (o.kind === 'influencer' && r.perfect) this.chat(null, 'influencer', true);
@@ -602,7 +603,7 @@ export class App {
       if (s.phase === 'prep') {
         this.prepAt = performance.now();
         this.lastCallDay = 0;
-        this.hl = { fastest: null, critics: 0, combo: 0 };
+        this.hl = { fastest: null, critics: 0, combo: 0, influencers: 0 };
         this.log = []; // 전날 알림이 새 날 모니터에 남지 않게
         this.board.bestCombo = this.counter.bestCombo = 0;
         this.board.reset();
@@ -662,7 +663,7 @@ export class App {
   /** 벽시계·탭 숨김으로 멈춘 상태(혼자·AI 모드) */
   private userPaused = false;
   /** 오늘의 하이라이트(정산 화면) */
-  private hl: { fastest: { id: number; sos: number } | null; critics: number; combo: number } = { fastest: null, critics: 0, combo: 0 };
+  private hl: { fastest: { id: number; sos: number } | null; critics: number; combo: number; influencers: number } = { fastest: null, critics: 0, combo: 0, influencers: 0 };
   /** 첫 플레이 안내(손가락). 1일 차엔 기본 켜짐, 끄면 기억합니다. */
   /** 개발자 도구: 2일 차 이후에도 1일 차처럼 안내를 전부(점검용) */
   private coachAll = false;
@@ -925,6 +926,7 @@ export class App {
     if (h.fastest) parts.push(`가장 빠른 주문 <b>${h.fastest.id}번 ${Math.round(h.fastest.sos)}초</b>`);
     if (h.combo >= 2) parts.push(`최고 콤보 <b>×${h.combo}</b>`);
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
+    if (h.influencers) parts.push(`인플루언서 업로드 <b>${h.influencers}번</b> · 친구들이 찾아왔어요`);
     return parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '';
   }
 
