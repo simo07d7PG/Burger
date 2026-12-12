@@ -69,6 +69,8 @@ export interface DayStats {
   teamwork?: number;
   /** 보관 시간이 지나 버린 패티 수(wasted에 포함) */
   expired?: number;
+  /** 타 버린 바스켓 수(그 안의 양은 wasted에 포함) */
+  burnt?: number;
 }
 
 export interface Player { id: string; name: string; role: Role | null; bot: boolean; ready: boolean }

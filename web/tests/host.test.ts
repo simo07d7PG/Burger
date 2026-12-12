@@ -284,6 +284,18 @@ describe('패티 보관 시간', () => {
   });
 });
 
+describe('탄 바스켓 집계', () => {
+  it('타서 버린 바스켓은 burnt로 따로 세요', () => {
+    const h = new Host({ seed: 1 });
+    h.addPlayer('p1', '나', 'fry');
+    h.startDay(1);
+    h.apply('p1', { type: 'stat.waste', ingredientId: 'fries', qty: 3, burnt: true });
+    h.apply('p1', { type: 'stat.waste', ingredientId: 'fries', qty: 1 });
+    expect(h.state.dayStats.wasted).toBe(4);
+    expect(h.state.dayStats.burnt).toBe(1);
+  });
+});
+
 describe('혼자 고정비', () => {
   it('×0.3이고 날마다 오르는 폭은 30%만', async () => {
     const { fixedCost } = await import('../src/shared/economy');

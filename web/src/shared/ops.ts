@@ -14,7 +14,7 @@ export type Op =
   | { type: 'pass.put'; kind: ItemKind; fresh: boolean; defect: boolean }
   | { type: 'bag.set'; orderId: number; kinds: ItemKind[] }
   | { type: 'stock.use'; ingredientId: string; qty: number }
-  | { type: 'stat.waste'; ingredientId: string; qty: number }
+  | { type: 'stat.waste'; ingredientId: string; qty: number; burnt?: boolean }
   | { type: 'ping'; kind: string; /** 패티 부탁이면 기다리는 패티 종류 */ need?: string[] }
   /** 프라이가 굽는 중인 패티가 다 익는 가장 이른 시각(종류별, 게임 시각). 보드가 기다릴 때 보여 줘요. */
   | { type: 'eta'; eta: Record<string, number> }

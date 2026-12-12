@@ -138,7 +138,7 @@ export function updateFry(s: FryState, now: number, bal: Balance = BALANCE): Fry
       b.doneAt += bal.fryer.shakePenalty;
     }
     if (now > b.doneAt + bal.fryer.grace) {
-      ops.push({ type: 'stat.waste', ingredientId: b.item!, qty: b.qty });
+      ops.push({ type: 'stat.waste', ingredientId: b.item!, qty: b.qty, burnt: true });
       burnt.push(i);
       next.baskets[i] = emptyBasket();
     }
