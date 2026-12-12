@@ -220,7 +220,7 @@ export class App {
       const r = o.result!;
       const err = r.errors.length ? ` <span class="bad">오류 ${r.errors.length}</span>` : '';
       const sos = (o.closedAt ?? s.time) - o.createdAt;
-      if (!r.errors.length && (this.hl.fastest === null || sos < this.hl.fastest.sos)) this.hl.fastest = { id: o.id, sos };
+      if (!r.errors.length && o.lines.some((l) => kindRole(l.kind) === 'board') && (this.hl.fastest === null || sos < this.hl.fastest.sos)) this.hl.fastest = { id: o.id, sos };
       if (o.kind === 'critic' && r.zone === 'green' && !r.errors.length) this.hl.critics++;
       if (o.kind === 'influencer' && r.perfect) this.hl.influencers++;
       const critic = o.kind === 'critic' ? (r.zone === 'green' && !r.errors.length ? ' <span class="good">평론가 만족 ★</span>' : ' <span class="bad">평론가 불만</span>') : o.kind === 'influencer' && r.perfect ? ' <span class="good">인플루언서 업로드 · 친구들 방문</span>' : '';
@@ -958,7 +958,7 @@ export class App {
     const parts: string[] = [];
     if (r?.stats.perfects) parts.push(`완벽한 쟁반 <b>${r.stats.perfects}개</b>`);
     if (r?.stats.teamwork) parts.push(`팀워크 <b>${r.stats.teamwork}번</b>`);
-    if (h.fastest) parts.push(`가장 빠른 주문 <b>${h.fastest.id}번 ${Math.round(h.fastest.sos)}초</b>`);
+    if (h.fastest) parts.push(`가장 빠른 버거 주문 <b>${h.fastest.id}번 ${Math.round(h.fastest.sos)}초</b>`);
     if (h.combo >= 2) parts.push(`최고 콤보 <b>×${h.combo}</b>`);
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
     if (h.influencers) parts.push(`인플루언서 업로드 <b>${h.influencers}번</b> · 친구들이 찾아왔어요`);
