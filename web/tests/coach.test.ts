@@ -121,7 +121,7 @@ describe('코치: 놓을 곳(to)', () => {
     // 프라이가 이미 굽는 중이면 알리기 대신 남은 시간 안내
     h.state.phase = 'open';
     h.state.eta = { patty_beef: 40 };
-    expect(boardHint(b, h.state, 25)?.text).toContain('굽는 중');
+    expect(boardHint(b, h.state, 25)?.text).toContain('익는 중');
   });
 });
 

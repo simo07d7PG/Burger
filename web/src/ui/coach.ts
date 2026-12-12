@@ -123,7 +123,7 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
   const cooking = waitingPatties(s).map((w) => s.eta?.[w.type]).filter((t): t is number => t !== undefined);
   if (cooking.length) {
     // 초는 보관함 위 띠에 보여 주고, 안내 문구는 바뀌지 않게 둬요(말풍선이 매초 흔들리지 않게).
-    return { sel: '.wait-patty, .obj-phu', text: '프라이가 패티를 굽는 중… 남은 초는 보관함 위에', idle: true };
+    return { sel: '.wait-patty, .obj-phu', text: '패티가 브로일러에서 익는 중… 남은 초는 보관함 위에', idle: true };
   }
   const asked = s.mode !== 'solo' && s.pings.some((p) => p.kind === 'patty' && now - p.at < BALANCE.ping.urgentSeconds);
   if (asked) return { sel: '.wait-patty, .obj-phu', text: '프라이에 알렸어요. 패티가 오는 중… 잠깐만요', idle: true };
