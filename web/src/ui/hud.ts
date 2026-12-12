@@ -10,6 +10,24 @@ const PHASE_NAME: Record<SharedState['phase'], string> = {
 /** 벽에 걸린 칠판: 날짜, 금고, 오늘 번 돈, 별점 */
 import { dailyGoal } from '../shared/goals';
 
+/** 별점이 바뀐 순간: 칠판 별 옆에 "+0.05"/"−0.10"이 떠올랐다 사라져요 */
+let lastRating: number | null = null;
+let rateFx: { d: number; at: number } | null = null;
+
+function rateDelta(s: SharedState): string {
+  const now = performance.now();
+  if (lastRating !== null && s.phase === 'open') {
+    const d = s.rating - lastRating;
+    if (Math.abs(d) >= 0.005 && Math.abs(d) < 0.5) rateFx = { d: (rateFx && now - rateFx.at < 1400 ? rateFx.d : 0) + d, at: now };
+  }
+  lastRating = s.rating;
+  if (!rateFx) return '';
+  const k = (now - rateFx.at) / 1400;
+  if (k >= 1) return '';
+  const up = rateFx.d > 0;
+  return `<b class="rate-delta ${up ? 'up' : 'down'}" style="translate:0 ${(-14 * k).toFixed(1)}px;opacity:${(1 - k * k).toFixed(2)}">${up ? '+' : '−'}${Math.abs(rateFx.d).toFixed(2)}</b>`;
+}
+
 export function renderChalk(root: HTMLElement, s: SharedState): void {
   const st = s.dayStats;
   const net = st.revenue + st.tips + st.freshBonus - st.ingredientCost;
@@ -19,7 +37,7 @@ export function renderChalk(root: HTMLElement, s: SharedState): void {
     `<div class="chalk-day">${s.day}일 차${eventDef(s.event) ? `<span class="chalk-ev">${esc(eventDef(s.event)!.name)}</span>` : ''}${goalBadge(s)}</div>
      <div class="chalk-row"><span>금고</span><b>${Math.round(s.money).toLocaleString('ko-KR')}원</b></div>
      <div class="chalk-row"><span>오늘</span><b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : ''}${Math.round(net).toLocaleString('ko-KR')}</b></div>
-     <div class="chalk-stars">${stars}<small>${s.rating.toFixed(2)}</small></div>
+     <div class="chalk-stars">${stars}<small>${s.rating.toFixed(2)}</small>${rateDelta(s)}</div>
      ${s.featured ? `<div class="chalk-feat">★ 오늘의 버거 ${esc(MENU.burgers.find((b) => b.id === s.featured)?.name ?? '')}</div>` : ''}`,
   );
 }

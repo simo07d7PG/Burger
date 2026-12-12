@@ -239,3 +239,8 @@
 .chalk.goal-flash .chalk-goal { animation: goalFlash .5s ease-out 3; }
 @keyframes goalFlash { 0% { scale: 1; box-shadow: 0 0 0 0 rgba(125, 255, 154, .9); } 60% { scale: 1.35; box-shadow: 0 0 0 10px rgba(125, 255, 154, 0); } 100% { scale: 1; } }
 .rc-streak { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 10px; background: #ff8a3d; color: #fff; font-size: 13px; animation: goalFlash .5s ease-out 2; }
+
+/* R209: 별점이 바뀔 때 칠판 별 옆에 떠오르는 숫자 */
+.chalk-stars { position: relative; }
+.rate-delta { position: absolute; right: 0; top: -15px; font-size: 15px; font-weight: 800; pointer-events: none; text-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
+.rate-delta.up { color: #9fe870; } .rate-delta.down { color: #ff8a7a; }
