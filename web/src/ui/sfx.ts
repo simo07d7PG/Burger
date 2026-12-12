@@ -144,9 +144,9 @@ export function playLayer(ing: string): void {
 }
 
 /** 영업 중 주방 분위기: 낮은 환풍기 웅웅 + 손님 웅성(줄이 길수록 조금 커짐). 아주 작게, 음소거면 꺼짐. */
-let amb: { hum: GainNode; crowd: GainNode; fry: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
-/** level: 손님 웅성(0~1, 음수면 환풍기만, null이면 끔). fry: 튀김기 지글(0~1) */
-export function ambient(level: number | null, fry = 0): void {
+let amb: { hum: GainNode; crowd: GainNode; fry: GainNode; rain: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
+/** level: 손님 웅성(0~1, 음수면 환풍기만, null이면 끔). fry: 튀김기 지글(0~1). rain: 비 오는 날 창밖 빗소리 */
+export function ambient(level: number | null, fry = 0, rain = false): void {
   const on = level !== null && !muted && !ambOff;
   try {
     if (!on) {
@@ -155,6 +155,7 @@ export function ambient(level: number | null, fry = 0): void {
         amb.hum.gain.setTargetAtTime(0, t, 0.3);
         amb.crowd.gain.setTargetAtTime(0, t, 0.3);
         amb.fry.gain.setTargetAtTime(0, t, 0.3);
+        amb.rain.gain.setTargetAtTime(0, t, 0.3);
         const old = amb;
         amb = null;
         setTimeout(() => old.srcs.forEach((s) => s.stop()), 1500);
@@ -212,19 +213,32 @@ export function ambient(level: number | null, fry = 0): void {
       crackleDepth.gain.value = 0.4;
       crackle.connect(crackleDepth).connect(pop.gain);
       n3.connect(hp).connect(pop).connect(fry).connect(ctx.destination);
+      // 빗소리: 600Hz~6kHz 넓은 잡음(쏴아-)
+      const n4 = noise();
+      const rhp = ctx.createBiquadFilter();
+      rhp.type = 'highpass';
+      rhp.frequency.value = 600;
+      const rlp = ctx.createBiquadFilter();
+      rlp.type = 'lowpass';
+      rlp.frequency.value = 6000;
+      const rainG = ctx.createGain();
+      rainG.gain.value = 0;
+      n4.connect(rhp).connect(rlp).connect(rainG).connect(ctx.destination);
       n1.start();
       n2.start();
       n3.start();
+      n4.start(0, 0.7);
       lfo.start();
       crackle.start();
-      amb = { hum, crowd, fry, srcs: [n1, n2, n3, lfo, crackle] };
+      amb = { hum, crowd, fry, rain: rainG, srcs: [n1, n2, n3, n4, lfo, crackle] };
     }
     const t = ctx.currentTime;
     // 크기(OfflineAudioContext로 잰 RMS): 효과음 −25dB, 환풍기 약 −42dB, 웅성 −46dB(한산)~−38dB(줄 6명+)
     amb.hum.gain.setTargetAtTime(0.115, t, 0.5);
     // level < 0: 준비·마감(손님 없음) → 환풍기만
     amb.crowd.gain.setTargetAtTime(level! < 0 ? 0 : 0.045 + Math.min(1, level!) * 0.065, t, 0.8);
-    amb.fry.gain.setTargetAtTime(Math.min(1, fry) * 0.022, t, 0.4); // 바스켓 2개 이상이면 약 −42dB
+    amb.fry.gain.setTargetAtTime(Math.min(1, fry) * 0.022, t, 0.4);
+    amb.rain.gain.setTargetAtTime(rain ? 0.02 : 0, t, 1.2); // 약 −44dB(계산값) // 바스켓 2개 이상이면 약 −42dB
   } catch {
     /* 오디오를 못 쓰는 환경은 무시 */
   }
