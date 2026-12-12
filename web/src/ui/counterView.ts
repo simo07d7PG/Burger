@@ -74,6 +74,9 @@ export class CounterView {
   /** POS에 찍던 주문의 손님(맨 앞 손님이 떠나면 POS를 비웁니다) */
   private posFor = -1;
   private els: Record<string, HTMLElement> = {};
+  /** 팁 항아리: 지난 렌더의 팁 (늘면 동전이 떨어집니다) */
+  private jarTips = -1;
+  private jarCoinAt = -1e9;
   private carry: Carry | null = null;
   private msg: { text: string; until: number } | null = null;
   /** 안내 말이 떠 있는 동안(코치 말풍선이 가리지 않게) */
@@ -98,7 +101,7 @@ export class CounterView {
 
   constructor(private root: HTMLElement, private t: Transport, private kit: Kit) {
     root.classList.add('counter');
-    for (const name of ['window', 'pos', 'drinks', 'cone', 'pass', 'rail', 'packs', 'delivery']) this.els[name] = el('div', `obj obj-${name}`, root);
+    for (const name of ['window', 'pos', 'drinks', 'cone', 'pass', 'rail', 'packs', 'delivery', 'tipjar']) this.els[name] = el('div', `obj obj-${name}`, root);
     this.els.msg = el('div', 'board-msg counter-msg', root);
     root.addEventListener('pointerdown', (ev) => this.onDown(ev), true);
     window.addEventListener('pointermove', (ev) => this.onMove(ev));
@@ -826,6 +829,17 @@ export class CounterView {
       this.els.window,
       `<div class="front-window" data-drop="handoff"><div class="backdrop"><div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
         <div class="queue">${queue}</div><div class="front ${leaving ? 'arriving' : ''}">${front}</div>${leaving}<div class="hand-zone">여기로 건네요</div></div>`,
+    );
+
+    // 팁 항아리: 오늘 받은 팁만큼 동전이 차오릅니다 (5만 원이면 가득).
+    const tips = shared.dayStats.tips;
+    if (this.jarTips >= 0 && tips > this.jarTips) this.jarCoinAt = performance.now();
+    this.jarTips = tips;
+    const coin = performance.now() - this.jarCoinAt < 800;
+    const jf = Math.min(1, tips / 50000);
+    setHtml(
+      this.els.tipjar,
+      `<div class="tip-jar ${coin ? 'clink' : ''}" style="--jf:${jf.toFixed(3)}"><i class="jar-coins"></i><i class="jar-glass"></i><b>TIPS</b>${coin ? `<em class="jar-coin" data-k="c${Math.round(this.jarCoinAt)}"></em>` : ''}<span class="jar-tag">${tips >= 10000 ? `${(tips / 10000).toFixed(1)}만` : won(tips)}</span></div>`,
     );
 
     // POS

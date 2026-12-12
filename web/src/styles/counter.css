@@ -355,3 +355,14 @@
 @keyframes selfie { 0%, 100% { rotate: -8deg; } 50% { rotate: 6deg; translate: 0 -3px; } }
 .leaving.k-influencer .flash { position: absolute; inset: -40px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 60%); animation: camFlash .5s ease-out 2; pointer-events: none; }
 @keyframes camFlash { from { opacity: 1; } to { opacity: 0; } }
+/* 팁 항아리 (창턱 왼쪽) */
+.obj-tipjar { left: 366px; top: 228px; width: 50px; height: 70px; pointer-events: none; z-index: 3; }
+.tip-jar { position: absolute; inset: 0; }
+.tip-jar .jar-glass { position: absolute; left: 4px; right: 4px; top: 8px; bottom: 12px; border: 3px solid rgba(255,255,255,.85); border-top-width: 5px; border-radius: 6px 6px 12px 12px; background: linear-gradient(90deg, rgba(255,255,255,.35), rgba(255,255,255,.08) 40%, rgba(255,255,255,.25)); }
+.tip-jar .jar-coins { position: absolute; left: 7px; right: 7px; bottom: 15px; height: calc(var(--jf) * 42px); border-radius: 2px 2px 9px 9px; background: radial-gradient(circle at 30% 30%, #ffe27a 0 3px, transparent 4px) 0 0/9px 7px, radial-gradient(circle at 70% 70%, #e8b830 0 3px, transparent 4px) 0 0/9px 7px, #d9a62a; transition: height .4s; }
+.tip-jar b { position: absolute; left: 0; right: 0; top: 26px; text-align: center; font: 700 9px var(--display); color: #2a6a3a; letter-spacing: 1px; }
+.tip-jar .jar-tag { position: absolute; left: -2px; right: -2px; bottom: -4px; text-align: center; font-size: 10px; font-weight: 700; color: #5a3a12; background: #fff4d6; border-radius: 4px; padding: 1px 0; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tip-jar .jar-coin { position: absolute; left: 18px; top: -26px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2a8, #e2b02c 60%, #a87810); animation: jarCoin .55s ease-in forwards; }
+@keyframes jarCoin { 0% { transform: translateY(0) rotateY(0); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(40px) rotateY(540deg); opacity: 0; } }
+.tip-jar.clink { animation: jarClink .35s .45s; }
+@keyframes jarClink { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-6deg); } 65% { transform: rotate(4deg); } }
