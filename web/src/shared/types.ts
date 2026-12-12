@@ -67,6 +67,8 @@ export interface DayStats {
   perfects?: number;
   /** 무전기 부탁을 제때 들어준 횟수(사람이 들어준 것만) */
   teamwork?: number;
+  /** 보관 시간이 지나 버린 패티 수(wasted에 포함) */
+  expired?: number;
 }
 
 export interface Player { id: string; name: string; role: Role | null; bot: boolean; ready: boolean }

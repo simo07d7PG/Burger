@@ -290,6 +290,7 @@ export class Host {
         slot.patties = slot.patties.filter((p) => s.time - p.enteredAt <= hold);
         if (slot.patties.length < before) {
           s.dayStats.wasted += before - slot.patties.length;
+          s.dayStats.expired = (s.dayStats.expired ?? 0) + before - slot.patties.length;
           this.emit({ type: 'phu.expired', pattyType: slot.type ?? '', n: before - slot.patties.length, slot: si });
           if (slot.patties.length === 0) slot.type = null;
         }

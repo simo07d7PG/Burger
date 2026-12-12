@@ -280,6 +280,7 @@ describe('패티 보관 시간', () => {
     expect(ev).toContain('phu.expired');
     // 화면이 어느 트레이에서 떨어지는지 그릴 수 있게 트레이 번호도 함께 보내요
     expect(exp).toContainEqual({ type: 'phu.expired', pattyType: 'patty_beef', n: 1, slot: 1 });
+    expect(h.state.dayStats.expired).toBe(1);
   });
 });
 

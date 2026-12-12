@@ -1071,7 +1071,11 @@ export class App {
       [st.ordersFailed * 3, '늦어지는 주문은 화면 맨 위부터, 무전기로 동료에게 급하다고 알려요'],
       [total ? (st.zones.red / total) * 8 : 0, '늦은 주문이 많았어요. 준비 시간에 번·패티·감자를 미리 해 두세요'],
       [st.itemErrors * 1.5, '빠진 것·잘못 담긴 것이 있었어요. 전달 전에 영수증을 한 번 더 봐요'],
-      [st.wasted * 0.6, '버린 음식이 많았어요. 주문 화면을 보고 필요한 만큼만 만들어요'],
+      [(st.wasted - (st.expired ?? 0)) * 0.6, '버린 음식이 많았어요. 주문 화면을 보고 필요한 만큼만 만들어요'],
+      [
+        (st.expired ?? 0) * 0.6,
+        `보관 시간이 지나 버린 패티가 ${st.expired ?? 0}장이에요. ${this.view === 'fry' ? '보드가 기다리는 만큼만 구워요' : this.view === 'board' ? '보관함의 오래된(빨간) 패티부터 써요' : '패티는 주문만큼만 굽고, 오래된 것부터 써요'}`,
+      ],
     ];
     const jt = this.jamTip(st.ordersFailed);
     if (jt) tips.push(jt);
