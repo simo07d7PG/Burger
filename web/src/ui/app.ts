@@ -606,6 +606,7 @@ export class App {
         this.lastCallDay = 0;
         this.hl = { fastest: null, critics: 0, combo: 0, influencers: 0 };
         this.goalDay = 0;
+        this.streakMemo = null;
         this.log = []; // 전날 알림이 새 날 모니터에 남지 않게
         this.board.bestCombo = this.counter.bestCombo = 0;
         this.board.reset();
@@ -674,6 +675,27 @@ export class App {
   /** 벽시계·탭 숨김으로 멈춘 상태(혼자·AI 모드) */
   private userPaused = false;
   /** 오늘의 하이라이트(정산 화면) */
+  /** 목표 연속 달성: 하루 정산마다 한 번만 계산해 이 기기에 저장(bt.goalStreak) */
+  private streakMemo: { day: number; streak: number } | null = null;
+  private goalStreak(day: number, ok: boolean): number {
+    if (this.streakMemo?.day === day) return this.streakMemo.streak;
+    let prev = { day: 0, streak: 0 };
+    try {
+      prev = JSON.parse(localStorage.getItem('bt.goalStreak') ?? 'null') ?? prev;
+    } catch {
+      /* 저장소를 못 쓰면 오늘만 */
+    }
+    // 같은 날을 다시 하면 어제까지의 연속에 이어서, 하루를 건너뛰었거나 실패하면 0부터
+    const base = prev.day === day - 1 ? prev.streak : prev.day === day ? (prev as { before?: number }).before ?? 0 : 0;
+    const streak = ok ? base + 1 : 0;
+    try {
+      localStorage.setItem('bt.goalStreak', JSON.stringify({ day, streak, before: base }));
+    } catch {
+      /* 무시 */
+    }
+    this.streakMemo = { day, streak };
+    return streak;
+  }
   /** 오늘의 목표 달성 연출을 한 날(하루 한 번) */
   private goalDay = 0;
   private hl: { fastest: { id: number; sos: number } | null; critics: number; combo: number; influencers: number } = { fastest: null, critics: 0, combo: 0, influencers: 0 };
@@ -941,7 +963,8 @@ export class App {
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
     if (h.influencers) parts.push(`인플루언서 업로드 <b>${h.influencers}번</b> · 친구들이 찾아왔어요`);
     const g = r ? dailyGoal(r.day, r.stats, this.t.state().mode) : null;
-    const goal = g ? `<div class="rc-goal ${goalFinal(g) ? 'ok' : 'no'}">${goalFinal(g) ? '🎯 오늘의 목표 달성!' : '오늘의 목표는 아쉽게'} · ${esc(g.text)}${g.need ? ` (${g.cur}/${g.need})` : ''}</div>` : '';
+    const streak = g && r ? this.goalStreak(r.day, goalFinal(g)) : 0;
+    const goal = g ? `<div class="rc-goal ${goalFinal(g) ? 'ok' : 'no'}">${goalFinal(g) ? '🎯 오늘의 목표 달성!' : '오늘의 목표는 아쉽게'} · ${esc(g.text)}${g.need ? ` (${g.cur}/${g.need})` : ''}${streak >= 2 ? ` <span class="rc-streak">🔥 ${streak}일 연속</span>` : ''}</div>` : '';
     if (goal) return goal + (parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '');
     return parts.length ? `<div class="rc-hl">★ 오늘의 하이라이트 · ${parts.join(' · ')}</div>` : '';
   }
