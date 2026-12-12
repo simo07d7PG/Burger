@@ -21,7 +21,7 @@ import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { CHATTER, FIRST_DAY, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, SHOP_PAY_NEXT, pickArt } from './copy';
-import { isMuted, play, setMuted } from './sfx';
+import { ambient, isMuted, play, setMuted } from './sfx';
 
 /** 무전기 알리기 → 대답하는 AI 자리와 말 */
 const PING_REPLY: Record<string, [Role, keyof typeof CHATTER]> = { patty: ['fry', 'pingPatty'], side: ['fry', 'pingSide'], burger: ['board', 'pingBurger'] };
@@ -635,6 +635,7 @@ export class App {
     this.dbgBtn.classList.toggle('hidden', this.mode === 'online');
     const aiOn = this.mode === 'online' ? this.onlineBots(s) : this.local.bots.enabled;
     renderChalk(this.els.chalk, s);
+    ambient(s.phase === 'open' && !(this.mode !== 'online' && this.local.paused) ? s.line.length / 6 : null);
     // 오늘의 목표를 영업 중에 채우면 그 순간 팡파르 + 칠판에서 반짝
     if (s.phase === 'open' && this.goalDay !== s.day && dailyGoal(s.day, s.dayStats, s.mode)?.done) {
       this.goalDay = s.day;

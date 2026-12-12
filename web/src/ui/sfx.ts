@@ -110,3 +110,66 @@ export function playLayer(ing: string): void {
     /* 무시 */
   }
 }
+
+/** 영업 중 주방 분위기: 낮은 환풍기 웅웅 + 손님 웅성(줄이 길수록 조금 커짐). 아주 작게, 음소거면 꺼짐. */
+let amb: { hum: GainNode; crowd: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
+export function ambient(level: number | null): void {
+  const on = level !== null && !muted;
+  try {
+    if (!on) {
+      if (amb && ctx) {
+        const t = ctx.currentTime;
+        amb.hum.gain.setTargetAtTime(0, t, 0.3);
+        amb.crowd.gain.setTargetAtTime(0, t, 0.3);
+        const old = amb;
+        amb = null;
+        setTimeout(() => old.srcs.forEach((s) => s.stop()), 1500);
+      }
+      return;
+    }
+    if (!ctx) return; // 첫 클릭 전에는 소리를 만들지 않아요
+    if (!amb) {
+      const len = ctx.sampleRate * 2;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const noise = (): AudioBufferSourceNode => {
+        const n = ctx!.createBufferSource();
+        n.buffer = buf;
+        n.loop = true;
+        return n;
+      };
+      // 환풍기: 저역 잡음 + 60Hz 근처 웅
+      const n1 = noise();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 180;
+      const hum = ctx.createGain();
+      hum.gain.value = 0;
+      n1.connect(lp).connect(hum).connect(ctx.destination);
+      // 손님 웅성: 말소리 대역 잡음이 천천히 출렁
+      const n2 = noise();
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 420;
+      bp.Q.value = 0.8;
+      const crowd = ctx.createGain();
+      crowd.gain.value = 0;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.35;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 60;
+      lfo.connect(lfoGain).connect(bp.frequency);
+      n2.connect(bp).connect(crowd).connect(ctx.destination);
+      n1.start();
+      n2.start();
+      lfo.start();
+      amb = { hum, crowd, srcs: [n1, n2, lfo] };
+    }
+    const t = ctx.currentTime;
+    amb.hum.gain.setTargetAtTime(0.035, t, 0.5);
+    amb.crowd.gain.setTargetAtTime(0.012 + Math.min(1, level!) * 0.03, t, 0.8);
+  } catch {
+    /* 오디오를 못 쓰는 환경은 무시 */
+  }
+}
