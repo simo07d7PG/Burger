@@ -21,7 +21,7 @@ interface Carry {
   /** 레일에서 쓸어 담은 재료(집은 순서) */
   handful: string[];
   lastBin: string | null;
-  squeeze: { spot: number; len: number; lastX: number; lastY: number; sumDx: number; n: number; pts: string[] } | null;
+  squeeze: { spot: number; len: number; lastX: number; lastY: number; sumDx: number; n: number; pts: string[]; dir: number; turns: number; pivot: number } | null;
 }
 
 const SQUEEZE_LEN = 150;
@@ -414,10 +414,17 @@ export class BoardView {
     const ly = (ev.clientY - box.top) / p.scale;
     if (!c.squeeze || c.squeeze.spot !== spot) {
       this.cancelSqueeze();
-      c.squeeze = { spot, len: 0, lastX: lx, lastY: ly, sumDx: 0, n: 0, pts: [] };
+      c.squeeze = { spot, len: 0, lastX: lx, lastY: ly, sumDx: 0, n: 0, pts: [], dir: 0, turns: 0, pivot: lx };
       play('place');
     }
     const q = c.squeeze;
+    // 지그재그: 좌우 방향이 8px 이상 꺾일 때마다 한 번 (보기 좋은 소스 줄, 점수엔 영향 없음)
+    const d = Math.sign(lx - q.pivot);
+    if (d !== 0 && Math.abs(lx - q.pivot) >= 8) {
+      if (q.dir !== 0 && d !== q.dir) q.turns++;
+      q.dir = d;
+      q.pivot = lx;
+    } else if (d === q.dir) q.pivot = lx;
     q.len += Math.hypot(lx - q.lastX, ly - q.lastY);
     q.lastX = lx;
     q.lastY = ly;
@@ -432,6 +439,7 @@ export class BoardView {
       if (this.state.selected !== spot) this.dispatch({ type: 'spot.select', spot });
       const dx = this.clampDx(q.sumDx / q.n, spot);
       this.applyAdd({ type: 'add', ingredient: sauce, dx }, ev.clientX, ev.clientY);
+      if (q.turns >= 2) this.pop(`지그재그 소스! ×${q.turns}`, ev.clientX, ev.clientY - 54, 'gold');
       this.fadeTrail(spot);
       c.squeeze = null;
       this.endCarry();
