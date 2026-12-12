@@ -366,3 +366,15 @@
 @keyframes jarCoin { 0% { transform: translateY(0) rotateY(0); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(40px) rotateY(540deg); opacity: 0; } }
 .tip-jar.clink { animation: jarClink .35s .45s; }
 @keyframes jarClink { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-6deg); } 65% { transform: rotate(4deg); } }
+
+/* R213: 오늘의 이벤트가 창밖에 보여요 — 비 오는 날은 빗줄기, 동네 축제는 깃발 줄 */
+.weather { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.ev-rain { background: linear-gradient(rgba(70, 90, 110, .28), rgba(70, 90, 110, .12)); }
+.ev-rain .weather { background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(220, 235, 250, .55) 14px 15px, transparent 15px 31px);
+  background-size: 62px 62px; animation: rainFall .5s linear infinite; opacity: .8; }
+@keyframes rainFall { to { background-position: -17px 62px; } }
+.ev-festival .weather { height: 26px; top: 0; z-index: auto;
+  background: conic-gradient(from 330deg at 50% 100%, #f6c445 0 60deg, transparent 0 0) 0 0 / 22px 22px repeat-x,
+              linear-gradient(#6b4a2a, #6b4a2a) 0 0 / 100% 2px no-repeat; }
+.ev-festival .weather::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 22px;
+  background: conic-gradient(from 330deg at 50% 100%, #e5392b 0 60deg, transparent 0 0) 0 0 / 44px 22px repeat-x; }

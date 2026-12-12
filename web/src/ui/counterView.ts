@@ -831,7 +831,7 @@ export class CounterView {
     const ready = Object.values(shared.orders).filter((o) => o.state === 'open').length;
     setHtml(
       this.els.window,
-      `<div class="front-window" data-drop="handoff"><div class="backdrop"><div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
+      `<div class="front-window" data-drop="handoff"><div class="backdrop ${shared.event ? `ev-${shared.event}` : ''}"><div class="weather"></div><div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
         <div class="queue">${queue}</div><div class="front ${leaving ? 'arriving' : ''}">${front}</div>${leaving}<div class="hand-zone">여기로 건네요</div></div>`,
     );
 
