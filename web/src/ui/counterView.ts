@@ -839,7 +839,7 @@ export class CounterView {
     const ready = Object.values(shared.orders).filter((o) => o.state === 'open').length;
     setHtml(
       this.els.window,
-      `<div class="front-window" data-drop="handoff"><div class="backdrop ${shared.event ? `ev-${shared.event}` : ''}"><div class="weather"></div>${EV_POSTER[shared.event ?? ''] ?? ''}<div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
+      `<div class="front-window" data-drop="handoff"><div class="backdrop ${shared.event ? `ev-${shared.event}` : ''}" style="--dusk:${Math.max(0, Math.min(1, (shared.clock / BALANCE.phase.openSeconds - 0.55) / 0.45)).toFixed(2)}"><div class="weather"></div>${EV_POSTER[shared.event ?? ''] ?? ''}<div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
         <div class="queue">${queue}</div><div class="front ${leaving ? 'arriving' : ''}">${front}</div>${leaving}<div class="hand-zone">여기로 건네요</div></div>`,
     );
 

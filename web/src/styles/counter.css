@@ -392,3 +392,6 @@
 .head.small .umb::after { content: ''; position: absolute; left: 31px; top: 28px; width: 2px; height: 18px; background: #333; }
 .cust > .umb { z-index: 0; left: -70px; top: 10px; width: 110px; height: 50px; border-radius: 55px 55px 0 0; background: repeating-conic-gradient(from 270deg at 50% 100%, #e5392b 0 22.5deg, #f06a5d 0 45deg); rotate: -18deg; }
 .cust > .umb::after { content: ''; position: absolute; left: 54px; top: 48px; width: 3px; height: 90px; background: #333; border-radius: 0 0 4px 4px; }
+/* R224: 영업이 저녁으로 갈수록 창밖 하늘이 노을 → 어스름으로 (위쪽 하늘 부분만) */
+.backdrop::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 55%; pointer-events: none; z-index: 0;
+  background: linear-gradient(#2c3e70, #f08a4b 85%); opacity: calc(var(--dusk, 0) * .75); }
