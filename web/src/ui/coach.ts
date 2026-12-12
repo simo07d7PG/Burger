@@ -172,7 +172,7 @@ export function fryHint(f: FryState, s: SharedState, now: number): Hint | null {
     return { sel: `[data-src="frz:${item}"]`, text: '냉동 봉지를 빈 바스켓 위에 대고 있으면 부어져요', to: `[data-drop="basket:${empty}"]` };
   }
   const beefLow = s.phu.filter((p) => p.type === 'patty_beef').reduce((n, p) => n + p.patties.length, 0) + f.lanes.flat().length + f.pan.length < 3;
-  if (lane >= 0 && beefLow) return { sel: '[data-src="frz:patty_beef"]', text: '냉동 패티를 집어 브로일러 레인들을 훑어요', to: `[data-drop="lane:${lane}"]` };
+  if (lane >= 0 && beefLow) return { sel: '[data-src="frz:patty_beef"]', text: '한가할 때 소고기 패티를 조금만 미리 구워 둬요 (3장이면 충분). 레인들을 훑어요', to: `[data-drop="lane:${lane}"]` };
   return null;
 }
 
