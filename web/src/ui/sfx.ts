@@ -195,3 +195,42 @@ export function ambient(level: number | null, fry = 0): void {
     /* 오디오를 못 쓰는 환경은 무시 */
   }
 }
+
+/** 따르는 소리: 음료는 '쏴-' 하고 컵이 찰수록 음이 올라가요(물 붓는 소리처럼), 소프트아이스크림은 낮고 부드럽게. */
+let pourNode: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode; kind: string } | null = null;
+export function stream(kind: 'soda' | 'soft' | null, fill = 0): void {
+  try {
+    if (!kind || muted || !ctx) {
+      if (pourNode && ctx) {
+        const old = pourNode;
+        pourNode = null;
+        old.g.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+        setTimeout(() => old.src.stop(), 300);
+      }
+      return;
+    }
+    if (pourNode && pourNode.kind !== kind) stream(null);
+    if (!pourNode) {
+      const len = ctx.sampleRate;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = kind === 'soda' ? 'bandpass' : 'lowpass';
+      bp.Q.value = kind === 'soda' ? 1.6 : 0.7;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(bp).connect(g).connect(ctx.destination);
+      src.start();
+      pourNode = { src, bp, g, kind };
+    }
+    const t = ctx.currentTime;
+    pourNode.bp.frequency.setTargetAtTime(kind === 'soda' ? 900 + Math.min(1.2, fill) * 900 : 380, t, 0.05);
+    pourNode.g.gain.setTargetAtTime(kind === 'soda' ? 0.2 : 0.25, t, 0.03); // 약 −33dB / −35dB (효과음 −25dB)
+  } catch {
+    /* 무시 */
+  }
+}

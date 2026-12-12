@@ -7,7 +7,7 @@ import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD
 import { delegate, el, esc, setHtml, trashHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
 import { Wiggle, type Kit } from './kit';
-import { play, playSweep } from './sfx';
+import { play, playSweep, stream } from './sfx';
 
 interface Carry {
   src: string;
@@ -754,7 +754,11 @@ export class CounterView {
       else this.run({ type: 'cup.pour', slot: Number(c.src.slice(4)), flavor: c.pourAt.slice(7), dt }, true);
       this.kit.ghost.innerHTML = this.ghostHtml(c.src);
       this.kit.ghost.classList.add('pouring');
-    } else this.kit.ghost.classList.remove('pouring');
+      stream(c.src === 'cone' ? 'soft' : 'soda', c.src === 'cone' ? 0 : (this.state.cups[Number(c.src.slice(4))]?.fill ?? 0));
+    } else {
+      this.kit.ghost.classList.remove('pouring');
+      stream(null);
+    }
     // 시간이 지나 실패한 주문의 용기는 치우고 주방 물건은 전달대로 돌려놓습니다.
     this.state.packs.forEach((p, i) => {
       if (p && shared.orders[p.orderId]?.state !== 'open') {
