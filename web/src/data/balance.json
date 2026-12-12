@@ -1,0 +1,58 @@
+{
+  "tickMs": 100,
+  "phase": { "prepSeconds": 30, "openSeconds": 900, "gameHourSeconds": 90, "openHour": 11, "firstArrivalMax": 8, "soloGapShape": 2, "soloGapMax": 120 },
+  "arrival": [
+    { "until": 45, "interval": 40 },
+    { "until": 90, "interval": 28 },
+    { "until": 225, "interval": 19 },
+    { "until": 315, "interval": 28 },
+    { "until": 540, "interval": 34 },
+    { "until": 630, "interval": 28 },
+    { "until": 765, "interval": 19 },
+    { "until": 900, "interval": 30 }
+  ],
+  "multipliers": { "ratingBase": 0.7, "ratingPer": 0.1, "menuPer": 0.04, "modeSolo": 0.45, "modeSoloFixed": 0.3, "soloFixedGrowth": 0.3 },
+  "orderGen": {
+    "burgerCount": {
+      "walk": [ [1, 40], [2, 35], [3, 20], [4, 5] ],
+      "deliv": [ [2, 40], [3, 35], [4, 25] ],
+      "solo": [ [1, 60], [2, 35], [3, 5] ]
+    },
+    "setChance": 0.6, "setChanceDeliv": 0.7, "largeShare": 0.15,
+    "loneDrinkChance": 0.3, "modRemoveShare": 0.6, "modAdd": ["cheese", "bacon", "pickle", "onion"], "sideChance": 0.35, "dessertChance": 0.2, "dessertChanceSundae": 0.32, "dessertChanceBoth": 0.5
+  },
+  "sos": { "limit": 150, "green": 90, "yellow": 130 },
+  "line": { "max": 5, "patience": 75, "kioskMaxOpen": 3 },
+  "board": { "toastSeconds": 8, "perfectToastWindow": 2, "spillOffset": 60, "perfectOffset": 14, "toasterSlots": 2, "rackMax": 2, "spots": 2, "restockSeconds": 3,
+             "bins": { "bun": 12, "cheese": 20, "lettuce": 15, "tomato": 12, "onion": 15, "pickle": 20,
+                       "bacon": 10, "ketchup": 30, "mayo": 30, "bbq": 30, "egg": 10, "ice": 20, "bulgogi": 30 } },
+  "broiler": { "seconds": 40, "lanes": 2, "laneGap": 4, "exitTray": 4 },
+  "phu": { "slots": 3, "capacity": 4, "freshSeconds": 45, "warnSeconds": 135, "holdSeconds": 180 },
+  "fryer": { "baskets": 3, "grace": 10, "shakeAt": 15, "shakeWindow": 5, "shakePenalty": 5,
+             "binCapacity": 8, "freshSeconds": 60, "crispMult": 1.3, "pourEvery": 0.35,
+             "items": {
+               "fries": { "max": 4, "seconds": 30, "to": "bin" },
+               "nugget": { "max": 2, "seconds": 35, "to": "tray" },
+               "patty_chicken": { "max": 2, "seconds": 40, "to": "phu" },
+               "patty_shrimp": { "max": 2, "seconds": 35, "to": "phu" },
+               "onionring": { "max": 2, "seconds": 25, "to": "tray" },
+               "cheesestick": { "max": 2, "seconds": 30, "to": "tray" }
+             },
+             "scoop": { "S": { "portion": 0.7, "seconds": 1.0 }, "M": { "portion": 1.0, "seconds": 1.5 }, "L": { "portion": 1.4, "seconds": 2.0 } },
+             "overfill": 1.4, "overfillWaste": 0.3 },
+  "freezer": { "restockSeconds": 3,
+               "bins": { "patty_beef": 12, "patty_big": 8, "patty_chicken": 8, "patty_shrimp": 8, "fries": 8, "nugget": 6, "onionring": 6, "cheesestick": 6 } },
+  "counter": { "cupSlots": 2, "fillM": 3, "fillL": 4, "coneSeconds": 2.5, "coneMin": 0.8, "shakeFlips": 8, "shakeSeconds": 2.5, "bags": 2,
+               "posErrorSeconds": 2 },
+  "delivery": { "driverMin": 40, "driverMax": 100, "driverWaitPenaltyAfter": 60, "driverWaitPenalty": -0.02 },
+  "economy": { "startMoney": 100000, "tipRate": 0.10, "freshBurger": 300, "freshFries": 200, "perfectRate": 0.05, "perfectCap": 500, "teamworkTip": 200 },
+  "rating": { "start": 3.0, "min": 1.0, "max": 5.0, "green": 0.015, "yellow": 0.005,
+              "fail": -0.10, "itemError": -0.03, "itemErrorCap": -0.09, "leave": -0.03 },
+  "ping": { "showSeconds": 5, "urgentSeconds": 20, "askSeconds": 20, "askWait": 40 },
+  "stub": {
+    "fryPattyEvery": 3, "fryPattyTarget": 2, "frySideEvery": 4,
+    "boardBurgerEvery": 7,
+    "counterSubmitDelay": 4, "counterHandoverDelay": 3, "counterDriverDelay": 2
+  },
+  "debug": { "speeds": [1, 2, 4, 8], "rushJumps": [85, 625] }
+}
