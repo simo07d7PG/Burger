@@ -4,7 +4,7 @@ import { kindMod, modName, sellingMenus } from '../shared/orders';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { SharedState } from '../shared/types';
 import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
-import { delegate, el, esc, hopY, restockHtml, setHtml, trashHtml } from './dom';
+import { delegate, el, esc, hopY, restockHtml, setHtml, tossHtml, trashHtml } from './dom';
 import { ingName } from './format';
 import { boardTarget, waitingPatties } from './coach';
 import { chip, layer } from './art';
@@ -266,6 +266,13 @@ export class BoardView {
   private waited = new Set<string>();
   /** 기다리던 패티가 도착한 때(종류별, 트레이가 통통 튀어요) */
   private arrivedAt: Record<string, number> = {};
+  /** 보관 시간이 지나 버려진 패티: 트레이 번호 → 언제, 무엇 */
+  private tossed: Record<number, { t: number; type: string }> = {};
+
+  /** 보관 시간이 지나 패티를 버렸을 때(앱이 알려 줌) 트레이에서 떨어지는 모습을 보여 줍니다. */
+  tossPatty(slot: number, type: string): void {
+    this.tossed[slot] = { t: performance.now(), type };
+  }
   private onDown(ev: PointerEvent): void {
     if (ev.button !== 0) return;
     if (!this.carry && (ev.target as HTMLElement).closest('.lever') && this.canWork()) {
@@ -755,16 +762,18 @@ export class BoardView {
     setHtml(
       this.els.phu,
       `<div class="uhc"><div class="uhc-top">패티 보관함</div>${this.waitStrip(shared)}${shared.phu
-        .map((slot) => {
+        .map((slot, si) => {
           const oldest = slot.patties[0];
           const age = oldest ? now - oldest.enteredAt : 0;
+          const ts = this.tossed[si];
+          const toss = ts ? tossHtml(chip(ts.type, 'l'), ts.t) : '';
           const stage = !oldest ? '' : age <= ph.freshSeconds ? 'fresh' : age <= ph.warnSeconds ? 'warn' : 'old';
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
           const arrived = slot.type && performance.now() - (this.arrivedAt[slot.type] ?? -1e9) < 700 ? 'arrived' : '';
           const hop = arrived ? ` style="translate:0 ${hopY(this.arrivedAt[slot.type!]).toFixed(1)}px"` : '';
           return `<div class="drawer ${slot.type ? 'has' : ''} ${stage} ${arrived}"${hop} ${slot.type ? `data-src="patty:${slot.type}"` : ''}>
-            <div class="pile">${patties}</div>
+            <div class="pile">${patties}${toss}</div>
             <div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
             ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : ''}

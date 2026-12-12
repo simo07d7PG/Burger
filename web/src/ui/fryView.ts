@@ -9,7 +9,7 @@ import {
   BROIL_TYPES, binAmount, broilerSeconds, createFry, fryCommand, cookEta, isLocked, itemDef, sameEta, shakeDue, sideSendPlan, updateFry,
   type FryCommand, type FryItem, type FryState, type Size,
 } from '../stations/fry';
-import { delegate, dropY, el, esc, hopY, restockHtml, setHtml } from './dom';
+import { delegate, dropY, el, esc, hopY, restockHtml, setHtml, tossHtml } from './dom';
 import { ingName } from './format';
 import { chip } from './art';
 import { Wiggle, type Kit } from './kit';
@@ -68,6 +68,13 @@ export class FryView {
   /** 보관함 종류별 장수·들어온 때, 보드가 기다리던 종류(넣는 순간 연출용) */
   private phuCounts: Record<string, number> = {};
   private phuInAt: Record<string, number> = {};
+  /** 보관 시간이 지나 버려진 패티: 트레이 번호 → 언제, 무엇 */
+  private tossed: Record<number, { t: number; type: string }> = {};
+
+  /** 보관 시간이 지나 패티를 버렸을 때(앱이 알려 줌) 트레이에서 떨어지는 모습을 보여 줍니다. */
+  tossPatty(slot: number, type: string): void {
+    this.tossed[slot] = { t: performance.now(), type };
+  }
   private boardWaited = new Set<string>();
   private combo = 0;
   /** 바스켓별로 완료 알림을 낸 doneAt */
@@ -631,15 +638,17 @@ export class FryView {
     setHtml(
       this.els.phu,
       `<div class="uhc ${performance.now() - this.autoAt < 900 ? 'auto-in' : ''}" data-drop="phu"><div class="uhc-top">패티 보관함${performance.now() - this.autoAt < 900 ? '<b class="auto-chip">자동</b>' : ''}</div>${st.phu
-        .map((slot) => {
+        .map((slot, si) => {
           const oldest = slot.patties[0];
           const age = oldest ? now - oldest.enteredAt : 0;
+          const ts = this.tossed[si];
+          const toss = ts ? tossHtml(chip(ts.type, 'l'), ts.t) : '';
           const stg = !oldest ? '' : age <= ph.freshSeconds ? 'fresh' : age <= ph.warnSeconds ? 'warn' : 'old';
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
           const hop = slot.type && performance.now() - (this.phuInAt[slot.type] ?? -1e9) < 700 ? 'arrived' : '';
           const hopStyle = hop ? ` style="translate:0 ${hopY(this.phuInAt[slot.type!]).toFixed(1)}px"` : '';
-          return `<div class="drawer ${stg} ${hop}"${hopStyle}><div class="pile">${patties}</div><div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
+          return `<div class="drawer ${stg} ${hop}"${hopStyle}><div class="pile">${patties}${toss}</div><div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
             ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : ''}</div>`;
         })

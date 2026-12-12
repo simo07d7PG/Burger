@@ -213,6 +213,11 @@ export class App {
     const s = this.t.state();
     if (e.type === 'phu.expired') {
       const msg = `보관 시간이 지나 ${ingName(e.pattyType)} ${e.n}개를 버렸어요`;
+      if (e.slot !== undefined) {
+        this.board.tossPatty(e.slot, e.pattyType);
+        this.fry.tossPatty(e.slot, e.pattyType);
+        if (this.view === 'board' || this.view === 'fry') play('trash');
+      }
       if (this.view === 'board') this.board.say(`${msg} · 오래된 패티부터 써요`);
       else if (this.view === 'fry') this.fry.say(`${msg} · 주문만큼만 구워요`);
       return;

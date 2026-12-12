@@ -188,3 +188,8 @@
 .trash.has-waste:hover .lid { transform: translateY(calc(var(--tw) * -10px - 4px)) rotate(-22deg); }
 .trash .can { position: relative; }
 .trash .trash-tag { position: absolute; left: 50%; top: 22px; transform: translateX(-50%) rotate(-4deg); white-space: nowrap; font-size: 10px; font-weight: 700; color: #4a3a20; background: #f1e3b0; padding: 1px 4px; border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+
+/* R187: 보관 시간이 지난 패티가 트레이에서 떨어져 버려지는 모습 */
+.toss { position: absolute; left: 0; top: 50%; margin-top: -26px; scale: 1 .6; pointer-events: none; filter: grayscale(.7) brightness(.7) sepia(.4); z-index: 2; }
+.toss .chip { width: 52px; height: 52px; }
+.toss b { position: absolute; left: 50%; top: -6px; translate: -50% 0; scale: 1 1.6; font-size: 10px; font-weight: 800; color: #fff; background: #d23a2a; border-radius: 4px; padding: 0 4px; white-space: nowrap; font-style: normal; }

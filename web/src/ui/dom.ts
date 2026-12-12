@@ -98,6 +98,15 @@ export function restockHtml(progress: number): string {
   return `<i class="restock-box" style="--p:${p.toFixed(3)}"></i><div class="tab on restock-bar" style="--p:${p.toFixed(3)}">채우는 중</div>`;
 }
 
+/** 보관 시간이 지난 패티가 트레이에서 미끄러져 떨어지며 사라지는 모습(시간으로 직접 계산). 끝나면 ''. */
+export function tossHtml(art: string, t0: number, dur = 1100): string {
+  const k = (performance.now() - t0) / dur;
+  if (k < 0 || k >= 1) return '';
+  const x = 18 * k;
+  const y = -6 * Math.sin(Math.min(1, k * 3) * Math.PI) + 40 * k * k;
+  return `<i class="toss" style="translate:${x.toFixed(1)}px ${y.toFixed(1)}px;rotate:${(140 * k).toFixed(0)}deg;opacity:${(1 - k * k).toFixed(2)}">${art}<b>폐기</b></i>`;
+}
+
 /** 휴지통 속: 오늘 버린 개수만큼 뚜껑이 들리고 쓰레기가 비어져 나와요 (12개면 가득). */
 export function trashHtml(wasted: number, cls = '', attrs = ''): string {
   const f = Math.min(1, wasted / 12);

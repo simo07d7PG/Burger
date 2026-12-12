@@ -13,7 +13,7 @@ export type HostEvent =
   | { type: 'customer.left'; customerId: number }
   | { type: 'driver.arrived'; driverId: number }
   | { type: 'ping'; from: string; kind: string }
-  | { type: 'phu.expired'; pattyType: string; n: number }
+  | { type: 'phu.expired'; pattyType: string; n: number; slot?: number }
   /** 무전기 부탁(asker)을 제때 들어줌(by). tip은 사람이 들어줬을 때만 */
   | { type: 'teamwork'; kind: string; asker: string; by: string; tip: number };
 
@@ -285,12 +285,12 @@ export class Host {
     // 패티 보관 시간 초과 → 폐기
     const hold = this.bal.phu.holdSeconds;
     if (hold > 0) {
-      for (const slot of s.phu) {
+      for (const [si, slot] of s.phu.entries()) {
         const before = slot.patties.length;
         slot.patties = slot.patties.filter((p) => s.time - p.enteredAt <= hold);
         if (slot.patties.length < before) {
           s.dayStats.wasted += before - slot.patties.length;
-          this.emit({ type: 'phu.expired', pattyType: slot.type ?? '', n: before - slot.patties.length });
+          this.emit({ type: 'phu.expired', pattyType: slot.type ?? '', n: before - slot.patties.length, slot: si });
           if (slot.patties.length === 0) slot.type = null;
         }
       }
