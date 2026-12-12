@@ -100,7 +100,7 @@ export class DebugPanel {
        <div class="row">배속 ${BALANCE.debug.speeds.map((x) => btn(`speed:${x}`, `×${x}`, t.speed === x)).join('')} ${btn('pause', t.paused ? '▶ 재개' : '⏸ 정지', t.paused)}</div>
        <div class="row">시각 ${btn(`jump:${BALANCE.debug.rushJumps[0]}`, '점심 러시 직전')}${btn(`jump:${BALANCE.debug.rushJumps[1]}`, '저녁 러시 직전')}${btn(`jump:${BALANCE.phase.openSeconds - 5}`, '마감 직전')}</div>
        <div class="row">주문 ${btn('spawn:dine', '+매장')}${btn('spawn:take', '+포장')}${btn('spawn:deliv', '+배달')}</div>
-       <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}${btn('spawn:dine.kid', '+어린이')}${btn('spawn:dine.regular', '+단골')}</div>
+       <div class="row">특별 ${btn('spawn:dine.rush', '+급한')}${btn('spawn:dine.critic', '+평론가')}${btn('spawn:take.group', '+단체')}${btn('spawn:dine.kid', '+어린이')}${btn('spawn:dine.regular', '+단골')}${btn('spawn:dine.influencer', '+인플루언서')}</div>
        <div class="row">자금 ${btn('money:50000', '+5만')}${btn('money:-50000', '−5만')}</div>
        <div class="row">날짜 ${DAYS.map((x) => x.day).map((d) => btn(`day:${d}`, `${d}일 차 시작`, s.day === d)).join('')}</div>
        <div class="row">이벤트 ${btn('event:none', '없음', !s.event)}${EVENTS.events.map((e) => btn(`event:${e.id}`, e.name, s.event === e.id)).join('')}</div>

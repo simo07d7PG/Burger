@@ -87,7 +87,7 @@ export class CounterView {
   /** 오늘 최고 콤보(정산 하이라이트) */
   bestCombo = 0;
   /** 방금 건넨 주문: 손님 반응 연출 */
-  private served: { at: number; ok: boolean; channel: string; kind?: string; zone?: string } | null = null;
+  private served: { at: number; ok: boolean; channel: string; kind?: string; zone?: string; perfect?: boolean } | null = null;
   active = false;
   /** 솔로 간소: 포장 도움 표시 켬(접수는 호스트가 자동) */
   solo = false;
@@ -272,7 +272,7 @@ export class CounterView {
     const o = this.t.state().orders[p.orderId];
     const res = o?.result;
     if (!res) return;
-    if (o.channel !== 'deliv') this.served = { at: performance.now(), ok: res.errors.length === 0, channel: o.channel, kind: o.kind, zone: res.zone };
+    if (o.channel !== 'deliv') this.served = { at: performance.now(), ok: res.errors.length === 0, channel: o.channel, kind: o.kind, zone: res.zone, perfect: !!res.perfect };
     if (res.errors.length) {
       this.combo = 0;
       this.kit.shake();
@@ -786,7 +786,7 @@ export class CounterView {
       const k = cust.kind;
       const kidArt = k === 'kid' ? `<span class="head kid-head" style="--hair:${HAIR[(cust.id + 3) % HAIR.length]};--skin:${SKIN[(cust.id + 1) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span><i class="balloon" style="--bc:${['#e5392b', '#3f8fe5', '#ffc21a', '#3fbf6a'][cust.id % 4]}"></i>` : '';
       const pals = k === 'group' ? [1, 2].map((n) => `<span class="head pal p${n}" style="--hair:${HAIR[(cust.id + n) % HAIR.length]};--skin:${SKIN[(cust.id + n * 2) % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i></span>`).join('') : '';
-      const tag = k ? `<b class="cust-tag">${k === 'rush' ? '급해요! 팁 두 배' : k === 'critic' ? '맛 평론가 · 빠르고 정확하면 평점 UP' : k === 'kid' ? '어린이 손님 · 느긋해요, 팁은 조금' : k === 'regular' ? (cust.usual ? '단골 · 늘 먹던 걸로! 팁 1.6배' : '단골 손님 · 오늘 주문이 "늘 먹던 것"이 돼요') : '단체 손님 · 팁 1.5배'}</b>` : '';
+      const tag = k ? `<b class="cust-tag">${k === 'rush' ? '급해요! 팁 두 배' : k === 'critic' ? '맛 평론가 · 빠르고 정확하면 평점 UP' : k === 'kid' ? '어린이 손님 · 느긋해요, 팁은 조금' : k === 'regular' ? (cust.usual ? '단골 · 늘 먹던 걸로! 팁 1.6배' : '단골 손님 · 오늘 주문이 "늘 먹던 것"이 돼요') : k === 'influencer' ? '인플루언서 · 완벽한 쟁반이면 사진 보고 친구들이 와요' : '단체 손님 · 팁 1.5배'}</b>` : '';
       // 주문을 다 찍으면 손님이 카드를 내밀어요: POS로 끌어 긁으면 결제(결제 버튼도 그대로)
       const allIn = cust.request.every(inPos) && s.posChannel === cust.channel && s.pos.length > 0;
       const card = allIn ? `<div class="pay-card" data-src="card" style="--cc:${['#2a6fd6', '#d6492a', '#2a9d4b', '#7a3fd6'][cust.id % 4]}"><i></i><b>CARD</b></div>` : '';
@@ -810,6 +810,9 @@ export class CounterView {
       else if (sv.kind === 'kid') {
         say = good ? '와! 아이스크림이다!' : '으앙… 내 거 없어';
         extra = `<span class="head kid-head leave" style="--hair:#3a2a1a;--skin:#f6d2b0"><i class="eyes"></i><i class="mouth"></i></span><i class="balloon leave" style="--bc:#e5392b"></i>`;
+      } else if (sv.kind === 'influencer') {
+        say = sv.perfect ? '찰칵! 바로 올릴게요, 친구들 부를게요!' : good ? '맛있네요. 사진은… 다음에' : '이건 못 올리겠어요…';
+        if (sv.perfect) extra = '<i class="flash"></i>';
       } else if (sv.kind === 'regular') say = good ? '역시 여기가 최고야! 내일 또 올게요' : '오늘은 좀 이상하네…';
       else if (sv.kind === 'group') {
         say = good ? '와아! 잘 먹겠습니다!' : '하나 빠졌어요…';

@@ -347,3 +347,11 @@
 .driver.angry .head { filter: hue-rotate(-20deg) saturate(1.6); animation: driverFume .35s ease-in-out infinite; }
 @keyframes driverTap { 0%, 100% { rotate: 0deg; } 50% { rotate: -8deg; } }
 @keyframes driverFume { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+/* R139 인플루언서: 선글라스 + 셀카 폰(반짝), 완벽한 쟁반이면 플래시 */
+.cust.k-influencer .acc { position: absolute; left: 14%; right: 14%; top: 38%; height: 20%; border-radius: 6px 6px 10px 10px; background: linear-gradient(90deg, #1b1b2a 0 44%, transparent 44% 56%, #1b1b2a 56%); box-shadow: 0 -2px 0 #ff5fa2 inset; }
+.cust.k-influencer .acc2 { position: absolute; right: -46%; top: -6%; width: 26%; height: 46%; border-radius: 5px; background: #222; border: 2px solid #ff5fa2; animation: selfie 1.4s ease-in-out infinite; }
+.cust.k-influencer .acc2::after { content: ''; position: absolute; left: 30%; top: 10%; width: 40%; height: 14%; border-radius: 50%; background: #fff; opacity: .8; }
+.head.small.k-influencer .acc { position: absolute; left: 14%; right: 14%; top: 38%; height: 20%; border-radius: 4px; background: #1b1b2a; }
+@keyframes selfie { 0%, 100% { rotate: -8deg; } 50% { rotate: 6deg; translate: 0 -3px; } }
+.leaving.k-influencer .flash { position: absolute; inset: -40px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 60%); animation: camFlash .5s ease-out 2; pointer-events: none; }
+@keyframes camFlash { from { opacity: 1; } to { opacity: 0; } }

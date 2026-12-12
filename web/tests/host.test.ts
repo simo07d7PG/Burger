@@ -1,6 +1,6 @@
 import { recommendShop } from '../src/shared/economy';
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../src/data';
+import { BALANCE, EVENTS } from '../src/data';
 import { Host } from '../src/shared/host';
 import { StubBots } from '../src/bots/stub';
 import { settle, emptyStats } from '../src/shared/economy';
@@ -233,6 +233,25 @@ describe('특별 손님과 이벤트', () => {
     const base = BALANCE.rating.green;
     expect(h.state.rating - before).toBeCloseTo(Math.min(base + 0.15, BALANCE.rating.max - before), 5);
     void r;
+  });
+
+  it('인플루언서에게 완벽한 쟁반을 내면 친구들이 줄을 서고, 아니면 그대로다', () => {
+    for (const perfect of [true, false]) {
+      const h = open();
+      h.state.nextCustomerAt = 1e9;
+      h.state.event = null;
+      h.spawnArrival('dine', 'influencer');
+      const c = h.state.line[0];
+      expect(c.kind).toBe('influencer');
+      h.apply('p', { type: 'order.submit', customerId: c.id, entries: c.request, channel: 'dine' });
+      const o = Object.values(h.state.orders)[0];
+      const items = o.lines.flatMap((l) => Array.from({ length: l.qty }, (_, i) => ({ id: i, kind: l.kind, fresh: perfect, defect: false })));
+      if (!perfect) items.pop();
+      const before = h.state.line.length;
+      const r = h.apply('p', { type: 'order.handover', orderId: o.id, items });
+      expect(!!(r.data as { perfect?: boolean }).perfect).toBe(perfect);
+      expect(h.state.line.length - before).toBe(perfect ? EVENTS.customers.influencer.friends : 0);
+    }
   });
 
   it('재료 특가 날에는 재료비가 20% 싸다', () => {

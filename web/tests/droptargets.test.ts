@@ -15,7 +15,7 @@ describe('놓는 자리 점검', () => {
       const rendered = new Set([...src.matchAll(/data-drop="([a-z]+)/g)].map((m) => m[1]));
       const checked = new Set([...src.matchAll(/\b(?:tk|k) [!=]== '([a-z]+)'/g)].map((m) => m[1]));
       // 손님 종류 등 놓기와 무관한 비교는 빼고, 놓기 판정 이름만
-      const NOT_DROPS = new Set(['critic', 'group', 'kid', 'regular', 'rush', 'ping', 'pack']);
+      const NOT_DROPS = new Set(['critic', 'group', 'kid', 'regular', 'influencer', 'rush', 'ping', 'pack']);
       const missing = [...checked].filter((x) => !NOT_DROPS.has(x) && !rendered.has(x));
       expect(missing).toEqual([]);
     });

@@ -205,6 +205,7 @@ export class Host {
     if (x < mix.rush + critic + group) return 'group';
     if (x < mix.rush + critic + group + (mix.kid ?? 0)) return 'kid';
     if (x < mix.rush + critic + group + (mix.kid ?? 0) + (mix.regular ?? 0)) return 'regular';
+    if (x < mix.rush + critic + group + (mix.kid ?? 0) + (mix.regular ?? 0) + (mix.influencer ?? 0)) return 'influencer';
     return undefined;
   }
 
@@ -445,7 +446,7 @@ export class Host {
         const result = judgeOrder(o, op.items, s.time, bal);
         // 특별 손님·이벤트 보정
         const C = EVENTS.customers;
-        result.tip = Math.round(result.tip * (eventDef(s.event)?.tipMult ?? 1) * (o.kind === 'rush' ? C.rush.tipMult : o.kind === 'group' ? C.group.tipMult : o.kind === 'kid' ? C.kid.tipMult : o.kind === 'regular' ? C.regular.tipMult : 1));
+        result.tip = Math.round(result.tip * (eventDef(s.event)?.tipMult ?? 1) * (o.kind === 'rush' ? C.rush.tipMult : o.kind === 'group' ? C.group.tipMult : o.kind === 'kid' ? C.kid.tipMult : o.kind === 'regular' ? C.regular.tipMult : o.kind === 'influencer' ? C.influencer.tipMult : 1));
         if (o.kind === 'critic') result.ratingDelta += result.zone === 'green' && result.errors.length === 0 ? C.critic.ratingGood : C.critic.ratingBad;
         o.state = 'done';
         o.closedAt = s.time;
@@ -466,6 +467,8 @@ export class Host {
         st.freshBonus += result.freshBonus;
         s.rating = clampRating(s.rating + result.ratingDelta, bal);
         if (o.channel === 'deliv') s.deliveryShelf.push({ orderId: o.id });
+        // 인플루언서: 완벽한 쟁반이면 사진을 올려 친구들이 바로 찾아와요(줄 자리가 있는 만큼).
+        if (o.kind === 'influencer' && result.perfect) for (let k = 0; k < C.influencer.friends; k++) this.spawnArrival('dine');
         this.emit({ type: 'order.done', orderId: o.id });
         return { ok: true, data: result };
       }

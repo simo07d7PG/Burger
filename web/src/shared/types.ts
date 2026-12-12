@@ -12,7 +12,7 @@ export interface OrderLine { kind: ItemKind; qty: number; unitPrice: number }
 export interface RequestEntry { menuId: string; set: 'none' | 'set' | 'large'; flavor?: string; mod?: string; qty: number }
 
 /** 특별 손님 종류 */
-export type SpecialKind = 'rush' | 'critic' | 'group' | 'kid' | 'regular';
+export type SpecialKind = 'rush' | 'critic' | 'group' | 'kid' | 'regular' | 'influencer';
 
 export interface Customer { id: number; channel: 'dine' | 'take'; request: RequestEntry[]; arrivedAt: number; /** 특별 손님 종류(없으면 보통) */ kind?: SpecialKind; /** 단골이 '늘 먹던 걸로' 주문함 */ usual?: boolean }
 
