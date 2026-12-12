@@ -4,7 +4,7 @@ import { kindMod, modName, sellingMenus } from '../shared/orders';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { SharedState } from '../shared/types';
 import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
-import { delegate, el, esc, hopY, restockHtml, setHtml } from './dom';
+import { delegate, el, esc, hopY, restockHtml, setHtml, trashHtml } from './dom';
 import { ingName } from './format';
 import { boardTarget, waitingPatties } from './coach';
 import { chip, layer } from './art';
@@ -840,7 +840,7 @@ export class BoardView {
       `<div class="chute-slide" data-drop="chute"><div class="chute-lip"></div>
         <div class="wrapped-pile">${Array.from({ length: Math.min(passBurgers, 6) }, (_, k) => `<span class="wrapped" style="--k:${k}"></span>`).join('')}</div>
         <div class="chute-label">슈트 → 카운터 <b>${passBurgers}</b></div></div>
-       <div class="trash" data-drop="trash" data-act="trash"><div class="lid"></div><div class="can"></div></div>`,
+       ${trashHtml(shared.dayStats.wasted, '', 'data-drop="trash" data-act="trash"')}`,
     );
 
     // 벽에 붙인 레시피 카드

@@ -97,3 +97,11 @@ export function restockHtml(progress: number): string {
   const p = Math.max(0, Math.min(1, progress));
   return `<i class="restock-box" style="--p:${p.toFixed(3)}"></i><div class="tab on restock-bar" style="--p:${p.toFixed(3)}">채우는 중</div>`;
 }
+
+/** 휴지통 속: 오늘 버린 개수만큼 뚜껑이 들리고 쓰레기가 비어져 나와요 (12개면 가득). */
+export function trashHtml(wasted: number, cls = '', attrs = ''): string {
+  const f = Math.min(1, wasted / 12);
+  const bits = Math.min(6, Math.ceil(wasted / 2));
+  const heap = Array.from({ length: bits }, (_, k) => `<i style="--k:${k}"></i>`).join('');
+  return `<div class="trash ${cls} ${wasted ? 'has-waste' : ''}" style="--tw:${f.toFixed(2)}" ${attrs}><div class="trash-heap">${heap}</div><div class="lid"></div><div class="can">${wasted ? `<span class="trash-tag">버림 ${wasted}</span>` : ''}</div></div>`;
+}

@@ -4,7 +4,7 @@ import { entryName, kindName, kindRole, sellingMenus } from '../shared/orders';
 import type { Item, Order, SharedState } from '../shared/types';
 import { packMissing } from './coach';
 import { counterCommand, createCounter, cupKind, dessertKind, dessertReady, GOOD_FILL, passPlan, PERFECT_FILL, SHAKE_MAX, SHAKE_PERFECT, type CounterCommand, type CounterResult, type CounterState, type CupSize } from '../stations/counter';
-import { delegate, el, esc, setHtml, won } from './dom';
+import { delegate, el, esc, setHtml, trashHtml, won } from './dom';
 import { CHANNEL_NAME } from './format';
 import { Wiggle, type Kit } from './kit';
 import { play, playSweep } from './sfx';
@@ -974,7 +974,7 @@ export class CounterView {
       this.els.delivery,
       `${hasDeliv ? `<div class="deliv-shelf" data-drop="driverzone"><div class="ds-label">배달 선반 <button class="tab ${shared.deliveryPaused ? 'warn' : 'on'}" data-act="pause">${shared.deliveryPaused ? '접수 멈춤' : '접수 중'}</button></div><div class="ds-bags">${shelf || '<span class="hint">비어 있음</span>'}</div></div>
        <div class="drivers">${drivers || '<span class="hint">기사님 대기 없음</span>'}</div>` : '<div class="deliv-off">배달은 2일 차부터</div>'}
-       <div class="trash ct-trash" data-drop="trash"><div class="lid"></div><div class="can"></div></div>`,
+       ${trashHtml(shared.dayStats.wasted, 'ct-trash', 'data-drop="trash"')}`,
     );
     if (angry && (shared.phase === 'open' || shared.phase === 'closing')) {
       this.honked.add(angry.id);
