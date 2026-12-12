@@ -167,8 +167,9 @@ export function ambient(level: number | null): void {
       amb = { hum, crowd, srcs: [n1, n2, lfo] };
     }
     const t = ctx.currentTime;
-    amb.hum.gain.setTargetAtTime(0.035, t, 0.5);
-    amb.crowd.gain.setTargetAtTime(0.012 + Math.min(1, level!) * 0.03, t, 0.8);
+    // 크기(OfflineAudioContext로 잰 RMS): 효과음 −25dB, 환풍기 약 −42dB, 웅성 −46dB(한산)~−38dB(줄 6명+)
+    amb.hum.gain.setTargetAtTime(0.115, t, 0.5);
+    amb.crowd.gain.setTargetAtTime(0.045 + Math.min(1, level!) * 0.065, t, 0.8);
   } catch {
     /* 오디오를 못 쓰는 환경은 무시 */
   }
