@@ -204,3 +204,4 @@
 .rag.held { z-index: 15; cursor: grabbing; transition: none; box-shadow: 0 10px 12px rgba(0, 0, 0, .25); }
 .rag.want { animation: ragWiggle 2.4s ease-in-out infinite; }
 @keyframes ragWiggle { 0%, 86%, 100% { rotate: 0deg; } 90% { rotate: -6deg; } 95% { rotate: 5deg; } }
+@media (pointer: coarse) { .rag { scale: 1.3; } }
