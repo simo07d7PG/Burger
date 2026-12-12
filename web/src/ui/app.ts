@@ -154,6 +154,7 @@ export class App {
     };
     this.fry = new FryView(this.els.fryRoot, this.t, kit);
     this.counter = new CounterView(this.els.counterRoot, this.t, kit);
+    this.board.onClean = this.fry.onClean = () => this.chat(null, 'clean', true);
     this.debug = new DebugPanel(stage, this.local, { view: () => this.view, setView: (r) => this.setView(r), coachAll: (on) => (on === undefined ? this.coachAll : (this.coachAll = on)), messy: () => (this.board.messy(), this.fry.messy()) });
     const dbg = el('button', 'dbg-open', stage);
     this.dbgBtn = dbg;

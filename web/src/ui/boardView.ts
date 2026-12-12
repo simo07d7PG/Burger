@@ -66,6 +66,8 @@ export class BoardView {
   private ghost: HTMLElement;
   private dwell: { bin: string; timer: ReturnType<typeof setTimeout> } | null = null;
   private carry: Carry | null = null;
+  /** 다 치웠을 때(동료 AI 한마디) */
+  onClean: (() => void) | null = null;
   /** 오늘 최고 콤보(정산 하이라이트) */
   bestCombo = 0;
   private combo = 0;
@@ -155,6 +157,7 @@ export class BoardView {
     play('place');
     this.drawMess();
     if (this.mess.length === 0) this.pop(this.wipe!.n >= 2 ? `반짝반짝! ×${this.wipe!.n}` : '반짝!', cx, cy - 40, 'gold');
+    if (this.mess.length === 0) this.onClean?.();
   }
 
   private endWipe(): void {

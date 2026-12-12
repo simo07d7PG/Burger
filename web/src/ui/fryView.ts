@@ -133,6 +133,8 @@ export class FryView {
   private crumbs: { x: number; y: number; k: number }[] = [];
   private crumbKey = 0;
   private skim: { n: number } | null = null;
+  /** 다 치웠을 때(동료 AI 한마디) */
+  onClean: (() => void) | null = null;
   /** 오늘 건진 찌꺼기 수 */
   skimmed = 0;
 
@@ -166,6 +168,7 @@ export class FryView {
     play('place');
     this.drawCrumbs();
     if (this.crumbs.length === 0) this.kit.pop(this.skim!.n >= 2 ? `기름이 맑아졌어요! ×${this.skim!.n}` : '말끔!', cx, cy - 40, 'gold');
+    if (this.crumbs.length === 0) this.onClean?.();
   }
 
   private endSkim(): void {
