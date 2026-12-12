@@ -331,3 +331,4 @@
   70% { translate: 0 -34px; rotate: 0deg; opacity: 1; }
   100% { translate: 34px 40px; rotate: 24deg; opacity: 0; }
 }
+.slip.ghost { transform: translate(-30px, -16px) rotate(-4deg); box-shadow: 0 8px 12px rgba(0, 0, 0, .3); }

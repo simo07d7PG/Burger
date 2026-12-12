@@ -315,7 +315,8 @@ export class CounterView {
       this.kit.follow(ev.clientX, ev.clientY);
       return;
     }
-    if (tapAct && !srcEl.dataset.src!.startsWith('pack:')) return;
+    // 쟁반·봉투, 주문표: 누르면 버튼 동작, 끌면 들고 옮겨요.
+    if (tapAct && !/^(pack|ticket):/.test(srcEl.dataset.src!)) return;
     ev.stopImmediatePropagation();
     ev.stopPropagation();
     ev.preventDefault();
@@ -366,6 +367,10 @@ export class CounterView {
       const list = this.carry?.picks ?? [arg];
       if (list.length < 2) return `<div class="g-item">${itemIcon(arg)}</div>`;
       return `<div class="g-item g-picks">${list.map((k, i) => `<span style="--i:${i}">${itemIcon(k)}</span>`).join('')}<b class="g-count">×${list.length}</b></div>`;
+    }
+    if (kind === 'ticket') {
+      const o = this.t.state().orders[Number(arg)];
+      return o ? `<div class="slip ghost ch-${o.channel}"><b>${o.id}</b>${CHANNEL_NAME[o.channel]}</div>` : '';
     }
     if (kind === 'card') return '<div class="pay-card ghost" style="--cc:#2a6fd6"><i></i><b>CARD</b></div>';
     if (kind === 'cup' || kind === 'drink') return `<div class="g-item">${this.cupArt(Number(arg))}</div>`;
@@ -533,6 +538,17 @@ export class CounterView {
     this.endCarry();
     if (!target) return void this.kit.pop('제자리에', cx, cy, 'dim');
     const [tk, tv] = target.split(':');
+    if (kind === 'ticket') {
+      if (tk !== 'pack') return void this.kit.pop('빈 포장 자리에 놓아요', cx, cy, 'dim');
+      const spot = Number(tv);
+      if (this.state.packs[spot]) return void this.say('그 자리엔 이미 주문이 있어요');
+      if (this.run({ type: 'pack.open', spot, orderId: Number(arg) })) {
+        play('place');
+        const o = this.t.state().orders[Number(arg)];
+        this.kit.pop(o?.channel === 'dine' ? '쟁반 탁!' : '봉투 촥!', cx, cy - 30, 'hot');
+      }
+      return;
+    }
     if (kind === 'card') {
       if (tk !== 'pos') return void this.kit.pop('POS에 대고 긁어요', cx, cy, 'dim');
       play('ding');
@@ -854,7 +870,7 @@ export class CounterView {
       this.els.rail,
       `<div class="ticket-rail">${open
         .slice(0, 7)
-        .map((o) => `<button class="slip ch-${o.channel}" data-act="open:${o.id}"><b>${o.id}</b>${CHANNEL_NAME[o.channel]}<span>${Math.max(0, Math.ceil(BALANCE.sos.limit - (now - o.createdAt)))}</span></button>`)
+        .map((o) => `<button class="slip ch-${o.channel}" data-act="open:${o.id}" data-src="ticket:${o.id}"><b>${o.id}</b>${CHANNEL_NAME[o.channel]}<span>${Math.max(0, Math.ceil(BALANCE.sos.limit - (now - o.createdAt)))}</span></button>`)
         .join('') || '<span class="hint">열 주문표가 없어요</span>'}${open.length > 7 ? `<span class="slip-more">+${open.length - 7}</span>` : ''}</div>`,
     );
 
@@ -864,7 +880,7 @@ export class CounterView {
       this.els.packs,
       s.packs
         .map((p, i) => {
-          if (!p) return `<div class="pack empty" data-drop="pack:${i}"><span class="hint">주문표를 누르면<br>쟁반·봉투가 놓여요</span></div>`;
+          if (!p) return `<div class="pack empty" data-drop="pack:${i}"><span class="hint">주문표를 끌어 놓거나 누르면<br>쟁반·봉투가 놓여요</span></div>`;
           const o = shared.orders[p.orderId] as Order | undefined;
           if (!o) return `<div class="pack" data-drop="pack:${i}"></div>`;
           const have = new Map<string, number>();
