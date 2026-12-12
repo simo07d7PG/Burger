@@ -729,7 +729,9 @@ export class BoardView {
     if (this.solo && this.canWork()) {
       this.state = { ...this.state, toaster: this.state.toaster.map((t) => (t === null ? null : Math.min(t, now))) };
     }
+    const rackBefore = this.state.rack;
     this.state = updateBoard(this.state, now);
+    if (this.state.rack > rackBefore && this.canWork() && this.root.getBoundingClientRect().width > 0) play('toast');
     const s = this.state;
     const bal = BALANCE;
     const locked = isLocked(s, now);
