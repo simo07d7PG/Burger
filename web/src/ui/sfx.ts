@@ -79,8 +79,18 @@ export function setMuted(m: boolean): void {
   }
 }
 
+/** 휴대폰에서 다른 앱을 다녀오면 브라우저가 오디오를 재워 둡니다(suspended). 다음 소리 때 깨워요. */
+function wake(): void {
+  if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => {});
+}
+if (typeof window !== 'undefined') {
+  // 화면을 다시 누르는 순간에도 깨워 둡니다(iOS는 사용자 동작 안에서만 resume 허용)
+  window.addEventListener('pointerdown', wake, { capture: true, passive: true });
+}
+
 function tone(freq: number, dur: number, type: OscillatorType, delay = 0, vol = 0.08): void {
   ctx ??= new AudioContext();
+  wake();
   const t = ctx.currentTime + delay;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
@@ -152,6 +162,7 @@ export function ambient(level: number | null, fry = 0): void {
       return;
     }
     if (!ctx) return; // 첫 클릭 전에는 소리를 만들지 않아요
+    wake();
     if (!amb) {
       const len = ctx.sampleRate * 2;
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
