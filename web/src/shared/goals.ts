@@ -8,8 +8,8 @@ const GOALS: { id: string; text: (n: number) => string; need: number; solo?: num
   { id: 'perfect', text: (n) => `완벽한 쟁반 ${n}개`, need: 3, solo: 2, cur: (st) => st.perfects ?? 0 },
   { id: 'green', text: (n) => `빠른 주문(초록) ${n}건`, need: 15, solo: 9, cur: (st) => st.zones.green },
   { id: 'nofail', text: () => '실패 없이 마감', need: 0, cur: (st) => st.ordersFailed + st.customersLeft, zeroWins: true },
-  // 버린 음식(휴지통 쪽지 "버림 N")이 need개 이하면 달성. 봇 플레이 하루 2~10개
-  { id: 'waste', text: (n) => `버림 ${n}개 이하로 마감`, need: 6, cur: (st) => st.wasted, cap: true },
+  // 버린 음식(휴지통 쪽지 "버림 N")이 need개 이하면 달성. 시뮬 하루 폐기 중앙값: AI 팀 13, 혼자(2초 사람) 17 → 넉넉히 신경 쓰면 되는 선
+  { id: 'waste', text: (n) => `버림 ${n}개 이하로 마감`, need: 12, solo: 15, cur: (st) => st.wasted, cap: true },
   { id: 'team', text: (n) => `무전 부탁 ${n}번 들어주기`, need: 2, cur: (st) => st.teamwork ?? 0, team: true },
 ];
 
