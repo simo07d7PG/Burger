@@ -235,3 +235,5 @@
 .rc-goal { margin-top: 8px; padding: 6px 10px; border-radius: 8px; font-weight: 700; text-align: center; }
 .rc-goal.ok { background: #d9f7df; color: #1f6f3a; }
 .rc-goal.no { background: #f1ece4; color: #8a7a68; font-weight: 400; }
+.chalk.goal-flash .chalk-goal { animation: goalFlash .5s ease-out 3; }
+@keyframes goalFlash { 0% { scale: 1; box-shadow: 0 0 0 0 rgba(125, 255, 154, .9); } 60% { scale: 1.35; box-shadow: 0 0 0 10px rgba(125, 255, 154, 0); } 100% { scale: 1; } }

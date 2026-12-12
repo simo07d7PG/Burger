@@ -605,6 +605,7 @@ export class App {
         this.prepAt = performance.now();
         this.lastCallDay = 0;
         this.hl = { fastest: null, critics: 0, combo: 0, influencers: 0 };
+        this.goalDay = 0;
         this.log = []; // 전날 알림이 새 날 모니터에 남지 않게
         this.board.bestCombo = this.counter.bestCombo = 0;
         this.board.reset();
@@ -633,6 +634,15 @@ export class App {
     this.dbgBtn.classList.toggle('hidden', this.mode === 'online');
     const aiOn = this.mode === 'online' ? this.onlineBots(s) : this.local.bots.enabled;
     renderChalk(this.els.chalk, s);
+    // 오늘의 목표를 영업 중에 채우면 그 순간 팡파르 + 칠판에서 반짝
+    if (s.phase === 'open' && this.goalDay !== s.day && dailyGoal(s.day, s.dayStats, s.mode)?.done) {
+      this.goalDay = s.day;
+      play('fanfare');
+      this.teamPop(`🎯 오늘의 목표 달성! ${dailyGoal(s.day, s.dayStats, s.mode)!.text}`);
+      this.els.chalk.classList.remove('goal-flash');
+      void this.els.chalk.offsetWidth;
+      this.els.chalk.classList.add('goal-flash');
+    }
     renderClock(this.els.clock, s);
     if (s.phase === 'open' && s.clock >= BALANCE.phase.openSeconds - LAST_CALL_SEC && this.lastCallDay !== s.day) {
       this.lastCallDay = s.day;
@@ -664,6 +674,8 @@ export class App {
   /** 벽시계·탭 숨김으로 멈춘 상태(혼자·AI 모드) */
   private userPaused = false;
   /** 오늘의 하이라이트(정산 화면) */
+  /** 오늘의 목표 달성 연출을 한 날(하루 한 번) */
+  private goalDay = 0;
   private hl: { fastest: { id: number; sos: number } | null; critics: number; combo: number; influencers: number } = { fastest: null, critics: 0, combo: 0, influencers: 0 };
   /** 첫 플레이 안내(손가락). 1일 차엔 기본 켜짐, 끄면 기억합니다. */
   /** 개발자 도구: 2일 차 이후에도 1일 차처럼 안내를 전부(점검용) */
