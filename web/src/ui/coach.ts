@@ -104,6 +104,15 @@ export function boardHint(b: BoardState, s: SharedState, now: number): Hint | nu
     return null;
   };
   const first = stackHint(i);
+  if (first === null && stack.length) {
+    // 쌓던 버거가 이제 어느 주문에도 맞지 않으면(그 주문이 끝났거나 재료를 잘못 올림) 다른 버거부터, 없으면 버리고 새로.
+    for (let j = 0; j < b.spots.length; j++) {
+      if (j === i || !b.spots[j].length) continue;
+      const h = stackHint(j);
+      if (h && h !== 'blocked') return h;
+    }
+    return { sel: `[data-src="burger:${i}"]`, text: '이 버거는 지금 주문에 없어요. 휴지통에 버리고 새로 만들어요', to: '[data-drop="trash"]' };
+  }
   if (first !== 'blocked') return first;
   // 이 버거가 패티를 기다리면: 다른 쌓던 버거, 아니면 빈 포장지에서 패티가 있는 버거부터
   for (let j = 0; j < b.spots.length; j++) {

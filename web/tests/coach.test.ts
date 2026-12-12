@@ -122,6 +122,11 @@ describe('코치: 놓을 곳(to)', () => {
     h.state.phase = 'open';
     h.state.eta = { patty_beef: 40 };
     expect(boardHint(b, h.state, 25)?.text).toContain('익는 중');
+    // 쌓던 버거가 어느 주문에도 맞지 않으면(예: 주문이 끝남) 버리라고 짚어 줘요(안내가 사라져 손이 멈추던 문제)
+    b.spots[1] = [{ ing: 'bun_bottom' } as never, { ing: 'cheese' } as never, { ing: 'cheese' } as never, { ing: 'cheese' } as never, { ing: 'cheese' } as never];
+    const lost = boardHint(b, h.state, 25)!;
+    expect(lost.sel).toBe('[data-src="burger:1"]');
+    expect(lost.to).toBe('[data-drop="trash"]');
   });
 });
 
