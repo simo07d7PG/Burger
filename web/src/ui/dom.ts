@@ -91,3 +91,9 @@ export function dropY(t0: number, dur = 350, from = 26): number {
   if (k < 0 || k >= 1) return 0;
   return -from * (1 - k) * (1 - k);
 }
+
+/** 재료 채우는 중: 상자가 기울며 쏟아지고, 탭에 진행 막대가 차요(시간으로 계산해 매 프레임 다시 그려도 끊기지 않아요). */
+export function restockHtml(progress: number): string {
+  const p = Math.max(0, Math.min(1, progress));
+  return `<i class="restock-box" style="--p:${p.toFixed(3)}"></i><div class="tab on restock-bar" style="--p:${p.toFixed(3)}">채우는 중</div>`;
+}

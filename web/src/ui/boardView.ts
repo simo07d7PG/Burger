@@ -4,7 +4,7 @@ import { kindMod, modName, sellingMenus } from '../shared/orders';
 import { computeShortage, sharedBags } from '../shared/coverage';
 import type { SharedState } from '../shared/types';
 import { boardCommand, canAddLayer, createBoard, isFreshBurger, isLocked, isPerfect, updateBoard, type BoardCommand, type BoardState } from '../stations/board';
-import { delegate, el, esc, hopY, setHtml } from './dom';
+import { delegate, el, esc, hopY, restockHtml, setHtml } from './dom';
 import { ingName } from './format';
 import { boardTarget, waitingPatties } from './coach';
 import { chip, layer } from './art';
@@ -855,7 +855,7 @@ export class BoardView {
       return `<div class="bin ${n === 0 ? 'out' : ''} ${SAUCES.has(b) ? 'sauce' : ''}" data-src="${SAUCES.has(b) ? 'sauce' : 'ing'}:${b}">
           <div class="bin-in">${SAUCES.has(b) ? `<span class="bottle c-${b}"></span>` : pieces}</div>
           <div class="bin-lip">${esc(ingName(b))}<b>${n}</b></div>
-          ${restocking ? '<div class="tab on">채우는 중</div>' : low ? `<button class="tab warn" data-act="restock:${b}">${n === 0 ? '눌러서 채우기' : '채우기'}</button>` : ''}
+          ${restocking ? restockHtml(1 - (s.lockUntil - now) / bal.board.restockSeconds) : low ? `<button class="tab warn" data-act="restock:${b}">${n === 0 ? '눌러서 채우기' : '채우기'}</button>` : ''}
         </div>`;
     }).join('');
     setHtml(this.els.bins, bins);

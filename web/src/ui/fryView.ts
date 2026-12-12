@@ -9,7 +9,7 @@ import {
   BROIL_TYPES, binAmount, broilerSeconds, createFry, fryCommand, cookEta, isLocked, itemDef, sameEta, shakeDue, sideSendPlan, updateFry,
   type FryCommand, type FryItem, type FryState, type Size,
 } from '../stations/fry';
-import { delegate, dropY, el, esc, hopY, setHtml } from './dom';
+import { delegate, dropY, el, esc, hopY, restockHtml, setHtml } from './dom';
 import { ingName } from './format';
 import { chip } from './art';
 import { Wiggle, type Kit } from './kit';
@@ -722,7 +722,7 @@ export class FryView {
           const where = BROIL_TYPES.includes(x) ? '브로일러' : '프라이어';
           return `<div class="bin frz ${n === 0 ? 'out' : ''}" data-src="frz:${x}"><div class="bin-in">${pieces}</div>
             <div class="bin-lip">${esc(ingName(x).replace(' 1인분', ''))}<b>${n}</b></div><div class="where">${where}</div>
-            ${restocking ? '<div class="tab on">채우는 중</div>' : n <= Math.ceil(cap / 4) ? `<button class="tab warn" data-act="restock:${x}">${n === 0 ? '눌러서 채우기' : '채우기'}</button>` : ''}</div>`;
+            ${restocking ? restockHtml(1 - (s.lockUntil - now) / bal.freezer.restockSeconds) : n <= Math.ceil(cap / 4) ? `<button class="tab warn" data-act="restock:${x}">${n === 0 ? '눌러서 채우기' : '채우기'}</button>` : ''}</div>`;
         })
         .join(''),
     );
