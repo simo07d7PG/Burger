@@ -188,3 +188,8 @@
 .bp-belt.sizzle { translate: 0 calc(-50% - var(--jit, 0) * 1px); }
 .bp-belt.sizzle::after { content: ''; position: absolute; left: 50%; top: -8px; width: 4px; height: 4px; border-radius: 50%; background: #ffd27a; box-shadow: -8px 2px 0 #ffb347, 7px -2px 0 #ffd27a; translate: 0 calc(var(--sp, 0) * -10px); opacity: calc(1 - var(--sp, 0)); }
 @keyframes spark { to { translate: 0 -10px; opacity: 0; } }
+
+/* R194: 타 버린 바스켓 위 검은 연기 */
+.burn-puff { position: absolute; left: 0; right: 0; top: 40px; height: 0; pointer-events: none; z-index: 6; }
+.burn-puff i { position: absolute; top: 10px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; background: rgba(30, 26, 24, .85); filter: blur(5px); }
+.burn-puff b { position: absolute; left: 50%; top: -24px; translate: -50% 0; font-size: 12px; font-weight: 800; color: #fff; background: #3a2a22; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }

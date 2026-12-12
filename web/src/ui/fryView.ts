@@ -68,6 +68,8 @@ export class FryView {
   /** 보관함 종류별 장수·들어온 때, 보드가 기다리던 종류(넣는 순간 연출용) */
   private phuCounts: Record<string, number> = {};
   private phuInAt: Record<string, number> = {};
+  /** 타 버린 바스켓: 번호 → 언제(검은 연기 한 번) */
+  private burntAt: Record<number, number> = {};
   /** 보관 시간이 지나 버려진 패티: 트레이 번호 → 언제, 무엇 */
   private tossed: Record<number, { t: number; type: string }> = {};
 
@@ -153,6 +155,19 @@ export class FryView {
   private phuRoom(type: string): number {
     const cap = BALANCE.phu.capacity;
     return this.t.state().phu.reduce((n, s) => n + (s.type === type ? cap - s.patties.length : s.type === null ? cap : 0), 0);
+  }
+
+  /** 타 버린 바스켓 위로 시커먼 연기가 피어오르는 모습(1.4초, 시간으로 직접 계산) */
+  private burnPuff(i: number): string {
+    const k = (performance.now() - (this.burntAt[i] ?? -1e9)) / 1400;
+    if (k < 0 || k >= 1) return '';
+    const blobs = [0, 1, 2]
+      .map((j) => {
+        const q = Math.max(0, Math.min(1, k * 1.4 - j * 0.2));
+        return `<i style="left:${32 + j * 18}%;translate:0 ${(-80 * q).toFixed(0)}px;scale:${(0.6 + q * 1.4).toFixed(2)};opacity:${(0.9 * (1 - q)).toFixed(2)}"></i>`;
+      })
+      .join('');
+    return `<div class="burn-puff">${blobs}<b style="opacity:${(1 - k * k).toFixed(2)}">탔어요!</b></div>`;
   }
 
   private act(action: string): void {
@@ -509,6 +524,7 @@ export class FryView {
       if (!sameEta(shared.eta, eta)) void this.t.send({ type: 'eta', eta });
     }
     if (up.burnt.length) {
+      for (const i of up.burnt) this.burntAt[i] = performance.now();
       this.combo = 0;
       play('trash');
       this.say('바스켓이 타 버렸어요! 완료 후 10초 안에 건져요');
@@ -687,7 +703,7 @@ export class FryView {
           const smoke = now - b.doneAt > bal.fryer.grace - 4 ? '<i class="smoke"></i><i class="smoke s2"></i>' : '';
           froth = `<div class="froth ${now >= b.doneAt ? 'boil' : ''}" style="--heat:${heat.toFixed(2)}"><i></i><i></i><i></i><i></i><i></i></div>${smoke}`;
         }
-        return `<div class="bcol ${cls}" data-drop="basket:${i}"><div class="basket" ${src}>${this.basketArt(b.item, b.qty, this.cookLevel(b))}</div>${froth}<div class="ctrl">${status}</div></div>`;
+        return `<div class="bcol ${cls}" data-drop="basket:${i}"><div class="basket" ${src}>${this.basketArt(b.item, b.qty, this.cookLevel(b))}</div>${froth}${this.burnPuff(i)}<div class="ctrl">${status}</div></div>`;
       })
       .join('');
     setHtml(this.els.fryer, `<div class="fryer"><div class="fr-top">FRYER</div><div class="bcols">${baskets}</div><div class="oil" data-drop="oil"><div class="bubbles"></div></div></div>`);
