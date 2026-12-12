@@ -100,11 +100,14 @@ export class FryView {
     root.classList.add('fry');
     for (const name of ['card', 'broiler', 'phu', 'fryer', 'hold', 'chute', 'freezer']) this.els[name] = el('div', `obj obj-${name}`, root);
     this.els.msg = el('div', 'board-msg fry-msg', root);
+    this.els.crumbs = el('div', 'crumb-layer', root);
+    this.els.skim = el('div', 'skimmer', root);
+    this.els.skim.title = '거름망: 누른 채 기름 위 찌꺼기를 훑어요';
     root.addEventListener('pointerdown', (ev) => this.onDown(ev), true);
     window.addEventListener('pointermove', (ev) => this.onMove(ev));
     window.addEventListener('pointerup', (ev) => this.onUp(ev));
     // 터치가 취소되면(전화·알림 등) 든 물건을 내려놓습니다.
-    window.addEventListener('pointercancel', () => this.active && this.carry && this.endCarry());
+    window.addEventListener('pointercancel', () => (this.skim ? this.endSkim() : this.active && this.carry && this.endCarry()));
     window.addEventListener('contextmenu', (ev) => {
       if (this.active && this.carry) {
         ev.preventDefault();
@@ -121,6 +124,54 @@ export class FryView {
     const up = this.t.state().owned.upgrades;
     this.state = createFry(BALANCE, BALANCE.broiler.lanes + (up.broilerLane ?? 0), BALANCE.fryer.baskets + (up.fryerBasket ?? 0));
     this.endCarry();
+    this.crumbs = [];
+    this.skimmed = 0;
+    this.drawCrumbs();
+  }
+
+  /** 기름 위 튀김 찌꺼기(보기만, 점수 영향 없음). 한가할 때 거름망으로 건져요. */
+  private crumbs: { x: number; y: number; k: number }[] = [];
+  private crumbKey = 0;
+  private skim: { n: number } | null = null;
+  /** 오늘 건진 찌꺼기 수 */
+  skimmed = 0;
+
+  private addCrumb(): void {
+    if (this.crumbs.length >= 6 || Math.random() > 0.5) return;
+    this.crumbs.push({ x: 652 + Math.random() * 274, y: 452 + Math.random() * 58, k: this.crumbKey++ });
+    this.drawCrumbs();
+  }
+
+  /** 점검용: 찌꺼기 4개 */
+  messy(): void {
+    for (let i = 0; i < 4 && this.crumbs.length < 6; i++) this.crumbs.push({ x: 670 + i * 75, y: 465 + (i % 2) * 30, k: this.crumbKey++ });
+    this.drawCrumbs();
+  }
+
+  private drawCrumbs(): void {
+    this.els.crumbs.innerHTML = this.crumbs.map((m) => `<i class="fcrumb" style="left:${m.x.toFixed(0)}px;top:${m.y.toFixed(0)}px;rotate:${(m.k * 61) % 360}deg"></i>`).join('');
+    this.els.skim.classList.toggle('want', this.crumbs.length >= 3);
+  }
+
+  private skimAt(cx: number, cy: number): void {
+    const r = this.root.getBoundingClientRect();
+    const sc = r.width / 1280;
+    const p = { x: (cx - r.left) / sc, y: (cy - r.top) / sc };
+    this.els.skim.style.transform = `translate(${(p.x - 655).toFixed(0)}px, ${(p.y - 335).toFixed(0)}px)`;
+    const before = this.crumbs.length;
+    this.crumbs = this.crumbs.filter((m) => Math.hypot(m.x - p.x, m.y - p.y) > 34);
+    if (this.crumbs.length === before) return;
+    this.skim!.n += before - this.crumbs.length;
+    this.skimmed += before - this.crumbs.length;
+    play('place');
+    this.drawCrumbs();
+    if (this.crumbs.length === 0) this.kit.pop(this.skim!.n >= 2 ? `기름이 맑아졌어요! ×${this.skim!.n}` : '말끔!', cx, cy - 40, 'gold');
+  }
+
+  private endSkim(): void {
+    this.skim = null;
+    this.els.skim.classList.remove('held');
+    this.els.skim.style.transform = '';
   }
 
   private now(): number {
@@ -180,6 +231,14 @@ export class FryView {
 
   private onDown(ev: PointerEvent): void {
     if (ev.button !== 0) return;
+    if (!this.carry && (ev.target as HTMLElement).closest('.skimmer')) {
+      ev.stopPropagation();
+      ev.preventDefault();
+      this.skim = { n: 0 };
+      this.els.skim.classList.add('held');
+      this.skimAt(ev.clientX, ev.clientY);
+      return;
+    }
     if (this.carry) {
       ev.stopPropagation();
       ev.preventDefault();
@@ -261,6 +320,10 @@ export class FryView {
   }
 
   private onMove(ev: PointerEvent): void {
+    if (this.skim) {
+      this.skimAt(ev.clientX, ev.clientY);
+      return;
+    }
     const c = this.carry;
     if (!c || !this.active) return;
     if (Math.hypot(ev.clientX - c.startX, ev.clientY - c.startY) > 8) c.moved = true;
@@ -353,6 +416,11 @@ export class FryView {
   }
 
   private onUp(ev: PointerEvent): void {
+    if (this.skim) {
+      if (this.skim.n === 0 && this.crumbs.length === 0) this.say('기름이 깨끗해요');
+      this.endSkim();
+      return;
+    }
     const c = this.carry;
     if (!c || !c.held || !this.active) return;
     c.held = false;
@@ -451,6 +519,7 @@ export class FryView {
         const crisp = tk === 'bin' && !!c.crisp;
         if (this.dispatch({ type: 'basket.lift', basket: i, to: tk, room: tk === 'phu' ? this.phuRoom(item) : undefined, ...(crisp ? { crisp } : {}) })) {
           this.kit.land(cx, cy, '#f6d36b', 10);
+          this.addCrumb();
           // 다 익은 뒤 2초 안 = PERFECT(콤보), 5초 안 = 좋아요, 그 뒤 = 아슬아슬
           if (late < 2) {
             this.combo++;

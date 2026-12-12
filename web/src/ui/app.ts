@@ -154,7 +154,7 @@ export class App {
     };
     this.fry = new FryView(this.els.fryRoot, this.t, kit);
     this.counter = new CounterView(this.els.counterRoot, this.t, kit);
-    this.debug = new DebugPanel(stage, this.local, { view: () => this.view, setView: (r) => this.setView(r), coachAll: (on) => (on === undefined ? this.coachAll : (this.coachAll = on)), messy: () => this.board.messy() });
+    this.debug = new DebugPanel(stage, this.local, { view: () => this.view, setView: (r) => this.setView(r), coachAll: (on) => (on === undefined ? this.coachAll : (this.coachAll = on)), messy: () => (this.board.messy(), this.fry.messy()) });
     const dbg = el('button', 'dbg-open', stage);
     this.dbgBtn = dbg;
     dbg.textContent = '개발자 도구';
@@ -998,6 +998,7 @@ export class App {
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
     if (h.influencers) parts.push(`인플루언서 업로드 <b>${h.influencers}번</b> · 친구들이 찾아왔어요`);
     if (this.board.wiped >= 3) parts.push(`행주로 닦은 자국 <b>${this.board.wiped}개</b> · 반짝반짝 주방`);
+    if (this.fry.skimmed >= 3) parts.push(`거름망으로 건진 찌꺼기 <b>${this.fry.skimmed}개</b> · 맑은 기름`);
     const g = r ? dailyGoal(r.day, r.stats, this.t.state().mode) : null;
     const streak = g && r ? this.goalStreak(r.day, goalFinal(g)) : 0;
     const goal = g ? `<div class="rc-goal ${goalFinal(g) ? 'ok' : 'no'}">${goalFinal(g) ? '🎯 오늘의 목표 달성!' : '오늘의 목표는 아쉽게'} · ${esc(g.text)}${g.need ? ` (${g.cur}/${g.need})` : ''}${streak >= 2 ? ` <span class="rc-streak">🔥 ${streak}일 연속</span>` : ''}</div>` : '';
