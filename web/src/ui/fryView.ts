@@ -135,6 +135,9 @@ export class FryView {
   private skim: { n: number } | null = null;
   /** 다 치웠을 때(동료 AI 한마디) */
   onClean: (() => void) | null = null;
+  get crumbCount(): number {
+    return this.crumbs.length;
+  }
   /** 오늘 건진 찌꺼기 수 */
   skimmed = 0;
 

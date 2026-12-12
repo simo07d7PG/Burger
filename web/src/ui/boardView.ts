@@ -68,6 +68,9 @@ export class BoardView {
   private carry: Carry | null = null;
   /** 다 치웠을 때(동료 AI 한마디) */
   onClean: (() => void) | null = null;
+  get messCount(): number {
+    return this.mess.length;
+  }
   /** 오늘 최고 콤보(정산 하이라이트) */
   bestCombo = 0;
   private combo = 0;

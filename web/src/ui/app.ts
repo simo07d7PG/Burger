@@ -878,6 +878,11 @@ export class App {
     if (allowed && this.coachOn && !talking) {
       hint = delivLearn ? this.delivLearnHint(s, nudge || this.coachAll) : this.view === 'board' ? boardHint(this.board.state, s, s.time) : this.view === 'fry' ? fryHint(this.fry.state, s, s.time) : counterHint(this.counter.state, s);
     }
+    // 할 일이 없고 자국·찌꺼기가 쌓였으면 정리 안내(점수 영향 없음)
+    if (!hint && allowed && this.coachOn && !talking && !delivLearn && s.phase === 'open') {
+      if (this.view === 'board' && this.board.messCount >= 3) hint = { sel: '.rag', text: '한가할 땐 행주를 누른 채 소스 자국을 문질러 닦아요', to: '.splat', idle: true };
+      else if (this.view === 'fry' && this.fry.crumbCount >= 3) hint = { sel: '.skimmer', text: '한가할 땐 거름망을 누른 채 기름 위 찌꺼기를 훑어요', to: '.fcrumb', idle: true };
+    }
     let root: HTMLElement = this.view === 'board' ? this.els.boardRoot : this.view === 'fry' ? this.els.fryRoot : this.els.counterRoot;
     if (allowed && this.coachOn && !talking && this.solo) {
       const hints: Record<Role, Hint | null> = {
