@@ -192,6 +192,7 @@
 .stage.menu .coach, .stage.menu .chatter, .stage.menu .rush-banner { display: none; }
 /* 색만으로 구분하지 않도록 모양도 함께 */
 .z-red .tk-head .sos::before { content: '⏰'; font-size: .8em; margin-right: 2px; }
+.z-yellow .tk-head .sos::before { content: '⏳'; font-size: .8em; margin-right: 2px; } /* 색만으로 구분하지 않게(색약 배려) */
 .drawer.warn .dlabel::after { content: ' !'; color: #f0b400; font-weight: 800; }
 .drawer.old .dlabel::after { content: ' ⚠'; color: #ff6a5a; }
 /* 작은 화면(휴대폰 가로): 작은 글씨를 키움 */
