@@ -62,6 +62,13 @@ export function itemIcon(kind: string): string {
  * 카운터 작업대: 1인칭으로 손님을 마주 보는 계산대.
  * 말풍선의 주문을 POS로 끌어 입력하고, 음료·콘을 노즐 아래 대고 채우고, 전달대 물건을 쟁반·봉투에 담아 손님에게 건넵니다.
  */
+/** 오늘의 이벤트 포스터(창밖 벽): 비·축제는 풍경으로, 나머지는 붙여 둔 종이로 보여요 */
+const EV_POSTER: Record<string, string> = {
+  sale: '<div class="ev-poster p-sale"><b>재료 특가</b><span>오늘 20% ↓</span></div>',
+  critics: '<div class="ev-poster p-critics"><b>평론가 주간</b><span>★ 맛 평가 중 ★</span></div>',
+  tasting: '<div class="ev-poster p-tasting"><b>신메뉴 시식</b><span>오늘의 버거 +300원</span></div>',
+};
+
 export class CounterView {
   state: CounterState = createCounter();
   /** 전달대에서 이미 본 물건 id(새로 넘어온 것 연출용) */
@@ -831,7 +838,7 @@ export class CounterView {
     const ready = Object.values(shared.orders).filter((o) => o.state === 'open').length;
     setHtml(
       this.els.window,
-      `<div class="front-window" data-drop="handoff"><div class="backdrop ${shared.event ? `ev-${shared.event}` : ''}"><div class="weather"></div><div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
+      `<div class="front-window" data-drop="handoff"><div class="backdrop ${shared.event ? `ev-${shared.event}` : ''}"><div class="weather"></div>${EV_POSTER[shared.event ?? ''] ?? ''}<div class="door"></div><div class="menu-board"><b>BURGER TOWN</b><span>주문 ${ready}건 준비 중</span></div></div>
         <div class="queue">${queue}</div><div class="front ${leaving ? 'arriving' : ''}">${front}</div>${leaving}<div class="hand-zone">여기로 건네요</div></div>`,
     );
 
