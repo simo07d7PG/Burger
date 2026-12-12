@@ -15,6 +15,14 @@ describe('오늘의 목표', () => {
     expect(goalFinal(nf)).toBe(true);
     st.ordersFailed = 1;
     expect(goalFinal(dailyGoal(4, st, 'ai')!)).toBe(false);
+    // 버림 N개 이하: 넘는 순간 실패, 넘지 않고 마감하면 달성
+    const w = dailyGoal(5, st, 'ai')!;
+    expect(w.id).toBe('waste');
+    st.wasted = w.need;
+    expect(goalFinal(dailyGoal(5, st, 'ai')!)).toBe(true);
+    st.wasted = w.need + 1;
+    expect(goalFinal(dailyGoal(5, st, 'ai')!)).toBe(false);
+    expect(dailyGoal(6, st, 'ai')!.id).toBe('team');
     // 혼자 하기에는 무전 부탁 목표가 없어요
     for (let d = 2; d < 12; d++) expect(dailyGoal(d, st, 'solo')!.id).not.toBe('team');
     // 혼자 하기는 손님이 적어 수치를 낮춰요

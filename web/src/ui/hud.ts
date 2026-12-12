@@ -72,6 +72,6 @@ export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs
 function goalBadge(s: SharedState): string {
   const g = dailyGoal(s.day, s.dayStats, s.mode);
   if (!g) return '';
-  const label = g.need === 0 ? (g.lost ? '✗' : '○') : g.done ? '✓' : `${g.cur}/${g.need}`;
+  const label = g.cap ? (g.lost ? '✗' : `버림 ${g.cur}/${g.need}`) : g.need === 0 ? (g.lost ? '✗' : '○') : g.done ? '✓' : `${g.cur}/${g.need}`;
   return `<span class="chalk-goal ${g.done ? 'done' : g.lost ? 'lost' : ''}" title="오늘의 목표: ${esc(g.text)}">목표 ${label}</span>`;
 }
