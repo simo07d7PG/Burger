@@ -643,7 +643,7 @@ export class App {
     const aiOn = this.mode === 'online' ? this.onlineBots(s) : this.local.bots.enabled;
     renderChalk(this.els.chalk, s);
     ambient(
-      s.phase === 'open' && !(this.mode !== 'online' && this.local.paused) ? s.line.length / 6 : null,
+      s.phase === 'open' && !(this.mode !== 'online' && this.local.paused) ? s.line.length / 6 + (this.inRush ? 0.4 : 0) : null,
       // 튀기는 바스켓(크게) + 패티가 지나가는 브로일러 레인(작게)
       this.view === 'fry' ? this.fry.state.baskets.filter((b) => b.state === 'cooking').length / 2 + this.fry.state.lanes.filter((l) => l.length > 0).length * 0.25 : 0,
     );
@@ -767,9 +767,12 @@ export class App {
   }
 
   /** 점심·저녁 러시: 시작할 때 알리고, 끝나면 그 구간 성적을 보여 줍니다. */
+  /** 지금 러시 중(배경 웅성거림을 키움) */
+  private inRush = false;
   private rush: { day: number; idx: number; startDone: number; startFailed: number; startSos: number; showUntil: number } = { day: 0, idx: -1, startDone: 0, startFailed: 0, startSos: 0, showUntil: 0 };
   private renderRush(s: SharedState): void {
     const box = this.els.rush;
+    this.inRush = false;
     if (s.phase !== 'open' && s.phase !== 'closing') {
       box.classList.add('hidden');
       this.rush.idx = -1;
@@ -790,6 +793,7 @@ export class App {
     waves.forEach((w, k) => {
       if (s.clock >= w.from) idx = s.clock < w.to ? 2 * k : 2 * k + 1;
     });
+    this.inRush = idx >= 0 && idx % 2 === 0;
     // 중간에 들어온 경우(디버그 시간 이동 등)에도 지금부터 성적을 셉니다.
     if (this.rush.idx === -1 && idx >= 0) this.rush = { ...this.rush, startDone: st.ordersDone, startFailed: st.ordersFailed, startSos: st.sosTotal };
     if ((idx !== this.rush.idx && this.rush.idx !== -1) || (this.rush.idx === -1 && idx >= 0 && idx % 2 === 0 && s.clock - waves[idx / 2].from < 2)) {
