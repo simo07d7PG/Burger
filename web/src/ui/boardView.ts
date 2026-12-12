@@ -767,6 +767,9 @@ export class BoardView {
           const age = oldest ? now - oldest.enteredAt : 0;
           const ts = this.tossed[si];
           const toss = ts ? tossHtml(chip(ts.type, 'l'), ts.t) : '';
+          // 다 익은 같은 종류 패티가 프라이에서 기다리는데 칸이 꽉 찼어요(바스켓 패티는 10초 뒤 타요)
+          const doneAt = slot.type ? shared.eta?.[slot.type] : undefined;
+          const jammed = doneAt !== undefined && doneAt <= now && slot.patties.length >= ph.capacity;
           const stage = !oldest ? '' : age <= ph.freshSeconds ? 'fresh' : age <= ph.warnSeconds ? 'warn' : 'old';
           const left = oldest && ph.holdSeconds > 0 ? Math.max(0, Math.ceil(ph.holdSeconds - age)) : null;
           const patties = slot.patties.map((_p, i) => `<span class="pp" style="--i:${i}">${chip(slot.type!, 'l')}</span>`).join('');
@@ -776,7 +779,7 @@ export class BoardView {
             <div class="pile">${patties}${toss}</div>
             <div class="dlabel">${slot.type ? esc(ingName(slot.type)) : '빈 트레이'}</div>
             ${left !== null ? `<div class="timer"><i style="width:${(left / ph.holdSeconds) * 100}%"></i></div>` : ''}
-            ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : ''}
+            ${left !== null && left <= 20 ? `<div class="expire-tag">${left}초 뒤 폐기</div>` : jammed ? '<div class="expire-tag jam-tag">새 패티가 못 들어와요 · 먼저 써요</div>' : ''}
             ${stage === 'old' ? '<div class="smoke"></div>' : ''}
           </div>`;
         })
