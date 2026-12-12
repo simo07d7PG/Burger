@@ -221,9 +221,10 @@ export class App {
       const sos = (o.closedAt ?? s.time) - o.createdAt;
       if (!r.errors.length && (this.hl.fastest === null || sos < this.hl.fastest.sos)) this.hl.fastest = { id: o.id, sos };
       if (o.kind === 'critic' && r.zone === 'green' && !r.errors.length) this.hl.critics++;
-      const critic = o.kind === 'critic' ? (r.zone === 'green' && !r.errors.length ? ' <span class="good">평론가 만족 ★</span>' : ' <span class="bad">평론가 불만</span>') : '';
+      const critic = o.kind === 'critic' ? (r.zone === 'green' && !r.errors.length ? ' <span class="good">평론가 만족 ★</span>' : ' <span class="bad">평론가 불만</span>') : o.kind === 'influencer' && r.perfect ? ' <span class="good">인플루언서 업로드 · 친구들 방문</span>' : '';
       this.log.push(`<i class="dot z-${r.zone}"></i>${o.id} ${CHANNEL_NAME[o.channel]} <b>+${won(r.revenue + r.tip + r.freshBonus)}</b>${err}${critic}`);
-      this.chat('counter', r.errors.length ? 'oops' : o.kind === 'critic' ? 'critic' : 'served');
+      if (o.kind === 'influencer' && r.perfect) this.chat(null, 'influencer', true);
+      else this.chat('counter', r.errors.length ? 'oops' : o.kind === 'critic' ? 'critic' : 'served');
       play('ding');
     } else if (e.type === 'order.failed') {
       this.log.push(`<i class="dot z-over"></i><span class="bad">${e.orderId} 시간 초과</span>`);
