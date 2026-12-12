@@ -83,6 +83,8 @@ export class App {
   private retryAt = 0;
   private reportAt = 0;
   private lastPhase = '';
+  /** 오늘의 이벤트 한마디를 한 날(영업 시작 몇 초 뒤 AI 동료가 무전) */
+  private evChatDay = -1;
   /** 준비 중에 장비가 바뀌면(점검 패널 등) 작업대를 다시 차리기 위한 표식 */
   private prepKey = '';
   private pendingResume: { role: Role; state: unknown } | null = null;
@@ -660,6 +662,11 @@ export class App {
       s.event === 'rain',
     );
     // 오늘의 목표를 영업 중에 채우면 그 순간 팡파르 + 칠판에서 반짝
+    if (s.phase === 'open' && s.event && this.evChatDay !== s.day && s.clock > 4) {
+      this.evChatDay = s.day;
+      const key = `ev_${s.event}` as keyof typeof CHATTER;
+      if (key in CHATTER) this.chat(null, key, true);
+    }
     if (s.phase === 'open' && this.goalDay !== s.day && dailyGoal(s.day, s.dayStats, s.mode)?.done) {
       this.goalDay = s.day;
       play('fanfare');
