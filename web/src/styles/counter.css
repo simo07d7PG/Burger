@@ -386,3 +386,9 @@
 .p-sale { background: #ffe14d; color: #c0261b; }
 .p-critics { background: #f4efe2; color: #2b1810; rotate: 3deg; border-top: 4px double #2b1810; }
 .p-tasting { background: #fff; color: #2f7d32; border: 2px dashed #2f7d32; }
+/* R217: 비 오는 날 손님 우산 */
+.umb { position: absolute; pointer-events: none; z-index: 2; }
+.head.small .umb { left: 2px; top: -22px; width: 64px; height: 30px; border-radius: 32px 32px 0 0; background: repeating-conic-gradient(from 270deg at 50% 100%, #3a7bd5 0 22.5deg, #5b9bf0 0 45deg); scale: .55; rotate: -14deg; transform-origin: 50% 100%; }
+.head.small .umb::after { content: ''; position: absolute; left: 31px; top: 28px; width: 2px; height: 18px; background: #333; }
+.cust > .umb { z-index: 0; left: -70px; top: 10px; width: 110px; height: 50px; border-radius: 55px 55px 0 0; background: repeating-conic-gradient(from 270deg at 50% 100%, #e5392b 0 22.5deg, #f06a5d 0 45deg); rotate: -18deg; }
+.cust > .umb::after { content: ''; position: absolute; left: 54px; top: 48px; width: 3px; height: 90px; background: #333; border-radius: 0 0 4px 4px; }

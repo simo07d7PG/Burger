@@ -785,9 +785,10 @@ export class CounterView {
     // 손님 창: 맨 앞 손님 얼굴(기다림 표정)과 말풍선. 말풍선의 줄을 POS로 끌어 입력합니다.
     const cust = shared.line[0];
     const patience = BALANCE.line.patience * (cust?.kind === 'rush' ? EVENTS.customers.rush.patienceMult : cust?.kind === 'kid' ? EVENTS.customers.kid.patienceMult : cust?.kind === 'regular' ? EVENTS.customers.regular.patienceMult : 1);
+    const umb = shared.event === 'rain' ? '<i class="umb"></i>' : ''; // 비 오는 날 손님은 우산을 들고 와요
     const queue = shared.line
       .slice(1)
-      .map((q, i) => `<span class="head small ${q.kind ? `k-${q.kind}` : ''}" style="--hair:${HAIR[q.id % HAIR.length]};--skin:${SKIN[q.id % SKIN.length]};--i:${i}"><i class="eyes"></i><i class="mouth"></i>${q.kind ? '<i class="acc"></i>' : ''}</span>`)
+      .map((q, i) => `<span class="head small ${q.kind ? `k-${q.kind}` : ''}" style="--hair:${HAIR[q.id % HAIR.length]};--skin:${SKIN[q.id % SKIN.length]};--i:${i}"><i class="eyes"></i><i class="mouth"></i>${q.kind ? '<i class="acc"></i>' : ''}${umb}</span>`)
       .join('');
     let front = '<div class="nobody">손님을 기다리는 중…</div>';
     if (cust) {
@@ -804,7 +805,7 @@ export class CounterView {
       // 주문을 다 찍으면 손님이 카드를 내밀어요: POS로 끌어 긁으면 결제(결제 버튼도 그대로)
       const allIn = cust.request.every(inPos) && s.posChannel === cust.channel && s.pos.length > 0;
       const card = allIn ? `<div class="pay-card" data-src="card" style="--cc:${['#2a6fd6', '#d6492a', '#2a9d4b', '#7a3fd6'][cust.id % 4]}"><i></i><b>CARD</b></div>` : '';
-      front = `${card}<div class="cust ${mood} ${k ? `k-${k}` : ''}">${pals}${kidArt}<span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i>${k ? '<i class="acc"></i><i class="acc2"></i>' : ''}</span><i class="body"></i>${tag}
+      front = `${card}<div class="cust ${mood} ${k ? `k-${k}` : ''}">${pals}${kidArt}<span class="head big" style="--hair:${HAIR[cust.id % HAIR.length]};--skin:${SKIN[cust.id % SKIN.length]}"><i class="eyes"></i><i class="mouth"></i><i class="brow"></i>${k ? '<i class="acc"></i><i class="acc2"></i>' : ''}</span><i class="body"></i>${umb}${tag}
         <div class="patience"><i style="width:${Math.max(0, 100 - (wait / patience) * 100)}%"></i></div></div>
         <div class="bubble">${cust.usual ? `<div class="usual-say">늘 먹던 걸로요!</div><div class="reqs polaroid">${bubble}</div>` : `<div class="reqs">${bubble}</div>`}<div class="req ch ${s.pos.length && s.posChannel === cust.channel ? 'in' : ''}" data-src="req:ch">${cust.channel === 'dine' ? '여기서 먹을게요' : '포장해 주세요'}</div></div>`;
     }
