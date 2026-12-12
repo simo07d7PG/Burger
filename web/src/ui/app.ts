@@ -997,6 +997,7 @@ export class App {
     if (h.combo >= 2) parts.push(`최고 콤보 <b>×${h.combo}</b>`);
     if (h.critics) parts.push(`평론가 만족 <b>${h.critics}명</b>`);
     if (h.influencers) parts.push(`인플루언서 업로드 <b>${h.influencers}번</b> · 친구들이 찾아왔어요`);
+    if (this.board.wiped >= 3) parts.push(`행주로 닦은 자국 <b>${this.board.wiped}개</b> · 반짝반짝 주방`);
     const g = r ? dailyGoal(r.day, r.stats, this.t.state().mode) : null;
     const streak = g && r ? this.goalStreak(r.day, goalFinal(g)) : 0;
     const goal = g ? `<div class="rc-goal ${goalFinal(g) ? 'ok' : 'no'}">${goalFinal(g) ? '🎯 오늘의 목표 달성!' : '오늘의 목표는 아쉽게'} · ${esc(g.text)}${g.need ? ` (${g.cur}/${g.need})` : ''}${streak >= 2 ? ` <span class="rc-streak">🔥 ${streak}일 연속</span>` : ''}</div>` : '';
