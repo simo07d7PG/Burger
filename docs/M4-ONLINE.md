@@ -78,3 +78,14 @@ npm run server   # http://localhost:8787 — 같은 주소를 3명이 열면 됨
 ```
 
 배포할 때는 `npm ci && npm run build` 뒤 `npm run server`를 시작 명령으로 두면 됩니다. 아티팩트(정적 페이지)에서 서버에 붙게 하려면 빌드 때 `VITE_SERVER_URL=https://서버주소`를 넣습니다(아티팩트 페이지가 외부 WebSocket을 허용하는지는 배포 뒤 확인 필요). 서버를 찾지 못하면 로비의 온라인 버튼이 "서버 배포 후"로 꺼져 있습니다.
+
+## 8. 배포 준비 파일 (2026-12-12)
+
+저장소 루트의 `Dockerfile` 하나로 정적 게임과 WebSocket 서버가 8080 포트에 함께 뜹니다(`npm ci` → `npm run build` → `npm start`). 깨끗한 폴더에서 같은 순서로 설치·빌드·실행해 `/health`와 게임 페이지가 뜨는 것을 확인했습니다. 방은 서버 메모리에 있으므로 인스턴스는 1대로 둡니다.
+
+| 호스팅 | 파일 | 올리는 법 |
+| --- | --- | --- |
+| Fly.io | `fly.toml` (도쿄 nrt, 256MB, 안 쓰면 자동 정지) | `fly launch --copy-config --no-deploy` → `fly deploy` |
+| Render | `render.yaml` (free, Docker) | 대시보드 New → Blueprint → 이 저장소 |
+
+배포 뒤 서버 주소를 `VITE_SERVER_URL`로 넣어 아티팩트를 다시 빌드하면 로비의 온라인 버튼이 켜집니다.

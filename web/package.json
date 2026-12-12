@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "balance": "vitest run --config vitest.balance.config.ts --silent=false",
-    "server": "tsx server/index.ts"
+    "server": "tsx server/index.ts",
+    "start": "tsx server/index.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
