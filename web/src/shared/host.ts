@@ -529,7 +529,10 @@ export class Host {
         return { ok: true };
       case 'stat.waste':
         s.dayStats.wasted += op.qty;
-        if (op.burnt) s.dayStats.burnt = (s.dayStats.burnt ?? 0) + 1;
+        if (op.burnt) {
+          s.dayStats.burnt = (s.dayStats.burnt ?? 0) + 1;
+          s.dayStats.burntWaste = (s.dayStats.burntWaste ?? 0) + op.qty;
+        }
         return { ok: true };
       case 'ping':
         const ping = { from: playerId, kind: op.kind, at: s.time, ...(op.need?.length ? { need: op.need } : {}) };

@@ -1071,7 +1071,7 @@ export class App {
       [st.ordersFailed * 3, '늦어지는 주문은 화면 맨 위부터, 무전기로 동료에게 급하다고 알려요'],
       [total ? (st.zones.red / total) * 8 : 0, '늦은 주문이 많았어요. 준비 시간에 번·패티·감자를 미리 해 두세요'],
       [st.itemErrors * 1.5, '빠진 것·잘못 담긴 것이 있었어요. 전달 전에 영수증을 한 번 더 봐요'],
-      [(st.wasted - (st.expired ?? 0)) * 0.6, '버린 음식이 많았어요. 주문 화면을 보고 필요한 만큼만 만들어요'],
+      [(st.wasted - (st.expired ?? 0) - (st.burntWaste ?? 0)) * 0.6, '버린 음식이 많았어요. 주문 화면을 보고 필요한 만큼만 만들어요'],
       [(st.burnt ?? 0) * 2, `바스켓이 ${st.burnt ?? 0}번 탔어요. "삐삐" 소리가 나면 10초 안에 건져요${this.view === 'fry' ? '' : ' (프라이 자리)'}`],
       [
         (st.expired ?? 0) * 0.6,

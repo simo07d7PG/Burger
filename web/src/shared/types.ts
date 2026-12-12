@@ -71,6 +71,8 @@ export interface DayStats {
   expired?: number;
   /** 타 버린 바스켓 수(그 안의 양은 wasted에 포함) */
   burnt?: number;
+  /** 탄 바스켓에서 버린 양(wasted에 포함) */
+  burntWaste?: number;
 }
 
 export interface Player { id: string; name: string; role: Role | null; bot: boolean; ready: boolean }

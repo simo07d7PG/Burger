@@ -293,6 +293,7 @@ describe('탄 바스켓 집계', () => {
     h.apply('p1', { type: 'stat.waste', ingredientId: 'fries', qty: 1 });
     expect(h.state.dayStats.wasted).toBe(4);
     expect(h.state.dayStats.burnt).toBe(1);
+    expect(h.state.dayStats.burntWaste).toBe(3);
   });
 });
 
