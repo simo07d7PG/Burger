@@ -28,13 +28,27 @@ function newCode(): string {
 }
 
 const http = createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', 'http://x');
+  let url: URL;
+  try {
+    url = new URL(req.url ?? '/', 'http://x');
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
     res.end(JSON.stringify({ ok: true, burger: true, rooms: rooms.size }));
     return;
   }
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '') || 'index.html';
+  // 깨진 %인코딩(예: /%E0%A4%A)은 decodeURIComponent가 던져요. 그대로 두면 서버 전체가 꺼집니다.
+  let path: string;
+  try {
+    path = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
+  const rel = normalize(path).replace(/^([/\\])+/, '') || 'index.html';
   if (rel.includes('..')) {
     res.writeHead(400).end();
     return;
@@ -42,10 +56,15 @@ const http = createServer(async (req, res) => {
   let file = join(DIST, rel);
   try {
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    res.end(await readFile(file));
+    // assets/는 파일 이름에 해시가 붙어 바뀌면 이름도 바뀌어요 → 1년 캐시. index.html은 항상 새로 받아 새 버전을 바로 씁니다.
+    const cache = rel.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    // 파일을 다 읽은 뒤에 머리를 씁니다(읽다 실패하면 404를 쓸 수 있게 — 먼저 200을 쓰면 서버가 꺼졌어요).
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': cache, 'x-content-type-options': 'nosniff' });
+    res.end(body);
   } catch {
-    res.writeHead(404).end('not found');
+    if (!res.headersSent) res.writeHead(404).end('not found');
+    else res.end();
   }
 });
 
