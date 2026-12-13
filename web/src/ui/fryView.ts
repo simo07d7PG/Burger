@@ -31,6 +31,7 @@ interface Carry {
   lanes?: number[];
   /** 다 튀긴 감자 바스켓을 통 위에서 위아래로 털기(선택: 더 오래 바삭) */
   drain?: Wiggle;
+  drainN?: number;
   crisp?: boolean;
   /** 사이드 받침을 든 채 지나간 종류(쓸어 보내기) */
   picks?: string[];
@@ -403,7 +404,12 @@ export class FryView {
       const b = this.state.baskets[Number(arg)];
       if (b?.state === 'cooking' && b.item === 'fries' && this.now() >= b.doneAt && this.kit.attrAt(ev.clientX, ev.clientY, 'drop', this.root) === 'bin') {
         c.drain ??= new Wiggle('y', 14);
-        if (c.drain.feed(ev.clientX, ev.clientY) >= SHAKES) {
+        const before = c.drainN ?? 0;
+        const n = c.drain.feed(ev.clientX, ev.clientY);
+        c.drainN = n;
+        // 털 때마다 기름 몇 방울이 통으로 떨어져요(손맛용, 점수와 무관).
+        if (n > before && n < SHAKES) this.kit.land(ev.clientX, ev.clientY + 30, '#e9b949', 2);
+        if (n >= SHAKES) {
           c.crisp = true;
           this.kit.land(ev.clientX, ev.clientY + 26, '#f2c94c', 8);
           this.kit.pop('탈탈! 바삭 유지', ev.clientX, ev.clientY - 40, 'gold');
