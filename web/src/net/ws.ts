@@ -8,6 +8,8 @@ import type { Transport } from './transport';
  * 온라인 통신. 공유 상태는 서버 호스트가 주인이고, 여기서는 받은 상태를 보여 주고 요청을 보냅니다.
  * 작업대는 각자 화면에서 바로 돌기 때문에(낙관적 적용) 조작이 지연 없이 반응합니다.
  */
+const STALE_MS = 8000;
+
 export class WsTransport implements Transport {
   playerId = '';
   room = '';
@@ -26,12 +28,14 @@ export class WsTransport implements Transport {
   private welcomeCb: (() => void) | null = null;
   /** 서버 시각 − 내 시각(초) */
   private offset = 0;
+  /** 마지막으로 서버 메시지를 받은 때(ms). 서버는 틱마다 상태를 보내니 오래 조용하면 죽은 연결이에요. */
+  private lastMsgAt = performance.now();
 
-  constructor(url: string, room: string, name: string) {
+  constructor(url: string, room: string, name: string, pid?: string) {
     this.ws = new WebSocket(url);
     this.ws.addEventListener('open', () => {
       this.status = 'open';
-      this.raw({ t: 'join', room, name });
+      this.raw({ t: 'join', room, name, ...(pid ? { pid } : {}) });
       this.raw({ t: 'time', t0: performance.now() / 1000 });
     });
     this.ws.addEventListener('message', (ev) => this.onMessage(JSON.parse(String(ev.data)) as ServerMsg));
@@ -57,7 +61,21 @@ export class WsTransport implements Transport {
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
   }
 
+  /** 열린 척하는 죽은 연결(휴대폰 잠금 뒤 등)을 끊고 'closed'로 바꿔 다시 접속하게 합니다. */
+  watchdog(now = performance.now()): void {
+    if (this.status !== 'open' || !this.playerId || now - this.lastMsgAt < STALE_MS) return;
+    this.status = 'closed';
+    for (const fn of this.waiting.values()) fn({ ok: false, error: 'closed' });
+    this.waiting.clear();
+    try {
+      this.ws.close();
+    } catch {
+      /* 무시 */
+    }
+  }
+
   private onMessage(msg: ServerMsg): void {
+    this.lastMsgAt = performance.now();
     switch (msg.t) {
       case 'welcome':
         this.playerId = msg.playerId;

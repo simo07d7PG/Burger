@@ -49,9 +49,29 @@ const http = createServer(async (req, res) => {
 
 const wss = new WebSocketServer({ server: http, path: '/ws' });
 
+// 휴대폰이 잠기거나 와이파이가 바뀌면 소켓이 '열린 채 죽어' 자리가 AI에게 넘어가지 않아요.
+// 15초마다 ping → 다음 차례까지 pong이 없으면 끊어서 room.leave가 불리게 합니다.
+const alive = new WeakMap<WebSocket, boolean>();
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (alive.get(ws) === false) {
+      ws.terminate();
+      continue;
+    }
+    alive.set(ws, false);
+    try {
+      ws.ping();
+    } catch {
+      /* 무시 */
+    }
+  }
+}, 15 * 1000);
+
 wss.on('connection', (ws: WebSocket) => {
   let room: Room | null = null;
   let id: string | null = null;
+  alive.set(ws, true);
+  ws.on('pong', () => alive.set(ws, true));
   ws.on('message', (data) => {
     const raw = data.toString();
     if (!room) {
@@ -72,7 +92,7 @@ wss.on('connection', (ws: WebSocket) => {
         rooms.set(r.code, r);
         r.start();
       }
-      const pid = r.join(ws, (msg.name || '손님').slice(0, 12));
+      const pid = r.join(ws, (msg.name || '손님').slice(0, 12), typeof msg.pid === 'string' ? msg.pid : undefined);
       if (pid) {
         room = r;
         id = pid;
@@ -82,7 +102,7 @@ wss.on('connection', (ws: WebSocket) => {
     room.handle(id!, raw);
   });
   ws.on('close', () => {
-    if (room && id) room.leave(id);
+    if (room && id) room.leave(id, ws);
   });
 });
 

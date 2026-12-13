@@ -96,4 +96,21 @@ describe('온라인 방', () => {
     expect(room.host.state.players.map((p) => p.name)).toEqual(['나']);
     expect(room.humans).toBe(1);
   });
+
+  it('죽은 연결을 서버가 아직 모를 때 자리 번호로 다시 붙으면 그 자리를 이어받고, 옛 연결의 끊김은 무시한다', () => {
+    const room = new Room('TAKE', 1);
+    const a = new FakeConn();
+    const ida = room.join(a, '손님')!;
+    room.join(new FakeConn(), '손님');
+    op(room, ida, 1, { type: 'ready', on: true });
+    const a2 = new FakeConn();
+    expect(room.join(a2, '손님', ida)).toBe(ida);
+    expect(a2.last('welcome')).toMatchObject({ playerId: ida, resume: null });
+    expect(room.humans).toBe(2);
+    room.leave(ida, a); // 옛 연결이 뒤늦게 닫힘
+    expect(room.humans).toBe(2);
+    expect(room.host.state.players.find((p) => p.id === ida)?.bot).toBeFalsy();
+    // 남의 자리 번호로는 이어받을 수 없어요(이름이 달라서)
+    expect(room.join(new FakeConn(), '다른이', ida)).not.toBe(ida);
+  });
 });

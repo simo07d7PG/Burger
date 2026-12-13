@@ -60,9 +60,24 @@ export class Room {
   }
 
   /** 입장. 같은 이름의 끊긴 자리가 있으면 그 자리를 돌려받습니다. */
-  join(conn: Conn, name: string): string | null {
+  join(conn: Conn, name: string, pid?: string): string | null {
     this.lastActive = Date.now();
-    const back = [...this.members.values()].find((m) => !m.conn && m.name === name);
+    // 자리 번호를 들고 왔는데 옛 연결이 아직 살아 있는 척하면(휴대폰 잠금 등) 그 연결을 밀어내고 이어서 앉아요.
+    const mine = pid ? this.members.get(pid) : undefined;
+    if (mine && mine.name === name && mine.conn) {
+      const old = mine.conn;
+      mine.conn = conn;
+      try {
+        old.close();
+      } catch {
+        /* 무시 */
+      }
+      // 작업대는 AI가 손대지 않았으니 이 기기에 있던 그대로 이어 갑니다(resume 없음).
+      this.send(conn, { t: 'welcome', playerId: mine.id, room: this.code, serverTime: this.host.state.time, resume: null });
+      this.broadcastState();
+      return mine.id;
+    }
+    const back = (mine && !mine.conn && mine.name === name ? mine : undefined) ?? [...this.members.values()].find((m) => !m.conn && m.name === name);
     if (back) {
       back.conn = conn;
       this.host.setConnected(back.id, true);
@@ -89,9 +104,11 @@ export class Room {
   }
 
   /** 끊김: 그 포지션은 마지막 작업대 상태에서 AI가 이어받습니다. */
-  leave(id: string): void {
+  leave(id: string, conn?: Conn): void {
     const m = this.members.get(id);
     if (!m) return;
+    if (conn && m.conn !== conn) return; // 이미 새 연결이 그 자리를 이어받았어요
+
     m.conn = null;
     this.host.setConnected(id, false);
     const role = this.host.state.players.find((p) => p.id === id)?.role;

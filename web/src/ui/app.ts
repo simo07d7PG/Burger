@@ -389,12 +389,14 @@ export class App {
 
   private goOnline(code: string): void {
     if (!this.server) return;
+    // 같은 방에 다시 붙을 때는 내 자리 번호를 들고 가요(서버가 아직 옛 연결을 붙잡고 있어도 그 자리로).
+    const pid = code === this.roomCode ? this.t.online?.playerId || undefined : undefined;
     this.t.online?.close();
     this.mode = 'online';
     this.solo = false;
     this.board.solo = this.fry.solo = this.counter.solo = false;
     this.netMsg = '연결 중…';
-    const ws = new WsTransport(this.server, code, this.name);
+    const ws = new WsTransport(this.server, code, this.name, pid);
     ws.onWelcome(() => {
       this.roomCode = ws.room;
       this.netMsg = '';
@@ -420,6 +422,7 @@ export class App {
   private netTick(s: SharedState): void {
     const ws = this.t.online;
     if (!ws) return;
+    ws.watchdog();
     if (ws.status === 'closed') {
       if (!this.roomCode) {
         // 방에 들어가기 전에 끊김(없는 방, 서버 꺼짐 등)

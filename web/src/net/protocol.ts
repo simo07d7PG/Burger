@@ -4,7 +4,7 @@ import type { Role, SharedState } from '../shared/types';
 
 /** 온라인 메시지(PLAN 8.7절). 모두 JSON. */
 export type ClientMsg =
-  | { t: 'join'; room: string; name: string }
+  | { t: 'join'; room: string; name: string; pid?: string }
   | { t: 'op'; seq: number; op: Op }
   | { t: 'station'; role: Role; state: unknown }
   | { t: 'time'; t0: number };
