@@ -99,7 +99,11 @@ export class BoardView {
     window.addEventListener('pointermove', (ev) => this.onMove(ev));
     window.addEventListener('pointerup', (ev) => this.onUp(ev));
     // 터치가 취소되면(전화·알림 등) 든 물건을 내려놓습니다.
-    window.addEventListener('pointercancel', () => (this.wipe ? this.endWipe() : this.carry && this.dropCarry()));
+    window.addEventListener('pointercancel', () => {
+      this.lever = null; // 취소된 손가락이 레버를 쥔 채로 남으면, 다음 마우스 움직임에 혼자 내려가요
+      if (this.wipe) this.endWipe();
+      else if (this.carry) this.dropCarry();
+    });
     window.addEventListener('contextmenu', (ev) => {
       if (this.carry) {
         ev.preventDefault();
