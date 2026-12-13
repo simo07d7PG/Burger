@@ -115,6 +115,21 @@ export class App {
     this.els.clock = el('div', 'wall-clock', this.els.scene);
     this.els.clock.title = '눌러서 잠깐 쉬기';
     this.els.clock.addEventListener('click', () => this.setPause(true));
+    // 아티팩트 화면(iframe) 밖에서 마우스를 놓으면 pointerup이 오지 않아 물건이 손에 붙어 다녀요.
+    // 누른 채였는데 버튼이 풀린 마우스 움직임이 오면, 밖에서 놓은 것으로 보고 들고 있던 걸 제자리로 돌려요.
+    let pressed = false;
+    window.addEventListener('pointerdown', () => (pressed = true), true);
+    window.addEventListener('pointerup', () => (pressed = false), true);
+    window.addEventListener(
+      'pointermove',
+      (ev) => {
+        if (!pressed || ev.pointerType !== 'mouse' || ev.buttons !== 0) return;
+        pressed = false;
+        window.dispatchEvent(new Event('pointercancel'));
+        stream(null);
+      },
+      true,
+    );
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) return;
       // 탭을 떠나면 rAF가 멈춰 붓는 소리가 계속 나고, 손에 든 물건도 '잡힌 채'로 남아요 → 놓은 것으로 처리
