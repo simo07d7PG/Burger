@@ -112,9 +112,14 @@ function tone(freq: number, dur: number, type: OscillatorType, delay = 0, vol = 
 /** 휴대폰(터치)에서는 몇몇 순간에 짧게 진동해 손맛을 더해요. 소리를 끄면 진동도 꺼져요. 지원 안 하는 기기는 무시. */
 const BUZZ: Partial<Record<Sfx, number | number[]>> = { error: [30, 40, 30], ding: 15, team: [12, 30, 12], trash: 25, fanfare: [20, 40, 20, 40, 40] };
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+/** 짧은 진동(딩)이 연달아 울리면 손이 웅웅거리기만 해요 → 180ms 안의 짧은 진동은 건너뛰어요(실수·팀워크·팡파르는 항상). */
+let lastBuzz = -1e9;
 function buzz(s: Sfx): void {
   const v = BUZZ[s];
   if (v === undefined || !coarse) return;
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (typeof v === 'number' && now - lastBuzz < 180) return;
+  lastBuzz = now;
   try {
     navigator.vibrate?.(v);
   } catch {
