@@ -21,7 +21,7 @@ import type { Skill } from '../bots/ai';
 import { LAST_CALL_SEC, renderChalk, renderClock, renderRadio } from './hud';
 import { burger } from './art';
 import { CHATTER, FIRST_DAY, SKILL_TIPS, HOWTO, NEWS, NEWS_VER, PICK_DESC, PREP_HINT, SHOP_DESC, SHOP_PAY, SHOP_PAY_NEXT, pickArt } from './copy';
-import { ambient, isAmbientOff, isMuted, play, setAmbientOff, setMuted } from './sfx';
+import { ambient, isAmbientOff, isMuted, play, setAmbientOff, setMuted, stream } from './sfx';
 
 /** 무전기 알리기 → 대답하는 AI 자리와 말 */
 const PING_REPLY: Record<string, [Role, keyof typeof CHATTER]> = { patty: ['fry', 'pingPatty'], side: ['fry', 'pingSide'], burger: ['board', 'pingBurger'] };
@@ -116,7 +116,11 @@ export class App {
     this.els.clock.title = '눌러서 잠깐 쉬기';
     this.els.clock.addEventListener('click', () => this.setPause(true));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.setPause(true);
+      if (!document.hidden) return;
+      // 탭을 떠나면 rAF가 멈춰 붓는 소리가 계속 나고, 손에 든 물건도 '잡힌 채'로 남아요 → 놓은 것으로 처리
+      window.dispatchEvent(new Event('pointercancel'));
+      stream(null);
+      this.setPause(true);
     });
     this.els.kds = el('div', 'monitor', this.els.scene);
     this.els.boardRoot = el('div', 'station-root', this.els.scene);
