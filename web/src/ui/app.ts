@@ -130,6 +130,16 @@ export class App {
       },
       true,
     );
+    // 휴대폰을 세로로 돌리면 '가로로 돌려 주세요' 안내가 주방을 가려요 → 가려진 동안 시간이 흐르지 않게 멈춰요(혼자·AI 모드).
+    if (typeof matchMedia === 'function') {
+      const portrait = matchMedia('(orientation: portrait) and (max-width: 820px)');
+      portrait.addEventListener?.('change', (e) => {
+        if (!e.matches) return;
+        window.dispatchEvent(new Event('pointercancel'));
+        stream(null);
+        this.setPause(true);
+      });
+    }
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) return;
       // 탭을 떠나면 rAF가 멈춰 붓는 소리가 계속 나고, 손에 든 물건도 '잡힌 채'로 남아요 → 놓은 것으로 처리
