@@ -557,6 +557,12 @@ export class App {
       idleMaxSec: Math.round(this.idle.max),
       idleOver20: this.idle.over20,
       idleOver20Sec: Math.round(this.idle.over20Sec),
+      // 플레이테스트 분석용: 그날 이벤트, 산 장비·메뉴, 만료·탄 수
+      event: s.event ?? null,
+      upgrades: { ...s.owned.upgrades },
+      menus: [...s.owned.menus],
+      expired: st.expired ?? 0,
+      burnt: st.burnt ?? 0,
     });
     this.idle = { last: -1, max: 0, over20: 0, over20Sec: 0 };
   }
