@@ -83,6 +83,7 @@ export class CounterView {
   private posFor = -1;
   private lastPour: Record<string, number> = {};
   private wasPouring = false;
+  private wasSoft = false;
   private els: Record<string, HTMLElement> = {};
   /** 팁 항아리: 지난 렌더의 팁 (늘면 동전이 떨어집니다) */
   private jarTips = -1;
@@ -904,7 +905,10 @@ export class CounterView {
       ? `<div class="syrups">${Object.keys(SYRUP_COLOR).map((f) => `<button class="syrup-bottle" style="--syrup:${SYRUP_COLOR[f]}" data-act="syrup:${f}" data-src="syrup:${f}" title="끌어서 콘 위에 지그재그로 (눌러도 뿌려져요)"><i></i><b>${f === 'choco' ? '초코' : '딸기'}</b></button>`).join('')}</div>`
       : '';
     // 아이스크림을 다 짜고 떼면 노즐 끝에 작은 꼬리가 잠깐 매달렸다 사라져요.
-    if (c?.pourAt === 'softserve' && c.held) this.lastPour.soft = frame;
+    const ssNow = c?.pourAt === 'softserve' && !!c.held;
+    if (ssNow) this.lastPour.soft = frame;
+    else if (this.wasSoft) play('plop'); // 콘을 떼면 '퐁'
+    this.wasSoft = ssNow;
     const ssSince = frame - (this.lastPour.soft ?? -1e9);
     const ssCurl = ssSince < DRIP_MS ? `<em class="ss-curl" style="opacity:${(1 - ssSince / DRIP_MS).toFixed(2)};height:${(6 + 8 * (1 - ssSince / DRIP_MS)).toFixed(0)}px"></em>` : '';
     setHtml(
