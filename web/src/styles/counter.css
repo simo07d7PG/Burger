@@ -106,6 +106,7 @@
 .softserve { position: absolute; left: 0; right: 0; top: 0; height: 150px; border-radius: 14px 14px 6px 6px; background: linear-gradient(#fff5f8, #e8c9d6); box-shadow: 0 8px 10px rgba(0, 0, 0, .25); }
 .softserve:hover { filter: brightness(1.05); box-shadow: 0 0 0 3px var(--mustard); }
 .ss-top { text-align: center; font-family: var(--display); color: #c0587a; letter-spacing: 3px; font-size: 13px; padding-top: 4px; }
+.ss-curl { position: absolute; left: 50%; top: 60px; width: 10px; margin-left: -5px; border-radius: 3px 3px 6px 6px; background: #fff8ea; box-shadow: inset -2px 0 0 rgba(0, 0, 0, .06); pointer-events: none; }
 .ss-nozzle { position: absolute; left: 50%; top: 44px; width: 24px; height: 18px; margin-left: -12px; border-radius: 0 0 10px 10px; background: #c9ced2; }
 .cone-holder { position: absolute; left: 0; right: 0; top: 168px; height: 100px; display: flex; align-items: flex-end; justify-content: center; }
 .cone-holder > div { cursor: grab; }

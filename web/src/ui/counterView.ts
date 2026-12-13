@@ -899,9 +899,13 @@ export class CounterView {
     const syrupBtns = cone && cone.kind !== 'cone' && cone.done && !cone.syrup
       ? `<div class="syrups">${Object.keys(SYRUP_COLOR).map((f) => `<button class="syrup-bottle" style="--syrup:${SYRUP_COLOR[f]}" data-act="syrup:${f}" data-src="syrup:${f}" title="끌어서 콘 위에 지그재그로 (눌러도 뿌려져요)"><i></i><b>${f === 'choco' ? '초코' : '딸기'}</b></button>`).join('')}</div>`
       : '';
+    // 아이스크림을 다 짜고 떼면 노즐 끝에 작은 꼬리가 잠깐 매달렸다 사라져요.
+    if (c?.pourAt === 'softserve' && c.held) this.lastPour.soft = frame;
+    const ssSince = frame - (this.lastPour.soft ?? -1e9);
+    const ssCurl = ssSince < DRIP_MS ? `<em class="ss-curl" style="opacity:${(1 - ssSince / DRIP_MS).toFixed(2)};height:${(6 + 8 * (1 - ssSince / DRIP_MS)).toFixed(0)}px"></em>` : '';
     setHtml(
       this.els.cone,
-      `<div class="softserve" data-drop="softserve"><div class="ss-top">SOFT</div><i class="ss-nozzle"></i>${c?.pourAt === 'softserve' ? '<em class="stream ice"></em>' : ''}</div>
+      `<div class="softserve" data-drop="softserve"><div class="ss-top">SOFT</div><i class="ss-nozzle"></i>${c?.pourAt === 'softserve' ? '<em class="stream ice"></em>' : ssCurl}</div>
        <div class="cone-holder">${cone ? `<div data-src="cone">${this.coneArt()}</div>${syrupBtns}` : `<div class="conestack" data-src="conestack:cone"><span class="cone empty"></span><span class="cone empty"></span></div>${sundae ? '<div class="conestack" data-src="conestack:sundae"><span class="sundae empty"></span></div>' : ''}${shakeSold ? '<div class="conestack" data-src="conestack:shake"><span class="shake empty"><s></s></span></div>' : ''}`}${cone?.kind === 'shake' && cone.done && cone.syrup && (cone.shake ?? 0) < 1 ? '<b class="shake-hint">들고 ↔ 흔들기</b>' : ''}</div>`,
     );
 
