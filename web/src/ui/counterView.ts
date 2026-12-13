@@ -82,6 +82,7 @@ export class CounterView {
   /** POS에 찍던 주문의 손님(맨 앞 손님이 떠나면 POS를 비웁니다) */
   private posFor = -1;
   private lastPour: Record<string, number> = {};
+  private wasPouring = false;
   private els: Record<string, HTMLElement> = {};
   /** 팁 항아리: 지난 렌더의 팁 (늘면 동전이 떨어집니다) */
   private jarTips = -1;
@@ -868,7 +869,10 @@ export class CounterView {
 
     // 음료 디스펜서: 컵을 노즐 아래에 대고 있으면 채워집니다.
     // 따르기를 멈추면 노즐에서 몇 방울 더 떨어지고, 받침 그릴이 잠깐 젖어 보입니다(시간으로 그려 모프에도 안 끊겨요).
-    if (c?.pourAt?.startsWith('nozzle:') && c.held) this.lastPour[c.pourAt.slice(7)] = frame;
+    const pouringNow = !!(c?.pourAt?.startsWith('nozzle:') && c.held);
+    if (pouringNow) this.lastPour[c!.pourAt!.slice(7)] = frame;
+    else if (this.wasPouring) play('drip'); // 컵을 떼는 순간 '똑'
+    this.wasPouring = pouringNow;
     let wet = 0;
     const nozzles = FLAVORS.map((f) => {
       const since = frame - (this.lastPour[f] ?? -1e9);
