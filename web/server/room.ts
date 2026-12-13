@@ -3,6 +3,7 @@ import { Host, type HostEvent } from '../src/shared/host';
 import { AiTeam } from '../src/bots/ai';
 import type { Role } from '../src/shared/types';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
+import { validOp } from '../src/net/validate';
 
 /** 소켓 대신 쓸 수 있는 최소 인터페이스(테스트에서 가짜 소켓을 넣음) */
 export interface Conn {
@@ -30,6 +31,7 @@ export class Room {
   private members = new Map<string, Member>();
   private nextId = 1;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private badOps = new Set<string>();
   lastActive = Date.now();
 
   constructor(readonly code: string, seed = Date.now() % 1e9) {
@@ -148,7 +150,17 @@ export class Room {
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'op') {
       // 깨진 요청 한 줄이 서버 전체(모든 방)를 끄지 않게: 모양을 확인하고, 처리 중 오류는 이 요청만 실패로 답해요.
-      if (typeof msg.seq !== 'number' || !msg.op || typeof msg.op !== 'object' || typeof msg.op.type !== 'string') return;
+      if (typeof msg.seq !== 'number') return;
+      if (!validOp(msg.op)) {
+        // 플레이테스트 때 정상 요청이 막히는지 찾을 수 있게 종류만 남겨요(방마다 종류별 1번)
+        const k = String((msg.op as { type?: unknown } | null)?.type).slice(0, 24);
+        if (!this.badOps.has(k)) {
+          this.badOps.add(k);
+          console.warn(`[${this.code}] 막은 요청: ${k}`);
+        }
+        this.send(m.conn, { t: 'reply', seq: msg.seq, ok: false, error: 'bad-op' });
+        return;
+      }
       let r: ReturnType<Host['apply']>;
       try {
         r = this.host.apply(id, msg.op, msg.seq);
