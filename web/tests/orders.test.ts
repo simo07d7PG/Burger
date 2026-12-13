@@ -127,7 +127,7 @@ describe('선데', () => {
 });
 
 describe('arrivalGap (혼자 하기 손님 공백)', () => {
-  it('혼자 하기는 soloGapMax를 넘지 않고 평균은 크게 안 바뀌어요; 팀은 그대로 지수분포', async () => {
+  it('혼자 하기는 soloGapMax, 팀은 teamGapMax를 넘지 않고 평균은 크게 안 바뀌어요', async () => {
     const { arrivalGap } = await import('../src/shared/orders');
     const r = new Rng(7);
     const mean = 200;
@@ -136,7 +136,10 @@ describe('arrivalGap (혼자 하기 손님 공백)', () => {
     const avg = solo.reduce((a, b) => a + b, 0) / solo.length;
     expect(avg).toBeLessThanOrEqual(BALANCE.phase.soloGapMax);
     const team = Array.from({ length: 4000 }, () => arrivalGap(r, 30, false));
-    expect(Math.max(...team)).toBeGreaterThan(BALANCE.phase.soloGapMax);
+    expect(Math.max(...team)).toBeLessThanOrEqual(BALANCE.phase.teamGapMax);
+    const tavg = team.reduce((a, b) => a + b, 0) / team.length;
+    expect(tavg).toBeGreaterThan(24);
+    expect(tavg).toBeLessThan(31);
     const short = Array.from({ length: 4000 }, () => arrivalGap(r, 30, true));
     const savg = short.reduce((a, b) => a + b, 0) / short.length;
     expect(savg).toBeGreaterThan(27);

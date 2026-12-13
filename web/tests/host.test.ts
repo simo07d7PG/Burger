@@ -145,7 +145,7 @@ describe('패티 보관 시간', () => {
   });
 
   it('키오스크: 일부 손님은 줄 없이 바로 주문, 주방이 밀리면 줄을 섬', () => {
-    const h = openHost(3);
+    const h = openHost(4);
     h.state.owned.upgrades.kiosk = 1;
     for (let i = 0; i < 40; i++) h.spawnArrival('dine');
     const orders = Object.keys(h.state.orders).length;
@@ -157,8 +157,8 @@ describe('패티 보관 시간', () => {
 });
 
 describe('특별 손님과 이벤트', () => {
-  const open = (day = 2) => {
-    const h = new Host({ seed: 5, mode: 'ai' });
+  const open = (day = 2, seed = 5) => {
+    const h = new Host({ seed, mode: 'ai' });
     h.addPlayer('p', '나', 'counter');
     h.startDay(day);
     h.apply('p', { type: 'ready', on: true });

@@ -360,7 +360,9 @@ export class Host {
     // 단골: 첫 방문의 주문이 '늘 먹던 것'이 되고, 다음부터는 그대로 주문(아직 파는 메뉴일 때)
     let usual = false;
     if (kind === 'regular') {
-      if (s.regular && s.regular.every((e) => selling.has(e.menuId))) {
+      // 감자튀김·음료는 늘 팔아요: 메뉴판에 오르내리는 버거·사이드·디저트만 확인(전엔 감자가 섞이면 단골이 매번 새 주문을 했어요)
+      const onMenu = (id: string) => { const base = id.split('|')[0]; return !/^(burger|side|dessert):/.test(base) || selling.has(base); };
+      if (s.regular && s.regular.every((e) => onMenu(e.menuId))) {
         request = structuredClone(s.regular);
         usual = true;
       } else s.regular = structuredClone(request);
