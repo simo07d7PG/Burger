@@ -50,4 +50,22 @@ describe('서버가 이상한 요청에 꺼지지 않는다', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(await alive()).toBe(true);
   });
+
+  it('방 코드를 마구 넣어 보면 잠시 막는다', async () => {
+    const tryJoin = (room: string) =>
+      new Promise<string>((res) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`);
+        ws.on('open', () => ws.send(JSON.stringify({ t: 'join', room, name: 'x' })));
+        ws.on('message', (d) => {
+          const m = JSON.parse(String(d));
+          ws.close();
+          res(m.t === 'error' ? m.message : m.t);
+        });
+      });
+    const out: string[] = [];
+    for (let i = 0; i < 11; i++) out.push(await tryJoin('ZZZ' + String.fromCharCode(65 + i)));
+    expect(out[0]).toMatch(/방이 없어요/);
+    expect(out[10]).toMatch(/너무 많이/);
+    expect(await alive()).toBe(true);
+  });
 });

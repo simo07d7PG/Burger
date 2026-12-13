@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,7 +92,28 @@ setInterval(() => {
   }
 }, 15 * 1000);
 
-wss.on('connection', (ws: WebSocket) => {
+// 방 코드는 4글자라 마구 넣어 보면 남의 방에 들어갈 수 있어요 → 한 주소에서 1분에 10번 넘게 틀리면 잠시 막아요.
+const misses = new Map<string, { n: number; at: number }>();
+const MISS_MAX = 10;
+function missed(ip: string): void {
+  const now = Date.now();
+  const m = misses.get(ip);
+  if (!m || now - m.at > 60_000) misses.set(ip, { n: 1, at: now });
+  else m.n++;
+}
+function blocked(ip: string): boolean {
+  const m = misses.get(ip);
+  return !!m && Date.now() - m.at <= 60_000 && m.n >= MISS_MAX;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, m] of misses) if (now - m.at > 60_000) misses.delete(ip);
+}, 60_000);
+
+wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+  // 호스팅의 프록시 뒤에서는 원래 주소가 머리에 실려 와요(Fly: fly-client-ip, Render 등: x-forwarded-for 첫 칸)
+  const fwd = req.headers['fly-client-ip'] ?? String(req.headers['x-forwarded-for'] ?? '').split(',')[0];
+  const ip = (Array.isArray(fwd) ? fwd[0] : fwd)?.trim() || req.socket.remoteAddress || '?';
   let room: Room | null = null;
   let id: string | null = null;
   // 너무 큰 메시지·깨진 프레임은 소켓 'error'로 와요. 듣는 곳이 없으면 프로세스가 통째로 죽어요.
@@ -118,8 +139,13 @@ wss.on('connection', (ws: WebSocket) => {
       }
       if (!msg || typeof msg !== 'object' || msg.t !== 'join') return;
       const code = (typeof msg.room === 'string' ? msg.room : '').toUpperCase().trim();
+      if (code && blocked(ip)) {
+        ws.send(JSON.stringify({ t: 'error', message: '방 코드를 너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요' }));
+        return;
+      }
       if (code && !rooms.has(code)) {
-        ws.send(JSON.stringify({ t: 'error', message: `${code} 방이 없어요` }));
+        missed(ip);
+        ws.send(JSON.stringify({ t: 'error', message: `${code.slice(0, 8)} 방이 없어요` }));
         return;
       }
       if (!code && rooms.size >= MAX_ROOMS) {
