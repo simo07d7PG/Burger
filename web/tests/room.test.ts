@@ -113,4 +113,28 @@ describe('온라인 방', () => {
     // 남의 자리 번호로는 이어받을 수 없어요(이름이 달라서)
     expect(room.join(new FakeConn(), '다른이', ida)).not.toBe(ida);
   });
+
+  it('깨진 요청·작업대 상태로는 방이 멈추지 않는다', () => {
+    const room = new Room('BAD', 1);
+    const a = new FakeConn();
+    const ida = room.join(a, '가')!;
+    for (const raw of ['null', '[]', '{"t":"op","seq":1,"op":null}', '{"t":"op","seq":2}', '{"t":"op","seq":3,"op":{"type":"nope"}}', '{"t":"station","role":"zzz","state":5}', '{"t":"time"}'])
+      expect(() => room.handle(ida, raw)).not.toThrow();
+    expect(a.last('reply')).toMatchObject({ seq: 3, ok: false });
+    op(room, ida, 4, { type: 'ready', on: true });
+    for (let i = 0; i < 5; i++) room.step(0.1);
+    // 엉터리 작업대를 남기고 끊기면 AI가 이어받다 넘어져도 새 작업대로 다시 차려요
+    room.handle(ida, JSON.stringify({ t: 'station', role: 'board', state: { junk: 1 } }));
+    room.leave(ida);
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      expect(() => {
+        for (let i = 0; i < 20; i++) room.step(0.1);
+      }).not.toThrow();
+    } finally {
+      console.warn = warn;
+    }
+    expect(room.host.state.time).toBeGreaterThan(2);
+  });
 });

@@ -51,7 +51,13 @@ export class Room {
 
   step(dt: number): void {
     this.host.update(dt);
-    this.bots.tick(dt);
+    try {
+      this.bots.tick(dt);
+    } catch (e) {
+      // 이어받은 작업대 상태가 깨져 있으면 AI가 매 틱 넘어져요 → 새 작업대로 다시 차리고 계속합니다.
+      console.warn(`[${this.code}] AI 오류, 작업대 초기화:`, (e as Error).message);
+      for (const r of ROLES) this.bots.workers[r].reset();
+    }
     this.broadcastState();
   }
 
@@ -113,7 +119,13 @@ export class Room {
     this.host.setConnected(id, false);
     const role = this.host.state.players.find((p) => p.id === id)?.role;
     this.syncBots();
-    if (role && m.station?.role === role && m.station.state) this.bots.workers[role].takeOver(m.station.state);
+    if (role && m.station?.role === role && m.station.state) {
+      try {
+        this.bots.workers[role].takeOver(m.station.state);
+      } catch {
+        this.bots.workers[role].reset();
+      }
+    }
     // 로비에서 나간 사람은 자리를 비웁니다.
     if (this.host.state.phase === 'lobby') {
       this.members.delete(id);
@@ -133,14 +145,25 @@ export class Room {
     } catch {
       return;
     }
+    if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'op') {
-      const r = this.host.apply(id, msg.op, msg.seq);
+      // 깨진 요청 한 줄이 서버 전체(모든 방)를 끄지 않게: 모양을 확인하고, 처리 중 오류는 이 요청만 실패로 답해요.
+      if (typeof msg.seq !== 'number' || !msg.op || typeof msg.op !== 'object' || typeof msg.op.type !== 'string') return;
+      let r: ReturnType<Host['apply']>;
+      try {
+        r = this.host.apply(id, msg.op, msg.seq);
+      } catch {
+        r = { ok: false, error: 'bad op' } as ReturnType<Host['apply']>;
+      }
+      if (!r) r = { ok: false, error: 'unknown op' } as ReturnType<Host['apply']>;
       if (msg.op.type === 'role.select') this.syncBots();
       this.send(m.conn, { t: 'reply', seq: msg.seq, ok: r.ok, data: r.data, error: r.error });
       this.broadcastState();
     } else if (msg.t === 'station') {
+      if (!ROLES.includes(msg.role) || !msg.state || typeof msg.state !== 'object') return;
       m.station = { role: msg.role, state: msg.state };
     } else if (msg.t === 'time') {
+      if (typeof msg.t0 !== 'number') return;
       this.send(m.conn, { t: 'time', t0: msg.t0, serverTime: this.host.state.time });
     }
   }

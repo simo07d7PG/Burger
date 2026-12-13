@@ -81,8 +81,8 @@ wss.on('connection', (ws: WebSocket) => {
       } catch {
         return;
       }
-      if (msg.t !== 'join') return;
-      const code = (msg.room || '').toUpperCase().trim();
+      if (!msg || typeof msg !== 'object' || msg.t !== 'join') return;
+      const code = (typeof msg.room === 'string' ? msg.room : '').toUpperCase().trim();
       if (code && !rooms.has(code)) {
         ws.send(JSON.stringify({ t: 'error', message: `${code} 방이 없어요` }));
         return;
@@ -92,14 +92,18 @@ wss.on('connection', (ws: WebSocket) => {
         rooms.set(r.code, r);
         r.start();
       }
-      const pid = r.join(ws, (msg.name || '손님').slice(0, 12), typeof msg.pid === 'string' ? msg.pid : undefined);
+      const pid = r.join(ws, (typeof msg.name === 'string' && msg.name ? msg.name : '손님').slice(0, 12), typeof msg.pid === 'string' ? msg.pid : undefined);
       if (pid) {
         room = r;
         id = pid;
       }
       return;
     }
-    room.handle(id!, raw);
+    try {
+      room.handle(id!, raw);
+    } catch (e) {
+      console.warn(`[${room.code}] 요청 처리 오류:`, (e as Error).message);
+    }
   });
   ws.on('close', () => {
     if (room && id) room.leave(id, ws);
