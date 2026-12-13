@@ -817,7 +817,12 @@ export class BoardView {
     }
     const rackBefore = this.state.rack;
     this.state = updateBoard(this.state, now);
-    if (this.state.rack > rackBefore && this.canWork() && this.root.getBoundingClientRect().width > 0) play('toast');
+    if (this.state.rack > rackBefore && this.canWork() && this.root.getBoundingClientRect().width > 0) {
+      play('toast');
+      // 번이 튀어 오르면 토스터 위로 빵가루가 살짝 흩날려요.
+      const tr = this.root.querySelector('.toaster-body')?.getBoundingClientRect();
+      if (tr) this.land(tr.left + tr.width / 2, tr.top + 6, '#d9a45b');
+    }
     const s = this.state;
     const bal = BALANCE;
     const locked = isLocked(s, now);
