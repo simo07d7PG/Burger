@@ -47,7 +47,11 @@ const http = createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ server: http, path: '/ws' });
+// 작업대 상태는 1KB 안팎, 공유 상태 요청도 작아요 → 64KB 넘는 메시지는 받지 않습니다(기본값 100MB).
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 64 * 1024 });
+/** 한 연결이 1초에 보낼 수 있는 메시지 수. 보통 플레이는 초당 몇 개라 넉넉하고, 넘치면 그 초의 나머지는 버려요. */
+const MSG_PER_SEC = 60;
+wss.on('error', (e) => console.warn('WebSocket 서버 오류:', e.message));
 
 // 휴대폰이 잠기거나 와이파이가 바뀌면 소켓이 '열린 채 죽어' 자리가 AI에게 넘어가지 않아요.
 // 15초마다 ping → 다음 차례까지 pong이 없으면 끊어서 room.leave가 불리게 합니다.
@@ -70,9 +74,19 @@ setInterval(() => {
 wss.on('connection', (ws: WebSocket) => {
   let room: Room | null = null;
   let id: string | null = null;
+  // 너무 큰 메시지·깨진 프레임은 소켓 'error'로 와요. 듣는 곳이 없으면 프로세스가 통째로 죽어요.
+  ws.on('error', () => ws.terminate());
   alive.set(ws, true);
   ws.on('pong', () => alive.set(ws, true));
+  let winAt = 0;
+  let winN = 0;
   ws.on('message', (data) => {
+    const now = Date.now();
+    if (now - winAt >= 1000) {
+      winAt = now;
+      winN = 0;
+    }
+    if (++winN > MSG_PER_SEC) return;
     const raw = data.toString();
     if (!room) {
       let msg: ClientMsg;
