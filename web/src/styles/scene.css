@@ -244,3 +244,5 @@
 .chalk-stars { position: relative; }
 .rate-delta { position: absolute; right: 0; top: -15px; font-size: 15px; font-weight: 800; pointer-events: none; text-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
 .rate-delta.up { color: #9fe870; } .rate-delta.down { color: #ff8a7a; }
+/* 움직임 줄이기 설정이면 튀는 부스러기·물방울 같은 순수 장식은 그리지 않아요(게임 정보는 그대로). */
+@media (prefers-reduced-motion: reduce) { .crumb, .ndrop, .ss-curl { display: none; } .stage.jolt .scene { animation: none; } }
