@@ -120,6 +120,7 @@ export class App {
       // 탭을 떠나면 rAF가 멈춰 붓는 소리가 계속 나고, 손에 든 물건도 '잡힌 채'로 남아요 → 놓은 것으로 처리
       window.dispatchEvent(new Event('pointercancel'));
       stream(null);
+      ambient(null); // 환풍기·웅성 소리도 뒤 탭에서 계속 돌지 않게(돌아오면 다음 프레임에 다시 켜져요)
       this.setPause(true);
     });
     this.els.kds = el('div', 'monitor', this.els.scene);
