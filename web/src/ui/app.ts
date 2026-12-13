@@ -503,7 +503,16 @@ export class App {
   private readSave(): { save: CampaignSave; mode: 'ai' | 'solo'; role: Role; skill: Skill } | null {
     try {
       const d = JSON.parse(localStorage.getItem('bt.save') ?? 'null');
-      return d && d.save?.v === 1 ? d : null;
+      // 손으로 고쳤거나 깨진 저장은 '이어하기'를 띄우지 않아요(이상한 'x일 차' 버튼·불러오기 오류 방지)
+      const ok =
+        d &&
+        d.save?.v === 1 &&
+        Number.isInteger(d.save.day) &&
+        d.save.day >= 0 &&
+        Number.isFinite(d.save.money) &&
+        (d.mode === 'ai' || d.mode === 'solo') &&
+        ['board', 'fry', 'counter'].includes(d.role);
+      return ok ? d : null;
     } catch {
       return null;
     }
