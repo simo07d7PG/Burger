@@ -157,7 +157,7 @@ export class BoardView {
     if (this.mess.length === before) return;
     this.wipe!.n += before - this.mess.length;
     this.wiped += before - this.mess.length;
-    play('place');
+    play('squeak');
     this.drawMess();
     if (this.mess.length === 0) this.pop(this.wipe!.n >= 2 ? `반짝반짝! ×${this.wipe!.n}` : '반짝!', cx, cy - 40, 'gold');
     if (this.mess.length === 0) this.onClean?.();

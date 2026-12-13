@@ -168,7 +168,7 @@ export class FryView {
     if (this.crumbs.length === before) return;
     this.skim!.n += before - this.crumbs.length;
     this.skimmed += before - this.crumbs.length;
-    play('place');
+    play('plop');
     this.drawCrumbs();
     if (this.crumbs.length === 0) this.kit.pop(this.skim!.n >= 2 ? `기름이 맑아졌어요! ×${this.skim!.n}` : '말끔!', cx, cy - 40, 'gold');
     if (this.crumbs.length === 0) this.onClean?.();
