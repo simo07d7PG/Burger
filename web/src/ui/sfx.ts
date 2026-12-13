@@ -109,8 +109,22 @@ function tone(freq: number, dur: number, type: OscillatorType, delay = 0, vol = 
   o.stop(t + dur);
 }
 
+/** 휴대폰(터치)에서는 몇몇 순간에 짧게 진동해 손맛을 더해요. 소리를 끄면 진동도 꺼져요. 지원 안 하는 기기는 무시. */
+const BUZZ: Partial<Record<Sfx, number | number[]>> = { error: [30, 40, 30], ding: 15, team: [12, 30, 12], trash: 25, fanfare: [20, 40, 20, 40, 40] };
+const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+function buzz(s: Sfx): void {
+  const v = BUZZ[s];
+  if (v === undefined || !coarse) return;
+  try {
+    navigator.vibrate?.(v);
+  } catch {
+    /* 무시 */
+  }
+}
+
 export function play(s: Sfx | undefined): void {
   if (!s || muted) return;
+  buzz(s);
   try {
     for (const [f, d, type, delay] of SOUNDS[s]) tone(f, d, type, delay ?? 0);
   } catch {
