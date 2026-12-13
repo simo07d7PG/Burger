@@ -71,7 +71,7 @@ export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs
     .map((r) =>
       solo
         ? `<button class="mate tab-pos ${view === r ? 'me' : ''} ${urgent?.[r] && view !== r ? 'urgent' : ''}" data-act="tab:${r}">${ROLE_NAME[r]}${solo[r] ? `<b class="badge">${solo[r]}</b>` : ''}${urgent?.[r] && view !== r ? `<small class="why">${urgent[r]}</small>` : ''}</button>`
-        : `<span class="mate ${(labels ? labels[r] === '나' : !stubs[r]) ? 'me' : ''}">${ROLE_NAME[r]}<small>${labels?.[r] ?? (stubs[r] ? '동료' : '나')}</small></span>`,
+        : `<span class="mate ${(labels ? labels[r] === '나' : !stubs[r]) ? 'me' : ''}">${ROLE_NAME[r]}<small>${esc(labels?.[r] ?? (stubs[r] ? '동료' : '나'))}</small></span>`,
     )
     .join('');
   const last = [...s.pings].reverse().find((p) => p.from !== me);
@@ -79,7 +79,7 @@ export function renderRadio(root: HTMLElement, s: SharedState, me: string, stubs
   setHtml(
     root,
     `<div class="radio-body"><div class="antenna"></div><div class="speaker"></div>
-      <div class="lcd${last ? ' incoming' : ''}">${last ? `${last.from.startsWith('ai:') ? `${ROLE_NAME[last.from.slice(3) as Role] ?? ''}: ` : ''}${last.need?.length ? `${last.need.map((n) => INGREDIENTS[n]?.name ?? n).join('·')} 급해요` : KEYMAP.pingLabels[last.kind]}` : sent ? `보냄: ${KEYMAP.pingLabels[sent.kind]}` : '조용함'}</div>
+      <div class="lcd${last ? ' incoming' : ''}">${last ? `${last.from.startsWith('ai:') ? `${ROLE_NAME[last.from.slice(3) as Role] ?? ''}: ` : ''}${last.need?.length ? `${esc(last.need.map((n) => INGREDIENTS[n]?.name ?? n).join('·'))} 급해요` : KEYMAP.pingLabels[last.kind]}` : sent ? `보냄: ${KEYMAP.pingLabels[sent.kind]}` : '조용함'}</div>
       <div class="rbtns">${btns}</div></div>
      <div class="mates">${mates}</div>
      <div class="queue">${Array.from({ length: BALANCE.line.max }, (_, i) => `<i class="${i < s.line.length ? 'on' : ''}"></i>`).join('')}<small>줄 ${s.line.length}</small></div>`,

@@ -8,7 +8,9 @@ import type { Op } from '../shared/ops';
 type V = (x: unknown) => boolean;
 const num: V = (x) => typeof x === 'number' && Number.isFinite(x);
 const int = (lo: number, hi: number): V => (x) => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
-const str = (max = 64): V => (x) => typeof x === 'string' && x.length > 0 && x.length <= max;
+// 요청 속 글자는 전부 id(예: burger:classic, burger:classic|-pickle, drink:cola:M, +cheese)라 이 글자들만 써요 → 남의 화면에 HTML이 끼어들 틈이 없어요.
+const ID_RE = /^[A-Za-z0-9_:.+|-]+$/;
+const str = (max = 64): V => (x) => typeof x === 'string' && x.length > 0 && x.length <= max && ID_RE.test(x);
 const bool: V = (x) => typeof x === 'boolean';
 const opt = (v: V): V => (x) => x === undefined || v(x);
 const arr = (v: V, max = 24): V => (x) => Array.isArray(x) && x.length <= max && x.every(v);
@@ -18,7 +20,7 @@ const id = int(0, 1e9);
 // 음료·디저트는 주방 물건이 아니라 id가 −1이에요(counter.ts)
 const item = obj({ id: int(-1, 1e9), kind: str(), fresh: bool, defect: bool });
 const entry = obj({ menuId: str(), set: oneOf('none', 'set', 'large'), flavor: opt(str()), mod: opt(str()), qty: int(1, 20) });
-const etaMap: V = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length <= 16 && Object.values(x).every(num);
+const etaMap: V = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length <= 16 && Object.keys(x).every(str()) && Object.values(x).every(num);
 
 const SHAPES: Record<Op['type'], Record<string, V>> = {
   'order.submit': { customerId: id, entries: arr(entry, 16), channel: oneOf('dine', 'take') },
