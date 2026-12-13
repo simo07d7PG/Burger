@@ -246,3 +246,9 @@
 .rate-delta.up { color: #9fe870; } .rate-delta.down { color: #ff8a7a; }
 /* 움직임 줄이기 설정이면 튀는 부스러기·물방울 같은 순수 장식은 그리지 않아요(게임 정보는 그대로). */
 @media (prefers-reduced-motion: reduce) { .crumb, .ndrop, .ss-curl { display: none; } .stage.jolt .scene { animation: none; } }
+/* 움직임 줄이기: 흔들림·출렁임·빠른 깜빡임 같은 반복 움직임을 멈춰요. 상태는 색·테두리·글자로 그대로 보여요. */
+@media (prefers-reduced-motion: reduce) {
+  .stream, .carry.pouring .cup, .carry.pouring .cone, .cust.angry, .stack.wobbly, .rag.want, .skimmer.want, .g-shake, .syrup-bottle,
+  .driver.impatient .head, .driver.angry .head, .bcol.shake-due .basket, .bcol.burning .basket, .coach-arrow, .weather,
+  .cust.k-influencer .acc2, .cust .balloon, .belt, .bubbles { animation: none !important; }
+}
