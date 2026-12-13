@@ -440,7 +440,8 @@ export class App {
     }
     if (ws.rejected) {
       // 없는 방, 가득 찬 방(서버가 다시 켜져 방이 사라진 경우 포함)
-      this.netMsg = ws.error;
+      // 함께 놀던 방에 다시 붙다가 '방이 없어요'면 서버가 새로 켜진 거예요(방은 서버 메모리에만 있어요).
+      this.netMsg = this.roomCode && /방이 없어요/.test(ws.error) ? '서버가 다시 시작돼 방이 사라졌어요 · 새 방을 만들어 친구를 다시 불러 주세요' : ws.error;
       this.roomCode = '';
       ws.close();
       this.t.use(this.local);
