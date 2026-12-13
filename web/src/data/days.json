@@ -1,0 +1,71 @@
+[
+  {
+    "day": 1,
+    "rateMult": 0.7,
+    "fixedCost": 230000,
+    "channels": {
+      "dine": 0.6,
+      "take": 0.4,
+      "deliv": 0
+    },
+    "autoUnlock": [],
+    "packingAssist": true,
+    "modChance": 0.15
+  },
+  {
+    "day": 2,
+    "rateMult": 0.85,
+    "fixedCost": 300000,
+    "channels": {
+      "dine": 0.45,
+      "take": 0.3,
+      "deliv": 0.25
+    },
+    "autoUnlock": [
+      "burger:shrimp"
+    ],
+    "packingAssist": false,
+    "modChance": 0.3
+  },
+  {
+    "day": 3,
+    "rateMult": 1.0,
+    "fixedCost": 340000,
+    "channels": {
+      "dine": 0.45,
+      "take": 0.3,
+      "deliv": 0.25
+    },
+    "autoUnlock": [],
+    "packingAssist": false,
+    "modChance": 0.4
+  },
+  {
+    "day": 4,
+    "rateMult": 1.0,
+    "fixedCost": 360000,
+    "channels": {
+      "dine": 0.4,
+      "take": 0.3,
+      "deliv": 0.3
+    },
+    "autoUnlock": [],
+    "packingAssist": false,
+    "modChance": 0.4,
+    "title": "주말 — 배달과 단체가 늘어요"
+  },
+  {
+    "day": 5,
+    "rateMult": 1.1,
+    "fixedCost": 380000,
+    "channels": {
+      "dine": 0.45,
+      "take": 0.3,
+      "deliv": 0.25
+    },
+    "autoUnlock": [],
+    "packingAssist": false,
+    "modChance": 0.45,
+    "title": "마지막 날 — 손님이 가장 많아요"
+  }
+]

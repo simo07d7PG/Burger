@@ -1,0 +1,11 @@
+{
+  "board": {
+    "1": "spot:0", "2": "spot:1", "t": "toaster", "b": "bun", " ": "crown",
+    "Enter": "wrap", "Backspace": "undo",
+    "z": "patty:patty_beef", "x": "patty:patty_big", "c": "patty:patty_chicken", "v": "patty:patty_shrimp",
+    "q": "add:cheese", "w": "add:lettuce", "e": "add:tomato", "r": "add:onion",
+    "a": "add:pickle", "s": "add:bacon", "d": "add:ketchup", "f": "add:mayo", "g": "add:bbq"
+  },
+  "ping": { "7": "patty", "8": "side", "9": "burger", "0": "wait" },
+  "pingLabels": { "patty": "패티 급해요", "side": "사이드 급해요", "burger": "버거 급해요", "wait": "잠깐만요" }
+}
