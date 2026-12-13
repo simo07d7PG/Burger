@@ -54,7 +54,7 @@ export const SHOP_PAY_NEXT: Record<string, string> = {
 };
 
 export const SHOP_PAY: Record<string, string> = {
-  phuSlot: '하루 +7만 원쯤 · 3일 차부터 꼭',
+  phuSlot: '하루 +7만 원쯤 · 3일 차부터는 꼭 필요해요',
   fryerBasket: '하루 +2만 원쯤 · 프라이가 느리면 감자 실패가 줄어요',
   packStation: '하루 +1.3만 원쯤 · 주문표가 밀릴 때',
   broilerLane: '패티 옮기는 손이 줄어요 · 수익 효과는 작음',
