@@ -16,6 +16,8 @@ const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
 const rooms = new Map<string, Room>();
+/** 방마다 100ms 틱이 돌아요. 작은 서버 한 대가 버틸 만큼만 열어 둡니다(환경 변수로 조정). */
+const MAX_ROOMS = Number(process.env.MAX_ROOMS ?? 60);
 
 function newCode(): string {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -101,6 +103,10 @@ wss.on('connection', (ws: WebSocket) => {
         ws.send(JSON.stringify({ t: 'error', message: `${code} 방이 없어요` }));
         return;
       }
+      if (!code && rooms.size >= MAX_ROOMS) {
+        ws.send(JSON.stringify({ t: 'error', message: '지금은 방이 꽉 찼어요. 잠시 뒤에 다시 만들어 주세요' }));
+        return;
+      }
       const r = code ? rooms.get(code)! : new Room(newCode());
       if (!code) {
         rooms.set(r.code, r);
@@ -127,7 +133,9 @@ wss.on('connection', (ws: WebSocket) => {
 // 아무도 없는 방은 10분 뒤 정리
 setInterval(() => {
   for (const [code, r] of rooms) {
-    if (r.humans === 0 && Date.now() - r.lastActive > 10 * 60 * 1000) {
+    // 로비에서 모두 나간 방은 2분, 영업 중이던 방은 돌아올 사람을 위해 10분 기다려요
+    const wait = r.host.state.phase === 'lobby' ? 2 * 60 * 1000 : 10 * 60 * 1000;
+    if (r.humans === 0 && Date.now() - r.lastActive > wait) {
       r.stop();
       rooms.delete(code);
     }

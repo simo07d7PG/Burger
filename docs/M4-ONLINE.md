@@ -63,7 +63,7 @@ claude.ai 아티팩트는 정적 페이지라 WebSocket 서버를 돌릴 수 없
 
 | 항목 | 위치 | 상태 |
 |---|---|---|
-| 서버(정적 파일 + `/ws`) | `web/server/index.ts` | 완료. `PORT` 환경 변수만 씀 → 어느 Node 호스팅이든 그대로 |
+| 서버(정적 파일 + `/ws`) | `web/server/index.ts` | 완료. `PORT` 환경 변수만 씀 → 어느 Node 호스팅이든 그대로. 방 수 상한 `MAX_ROOMS`(기본 60), 메시지 64KB·연결당 초당 60개, 요청 모양 검사(`src/net/validate.ts`) |
 | 방(서버 호스트 + 빈 자리 AI) | `web/server/room.ts` | 완료. 4글자 방 코드, 최대 3명, 같은 이름 재입장 시 자리 복귀 |
 | 메시지 형식 | `web/src/net/protocol.ts` | 완료 |
 | 클라이언트 통신 | `web/src/net/ws.ts`, `switch.ts` | 완료. 혼자/온라인을 작업대 코드 수정 없이 갈아 끼움 |
