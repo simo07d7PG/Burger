@@ -36,6 +36,7 @@ interface Carry {
 
 const FLAVORS = MENU.drinks.flavors.map((f) => f.id);
 const FLAVOR_NAME: Record<string, string> = Object.fromEntries(MENU.drinks.flavors.map((f) => [f.id, f.name]));
+const DRIP_MS = 900;
 const FLAVOR_COLOR: Record<string, string> = { cola: '#4a1f10', zero: '#1d1d1d', cider: '#e9f5d0' };
 const SYRUP_COLOR: Record<string, string> = { choco: '#4a2412', straw: '#e8476a' };
 const HAIR = ['#2b1810', '#6b3a1e', '#d9a441', '#1d1d1d', '#a23a2a', '#7a7a7a'];
@@ -80,6 +81,7 @@ export class CounterView {
   private passInit = false;
   /** POS에 찍던 주문의 손님(맨 앞 손님이 떠나면 POS를 비웁니다) */
   private posFor = -1;
+  private lastPour: Record<string, number> = {};
   private els: Record<string, HTMLElement> = {};
   /** 팁 항아리: 지난 렌더의 팁 (늘면 동전이 떨어집니다) */
   private jarTips = -1;
@@ -865,7 +867,16 @@ export class CounterView {
     );
 
     // 음료 디스펜서: 컵을 노즐 아래에 대고 있으면 채워집니다.
-    const nozzles = FLAVORS.map((f) => `<div class="nozzle n-${f}" data-drop="nozzle:${f}"><b>${esc(FLAVOR_NAME[f])}</b><i></i>${c?.pourAt === `nozzle:${f}` ? '<em class="stream"></em>' : ''}</div>`).join('');
+    // 따르기를 멈추면 노즐에서 몇 방울 더 떨어지고, 받침 그릴이 잠깐 젖어 보입니다(시간으로 그려 모프에도 안 끊겨요).
+    if (c?.pourAt?.startsWith('nozzle:') && c.held) this.lastPour[c.pourAt.slice(7)] = frame;
+    let wet = 0;
+    const nozzles = FLAVORS.map((f) => {
+      const since = frame - (this.lastPour[f] ?? -1e9);
+      const pouring = c?.pourAt === `nozzle:${f}` && c.held;
+      wet = Math.max(wet, pouring ? 1 : Math.max(0, 1 - since / 2500));
+      const drop = !pouring && since < DRIP_MS ? `<em class="ndrop" style="top:${(54 + ((since % 300) / 300) * 46).toFixed(0)}px;opacity:${(1 - since / DRIP_MS).toFixed(2)};background:${FLAVOR_COLOR[f] ?? '#4a1f10'}"></em>` : '';
+      return `<div class="nozzle n-${f}" data-drop="nozzle:${f}"><b>${esc(FLAVOR_NAME[f])}</b><i></i>${c?.pourAt === `nozzle:${f}` ? '<em class="stream"></em>' : ''}${drop}</div>`;
+    }).join('');
     const cups = s.cups
       .map((cup, i) => {
         if (!cup) return '<div class="cup-slot"></div>';
@@ -876,7 +887,7 @@ export class CounterView {
       .join('');
     setHtml(
       this.els.drinks,
-      `<div class="dispenser"><div class="disp-top">DRINKS</div><div class="nozzles">${nozzles}</div><div class="drip"></div></div>
+      `<div class="dispenser"><div class="disp-top">DRINKS</div><div class="nozzles">${nozzles}</div><div class="drip" style="--wet:${wet.toFixed(2)}"></div></div>
        <div class="cup-stacks"><div class="cupstack" data-src="cupstack:M"><span class="cup s-M empty"></span><b>M</b></div><div class="cupstack" data-src="cupstack:L"><span class="cup s-L empty"></span><b>L</b></div></div>
        <div class="cup-slots">${cups}</div>`,
     );
