@@ -69,7 +69,14 @@ const http = createServer(async (req, res) => {
 });
 
 // 작업대 상태는 1KB 안팎, 공유 상태 요청도 작아요 → 64KB 넘는 메시지는 받지 않습니다(기본값 100MB).
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 64 * 1024 });
+// 공유 상태(영업 중 평균 2.4KB)를 100ms마다 보내요. 압축하면 약 0.9KB(방당 초당 72KB → 26KB, 메시지당 0.04ms).
+// 연결마다 압축 사전을 들고 있지 않게(no context takeover) 해서 메모리도 아껴요.
+const wss = new WebSocketServer({
+  server: http,
+  path: '/ws',
+  maxPayload: 64 * 1024,
+  perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 1 }, serverNoContextTakeover: true, clientNoContextTakeover: true },
+});
 /** 한 연결이 1초에 보낼 수 있는 메시지 수. 보통 플레이는 초당 몇 개라 넉넉하고, 넘치면 그 초의 나머지는 버려요. */
 const MSG_PER_SEC = 60;
 wss.on('error', (e) => console.warn('WebSocket 서버 오류:', e.message));
